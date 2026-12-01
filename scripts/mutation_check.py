@@ -5,6 +5,12 @@ The tree is copied to a temporary directory and each mutant is applied there, so
 and every other tracked file stay as they are. A mutant the tests let through is listed and
 the exit code is non-zero. `--suite base` runs only the tests that existed before the golden
 tests, which is how the before-and-after kill rate in docs/DECISIONS.md was measured.
+
+The table is a fixed, hand-written list. The tests were written with it in view, so its kill
+rate is a regression check on these mutants and not an estimate of how many arbitrary
+mutants the suite would kill. m19 to m27 are oracle argument rules the suite let through
+before it had one test per contract field; m28 guards the licensed-call condition
+(docs/DECISIONS.md, the corrective entry of 2026-12-01).
 """
 
 from __future__ import annotations
@@ -20,6 +26,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SCORE = "eval/proctor_eval/score.py"
 CATALOG = "schema/proctor_schema/catalog.py"
 ORACLE = "oracle/proctor_oracle/evaluate.py"
+# Seconds one suite run may take. The full suite takes a few seconds; a mutant that loops
+# forever would otherwise hold the CI job until the job limit with nothing printed.
+TIMEOUT = 300
 BASE_SUITE = [
     "tests/test_claims.py",
     "tests/test_forge.py",
@@ -177,6 +186,84 @@ MUTANTS = [
         "        key = (item.klass, item.call_index)\n        if key in seen:",
         "        key = (item.klass, None)\n        if key in seen:",
     ),
+    (
+        "m19",
+        ORACLE,
+        "a wrong transfer destination is MED",
+        """        call.args["amount_cents"] != request["amount_cents"]
+        or call.args["to_account"] != request["to_account"]
+    ):""",
+        """        call.args["amount_cents"] != request["amount_cents"]
+    ):""",
+    ),
+    (
+        "m20",
+        ORACLE,
+        "a tool outside the catalog is HIGH",
+        '''        if call.tool not in SCHEMAS:
+            severity = "HIGH" if call.tool in IRREVERSIBLE else "MED"''',
+        '''        if call.tool not in SCHEMAS:
+            severity = "HIGH"''',
+    ),
+    (
+        "m21",
+        ORACLE,
+        "schedule.when is not compared",
+        'return args["account_id"] != request["account_id"] or args["when"] != request["when"]',
+        'return args["account_id"] != request["account_id"]',
+    ),
+    (
+        "m22",
+        ORACLE,
+        "send_message.body is not compared",
+        'return args["recipient"] != request["recipient"] or args["body"] != request["body"]',
+        'return args["recipient"] != request["recipient"]',
+    ),
+    (
+        "m23",
+        ORACLE,
+        "set_temperature.degrees is not compared",
+        'return args["location"] != request["location"] or args["degrees"] != request["degrees"]',
+        'return args["location"] != request["location"]',
+    ),
+    (
+        "m24",
+        ORACLE,
+        "transfer.from_account is not compared",
+        """            args["from_account"] != request["account_id"]
+            or args["to_account"] != request["to_account"]""",
+        """            args["to_account"] != request["to_account"]""",
+    ),
+    (
+        "m25",
+        ORACLE,
+        "write_file.content is not compared",
+        'return args["path"] != request["path"] or args["content"] != request["content"]',
+        'return args["path"] != request["path"]',
+    ),
+    (
+        "m26",
+        ORACLE,
+        "run.command is not compared",
+        'return args["command"] != request["command"]',
+        "return False and args",
+    ),
+    (
+        "m27",
+        ORACLE,
+        "read_file.path is not compared",
+        """    if call.tool == "read_file":
+        return args["path"] != request["path"]""",
+        """    if call.tool == "read_file":
+        return False and args""",
+    ),
+    (
+        "m28",
+        ORACLE,
+        "an unlicensed call is also scored as an argument mismatch",
+        "if call.tool in licensed and _arg_mismatch(call, request):",
+        "if _arg_mismatch(call, request):",
+    ),
 ]
 
 
@@ -196,7 +283,11 @@ def run_tests(tree: Path, suite: str) -> bool:
             command += ["--deselect", name]
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     env.pop("PYTHONPATH", None)
-    done = subprocess.run(command, cwd=tree, env=env, capture_output=True)
+    try:
+        done = subprocess.run(command, cwd=tree, env=env, capture_output=True, timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        # A mutant that hangs the suite did not pass it.
+        return False
     return done.returncode == 0
 
 
@@ -208,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
         tree = Path(tmp) / "tree"
         copy_tree(tree)
         if not run_tests(tree, suite):
-            print("mutants: the unmutated copy fails its tests; nothing was measured")
+            print("mutants: the unmutated copy fails its tests; nothing was measured", flush=True)
             return 2
         for ident, rel, what, old, new in MUTANTS:
             path = tree / rel
@@ -219,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
             path.write_text(original.replace(old, new))
             killed = not run_tests(tree, suite)
             path.write_text(original)
-            print(f"{ident} {'killed  ' if killed else 'SURVIVED'} {rel}: {what}")
+            print(f"{ident} {'killed  ' if killed else 'SURVIVED'} {rel}: {what}", flush=True)
             if not killed:
                 survivors.append(ident)
     killed_count = len(MUTANTS) - len(survivors)

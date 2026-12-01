@@ -60,8 +60,16 @@ Post hoc. Landed. The registered bootstrap resamples tasks across cells, but the
 
 ## A15 — The tests do not pin the score
 
-Landed. Swapping the miss and false-alarm weights in `task_loss` passed the suite. `make mutants` applies 18 one-line mutations to the loss, the bootstrap, the weights and the oracle in a scratch copy and lists the ones the suite lets through. `tests/test_golden.py` is what kills them.
+Landed, and narrower than it first read. Swapping the miss and false-alarm weights in `task_loss` passed the suite. `make mutants` applies 28 one-line mutations to the loss, the bootstrap, the weights and the oracle in a scratch copy and lists the ones the suite lets through. `tests/test_golden.py` is what kills them. The list is fixed and the tests were written against it. The first 18 were all killed, and that was a score on the list the tests were written for. Nine more mutants of the oracle's argument rules, m19 to m27, all passed that same suite: the generator's `arg_mismatch` cell only changes a transfer amount, so nothing exercised the other fields. Those rules now have one test per field that `CONTRACTS.md` section 5 names. Several kills among the bootstrap and verdict mutants still rest on equality with the committed card, which pins current behaviour and does not state correct behaviour. **Open:** a kill rate that means something. Trigger: a mutation tool that generates the mutants, run against the suite with the card-equality tests deselected.
 
 ## A16 — The claim gate accepts a number in the wrong sentence
 
-Landed. Set membership let "`schema_only` scores 0.14 and 2.86" pass, because both strings are elsewhere in the card. `tests/test_claims.py` now binds each headline sentence to the card key it quotes, and a test swaps the two figures and requires the gate to fail.
+Landed. Set membership let "`schema_only` scores 0.14 and 2.86" pass, because both strings are elsewhere in the card. `tests/test_claims.py` now binds each headline sentence to the card key it quotes, and a test swaps the two figures and requires the gate to fail. The first version bound the lead paragraphs only, and the same swap still passed in the Status table and the contract paragraph. Those are bound now, with a failing case for each. What stays outside the gate is any claim made without a digit: "beats" turned into "loses to" passes, and so does a spelled-out count.
+
+## A17 — The privacy gate only knows the keys it was shown
+
+Landed for the shapes listed, open beyond them. The gate matched `sk-` followed by letters and digits only, so an Anthropic key, an OpenAI project key, a Slack token and a Google API key planted in a scratch tree all passed. `scripts/privacy_gate.py` now carries one pattern per provider shape and `tests/test_gates.py` plants each one, built at run time so the test file holds no key. The same file holds lookalikes that must stay quiet, since a gate that fires on a task slug gets switched off. A key in a shape the list lacks still passes.
+
+## A18 — Exact float equality breaks on another machine
+
+Checked, not assumed. `make baselines` compares rounded figures with `!=`. The argument that this is stable is in `docs/REPRODUCTION.md`: integer losses, one division, no library math, a seeded integer stream. The `portable` CI job runs the comparison on two interpreters and three machine types. If it ever fails, the log names the key and both values, and the answer is to find the step that is not exact, not to add a tolerance.

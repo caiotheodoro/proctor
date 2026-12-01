@@ -44,6 +44,59 @@ def test_drift_is_named(fresh, card) -> None:
     assert "post_hoc.arms.flag_nothing.enforce.total" in drift
 
 
+def test_drift_report_carries_both_values(fresh, card) -> None:
+    moved = json.loads(json.dumps(card))
+    committed = moved["results"]["h1"]["lo"]
+    moved["results"]["h1"]["lo"] = committed + 0.000001
+    del moved["results"]["n"]
+    report = cli.drift_report(fresh, moved)
+    assert report == {"h1.lo": (committed + 0.000001, committed), "n": (cli.ABSENT, 252)}
+
+
+def test_one_unit_in_the_last_rounded_place_is_drift(fresh, card) -> None:
+    # No tolerance: the sixth decimal is the precision the card publishes, so a change there
+    # is a changed card. docs/REPRODUCTION.md says why platform noise cannot produce one.
+    for key, value in cli._flatten(fresh).items():
+        if not isinstance(value, float):
+            continue
+        moved = json.loads(json.dumps(card))
+        node = moved["results"]
+        *parents, leaf = key.split(".")
+        for part in parents:
+            node = node[part]
+        node[leaf] = round(value + 0.000001, 6)
+        assert cli.drifted_keys(fresh, moved) == [key], key
+
+
+def test_the_inputs_to_every_rounded_figure_are_integers() -> None:
+    # The stability argument for exact comparison rests on this: a per-task loss is a sum of
+    # products of the weights in CONTRACTS.md section 3 and 7, all integers, so sums of them
+    # are exact in a double and each published mean is a single correctly rounded division.
+    from proctor_eval.posthoc import flag_nothing
+    from proctor_eval.score import flag_everything, task_loss
+    from proctor_forge.generate import generate
+    from proctor_schema_check import schema_only
+
+    arms = (flag_nothing, flag_everything, schema_only)
+    for task, trace in generate("test"):
+        for arm in arms:
+            for profile in ("enforce", "audit"):
+                loss = task_loss(task.violations, arm(task, trace), profile)
+                assert loss == int(loss) and abs(loss) < 2**53, (task.task_id, profile)
+
+
+def test_a_drifted_key_is_printed_with_both_values(monkeypatch, tmp_path, capsys) -> None:
+    moved = json.loads((ROOT / "MEASUREMENT_CARD.json").read_text())
+    committed = moved["results"]["schema_only"]["audit"]["mean"]
+    moved["results"]["schema_only"]["audit"]["mean"] = 99.5
+    _point_at(monkeypatch, tmp_path, json.dumps(moved, indent=2, sort_keys=True) + "\n")
+    with pytest.raises(SystemExit, match="1 model-free keys drifted"):
+        cli.baselines()
+    err = capsys.readouterr().err
+    key = "results.schema_only.audit.mean"
+    assert f"{key} differs from the committed card: committed 99.5, recomputed {committed!r}" in err
+
+
 def _point_at(monkeypatch, tmp_path, card_text: str | None) -> Path:
     target = tmp_path / "MEASUREMENT_CARD.json"
     if card_text is not None:

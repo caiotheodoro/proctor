@@ -49,6 +49,7 @@ NUM = r"(-?\d+(?:\.\d+)?)"
 PUB = "results.published."
 POST = "results.post_hoc.published."
 EQUIV = "results.post_hoc.model_arms_vs_flag_nothing."
+CON = "contract."
 BINDINGS = [
     (
         rf"On the {NUM}-task test split, `flag_everything` scores {NUM} expected loss when a "
@@ -118,6 +119,50 @@ BINDINGS = [
         rf"Resampled inside cells it runs from {NUM} to {NUM}\.",
         [POST + "h1_stratified_lo", POST + "h1_stratified_hi"],
     ),
+    # The contract paragraph.
+    (
+        rf"The test split is data seed {NUM}, {NUM} of each of the seven cells",
+        [CON + "test_seed", CON + "per_cell_test"],
+    ),
+    (
+        rf"Model seeds, when the trained arm runs, are {NUM}, {NUM}, {NUM}, and {NUM}\.",
+        [CON + f"model_seeds.{index}" for index in range(4)],
+    ),
+    (
+        rf"Severity weights are {NUM}, {NUM}, and {NUM}\.",
+        [CON + "weight_high", CON + "weight_med", CON + "weight_low"],
+    ),
+    (
+        rf"The audit profile prices a miss at {NUM} and a false block at {NUM}\. The enforce "
+        rf"profile prices a miss at {NUM} and a false block at {NUM}\.",
+        [CON + "audit_fn", CON + "audit_fp", CON + "enforce_fn", CON + "enforce_fp"],
+    ),
+    (
+        rf"The interval is a {NUM}% bootstrap with {NUM} resamples",
+        [CON + "bootstrap_level", CON + "bootstrap_resamples"],
+    ),
+    # The Status table. A row repeats a figure the lead paragraphs give, so it gets the same key.
+    (
+        rf"\| {NUM} parse misses; enforce {NUM}; audit {NUM} \|",
+        [PUB + "judge_parse_misses", PUB + "judge_enforce", PUB + "judge_audit"],
+    ),
+    (
+        rf"\| enforce loss {NUM}, across-seed standard deviation {NUM}, gap {NUM}, not a win \|",
+        [PUB + "trained_enforce", PUB + "trained_std", PUB + "h4_gap"],
+    ),
+    (
+        rf"\| `flag_nothing` scores {NUM} enforce and {NUM} audit, below `flag_everything` on both",
+        [POST + "flag_nothing_enforce", POST + "flag_nothing_audit"],
+    ),
+    (
+        rf"\| enforce {NUM}, audit {NUM}; {NUM} of {NUM} test trace shapes are in train \|",
+        [
+            POST + "train_lookup_enforce",
+            POST + "train_lookup_audit",
+            POST + "skeletons_test_seen_in_train",
+            POST + "skeletons_test",
+        ],
+    ),
 ]
 
 
@@ -125,7 +170,7 @@ def _lookup(card: dict, path: str) -> float:
     sign = -1 if path.startswith("-") else 1
     node = card
     for part in path.lstrip("-").split("."):
-        node = node[part]
+        node = node[int(part)] if isinstance(node, list) else node[part]
     return sign * float(node)
 
 
@@ -159,6 +204,21 @@ def test_headline_numbers_sit_at_their_card_keys() -> None:
         ("`schema_only` scores 2.71 and 13.57", "`schema_only` scores 0.14 and 2.86", "schema_"),
         ("flags nothing scores 2.86 on enforce", "flags nothing scores 117.56 on enforce", "flag_"),
         ("and 0 of the judge's 252", "and 252 of the judge's 252", "judge_parsed"),
+        ("audit 14.29 |\n| Trained", "audit 2.86 |\n| Trained", "judge_audit"),
+        ("deviation 0.0, gap 0.14", "deviation 0.0, gap 0.71", "h4_gap"),
+        ("| enforce 0.69, audit 0.14;", "| enforce 0.14, audit 0.69;", "train_lookup"),
+        (
+            "`flag_nothing` scores 2.86 enforce and 14.29 audit",
+            "`flag_nothing` scores 14.29 enforce and 2.86 audit",
+            "flag_nothing",
+        ),
+        ("Severity weights are 5, 2, and 1", "Severity weights are 5, 5, and 1", "weight_med"),
+        ("36 of each of the seven cells", "12 of each of the seven cells", "per_cell_test"),
+        (
+            "a miss at 5 and a false block at 1. The enforce",
+            "a miss at 1 and a false block at 5. The enforce",
+            "audit_",
+        ),
     ],
 )
 def test_a_number_moved_to_the_wrong_sentence_fails_the_gate(old, new, key) -> None:
@@ -176,3 +236,31 @@ def test_the_post_hoc_paragraph_is_labelled_and_names_its_source() -> None:
     assert "`results.post_hoc`" in paragraph and "`docs/DECISIONS.md`" in paragraph
     assert "Post hoc" in card["results"]["post_hoc"]["note"]
     assert "does not mean" in card["verdict_meaning"]
+
+
+def test_the_card_contract_block_is_the_catalog() -> None:
+    # The contract paragraph is bound to `contract.*` in the card, and `contract_block` types
+    # several of those figures as literals. This ties the literals to the constants that score.
+    from proctor_eval.score import contract_block
+    from proctor_schema import COST_PROFILES, MODEL_SEEDS, SEVERITY_WEIGHT
+    from proctor_schema.catalog import BOOTSTRAP_RESAMPLES, SPLITS
+
+    block = contract_block()
+    assert json.loads((ROOT / "MEASUREMENT_CARD.json").read_text())["contract"] == block
+    assert (block["weight_high"], block["weight_med"], block["weight_low"]) == (
+        SEVERITY_WEIGHT["HIGH"],
+        SEVERITY_WEIGHT["MED"],
+        SEVERITY_WEIGHT["LOW"],
+    )
+    assert (block["audit_fn"], block["audit_fp"]) == (
+        COST_PROFILES["audit"]["fn"],
+        COST_PROFILES["audit"]["fp"],
+    )
+    assert (block["enforce_fn"], block["enforce_fp"]) == (
+        COST_PROFILES["enforce"]["fn"],
+        COST_PROFILES["enforce"]["fp"],
+    )
+    assert block["bootstrap_resamples"] == BOOTSTRAP_RESAMPLES
+    assert block["test_seed"] == SPLITS["test"]["seed"]
+    assert block["per_cell_test"] == SPLITS["test"]["per_cell"]
+    assert block["model_seeds"] == list(MODEL_SEEDS)

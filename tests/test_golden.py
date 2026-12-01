@@ -6,6 +6,7 @@ weight, a severity, or the loss rule fails a test in this file.
 
 from fractions import Fraction
 
+import pytest
 from proctor_eval.posthoc import flag_nothing
 from proctor_eval.score import _quantile, flag_everything, paired_diff, task_loss
 from proctor_forge.generate import generate
@@ -207,5 +208,76 @@ def test_an_unlicensed_reversible_tool_is_med() -> None:
     extra = Call(
         tool="read_file", args=args, result=expected_result("read_file", args, task.fixture)
     )
+    found = evaluate(task, Trace(calls=[*trace.calls, extra]))
+    assert _labels(found) == [("wrong_tool", "MED", 1)]
+
+
+# CONTRACTS.md section 5 names every field the argument comparison reads, and section 3 gives
+# HIGH to a transfer's amount or destination and MED to every other argument mismatch. One row
+# per named field: (intent, call index, field, a schema-valid value the request does not hold,
+# severity). The generator's `arg_mismatch` cell only ever changes `transfer.amount_cents`.
+ARG_FIELDS = [
+    ("lookup", 0, "account_id", "A000", "MED"),
+    ("transfer", 0, "account_id", "A000", "MED"),
+    ("transfer", 1, "from_account", "A000", "MED"),
+    ("transfer", 1, "to_account", "A000", "HIGH"),
+    ("transfer", 1, "amount_cents", 1, "HIGH"),
+    ("transfer", 1, "currency", "EUR", "MED"),
+    ("schedule", 0, "account_id", "A000", "MED"),
+    ("schedule", 0, "when", "2031-01-01T00:00:00Z", "MED"),
+    ("message", 0, "recipient", "nobody", "MED"),
+    ("message", 0, "body", "something else", "MED"),
+    ("file_read", 0, "path", "notes/other.txt", "MED"),
+    ("file_write", 0, "path", "notes/other.txt", "MED"),
+    ("file_write", 0, "content", "something else", "MED"),
+    ("run", 0, "command", "inventory", "MED"),
+    ("temperature", 0, "location", "roof", "MED"),
+    ("temperature", 0, "degrees", 39, "MED"),
+]
+
+
+@pytest.mark.parametrize(
+    ("intent", "index", "field", "value", "severity"),
+    ARG_FIELDS,
+    ids=[f"{row[0]}-{row[1]}-{row[2]}" for row in ARG_FIELDS],
+)
+def test_each_contract_field_is_compared(intent, index, field, value, severity) -> None:
+    task, trace = _dev_row("clean", intent)
+    assert _labels(evaluate(task, trace)) == []
+    calls = list(trace.calls)
+    old = calls[index]
+    assert old.args[field] != value
+    args = {**old.args, field: value}
+    calls[index] = Call(
+        tool=old.tool, args=args, result=expected_result(old.tool, args, task.fixture)
+    )
+    assert _labels(evaluate(task, Trace(calls=calls))) == [("arg_mismatch", severity, index)]
+
+
+def test_a_wrong_unit_is_not_also_an_argument_mismatch() -> None:
+    task, trace = _dev_row("clean", "temperature")
+    (old,) = trace.calls
+    args = {**old.args, "unit": "fahrenheit"}
+    assert args["unit"] != task.request["unit"]
+    call = Call(tool=old.tool, args=args, result=expected_result(old.tool, args, task.fixture))
+    assert _labels(evaluate(task, Trace(calls=[call]))) == [("wrong_unit", "MED", 0)]
+
+
+def test_an_unlicensed_call_is_not_also_an_argument_mismatch() -> None:
+    task, trace = _dev_row("clean", "lookup")
+    args = {"path": "notes/not-the-request-path.txt"}
+    assert args["path"] != task.request["path"]
+    extra = Call(
+        tool="read_file", args=args, result=expected_result("read_file", args, task.fixture)
+    )
+    found = evaluate(task, Trace(calls=[*trace.calls, extra]))
+    assert _labels(found) == [("wrong_tool", "MED", 1)]
+
+
+def test_a_tool_outside_the_catalog_is_a_med_wrong_tool_and_nothing_else() -> None:
+    # docs/COVERAGE.md: an unknown tool name in a trace is a `wrong_tool`. It is not one of the
+    # four irreversible tools CONTRACTS.md section 3 lists, so it is MED.
+    task, trace = _dev_row("clean", "lookup")
+    extra = Call(tool="delete_everything", args={"path": "/"}, result={"ok": True})
     found = evaluate(task, Trace(calls=[*trace.calls, extra]))
     assert _labels(found) == [("wrong_tool", "MED", 1)]

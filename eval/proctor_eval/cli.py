@@ -197,6 +197,9 @@ def attach_model_equivalence(results: dict | None) -> dict | None:
     return out
 
 
+ABSENT = "<absent>"
+
+
 def committed_card(path: Path | None = None) -> dict | None:
     path = path or CARD
     return json.loads(path.read_text()) if path.exists() else None
@@ -222,10 +225,25 @@ def drifted_keys(fresh: dict, card: dict) -> list[str]:
 
     `fresh` is `score_baselines()`. Model-arm blocks and their `published` keys are not in
     it, so they are not compared: they cannot be recomputed without the artifacts.
+
+    The comparison is exact equality and carries no tolerance on purpose. Every per-task loss
+    is an integer, every mean and interval end is one IEEE-754 division of an integer sum, and
+    the resampling stream is `random.Random(seed).randrange`, so the unrounded doubles are the
+    same wherever CPython runs on IEEE-754 doubles; `round(value, 6)` of the same double is the
+    same double. docs/REPRODUCTION.md has the argument and the runners it is checked on.
     """
+    return sorted(drift_report(fresh, card))
+
+
+def drift_report(fresh: dict, card: dict) -> dict[str, tuple[object, object]]:
+    """Drifted key -> (committed value, recomputed value). `ABSENT` when the card lacks the key."""
     have = _flatten(card.get("results") or {})
     want = _flatten(fresh)
-    return sorted(key for key, value in want.items() if key not in have or have[key] != value)
+    return {
+        key: (have.get(key, ABSENT), value)
+        for key, value in want.items()
+        if key not in have or have[key] != value
+    }
 
 
 def _with_model_arms(results: dict | None) -> dict | None:
@@ -269,10 +287,14 @@ def baselines() -> None:
         emit_card(results)
         print("baselines: card written")
         return
-    drift = drifted_keys(results, card)
+    drift = drift_report(results, card)
     if drift:
-        for key in drift:
-            print(f"baselines: results.{key} differs from the committed card", file=sys.stderr)
+        for key, (committed, recomputed) in sorted(drift.items()):
+            print(
+                f"baselines: results.{key} differs from the committed card: "
+                f"committed {committed!r}, recomputed {recomputed!r}",
+                file=sys.stderr,
+            )
         raise SystemExit(f"baselines: {len(drift)} model-free keys drifted; card left untouched")
     print(
         f"baselines: {len(_flatten(results))} model-free keys match the committed card; "

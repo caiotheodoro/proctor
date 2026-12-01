@@ -124,3 +124,23 @@ Every table and sentence that draws on the block is post hoc, and is marked so w
 **Alternatives rejected.** Editing `CONTRACTS.md` or the pre-registration to rename the floor. Rewriting H1 against `flag_nothing` and reporting it as registered. Renaming `VERIFIED`: the publish gate and the frozen protocol use the string, so that is the maintainer's amendment to make. Re-typing `artifacts/judge/test.json` and the four manifests from the card so the card could be rebuilt whole: that would manufacture provenance. Making skeleton overlap a build gate: it would fail the frozen splits, so it is reported and not enforced. Adding a third cost profile above the crossover so that `flag_everything` would be a floor somewhere.
 
 **Open:** a model arm that separates from `flag_nothing`. Trigger: a run that saves raw completions and a parse-miss count for all four seeds, scored on trace shapes the training split does not contain. **Open:** the original judge artifact and manifests. Trigger: the maintainer commits them, raw completions included, or states they are lost.
+
+## 2026-12-01 — Corrective: gate coverage, oracle argument tests, and the exact comparison
+
+**Decision.** Five changes to gates and tests. No figure, no card key, no frozen file and no schema changes. Nothing here is a result.
+
+1. `scripts/privacy_gate.py` matches more key shapes: OpenAI project and service-account keys and Anthropic keys (the `sk-` pattern now allows `-` and `_`), Stripe, AWS session key ids, Google API keys, Slack tokens, GitLab tokens, and a PEM private-key header. Prefixes that are also word fragments must not follow a letter or digit.
+2. `tests/test_golden.py` has one test per argument field that `CONTRACTS.md` section 5 says is compared, with the severity section 3 gives it, plus the three exclusions that section states: a unit disagreement, an unlicensed call, and a tool outside the catalog are not also argument mismatches. `scripts/mutation_check.py` gains m19 to m28 for those rules.
+3. `make baselines` prints a drifted key with its committed and recomputed values. The comparison stays exact. `docs/REPRODUCTION.md` gives the reason it is stable.
+4. `.github/workflows/validate.yml` pins its two actions to commit hashes, cancels a superseded run, and gains a `portable` job. `scripts/mutation_check.py` flushes each line as it is decided and counts a suite run over five minutes as a kill.
+5. `tests/test_claims.py` binds four Status-table rows and the five sentences of the contract paragraph in `README.md` to card keys, the contract ones under `contract`. A test ties `contract_block`, which types those figures as literals, to the constants in `schema/` that the scorer reads.
+
+**Rationale.** An independent check of the 2026-12-01 change found three claims narrower than their wording. The privacy gate let four common key shapes through. The 18 mutants were all killed, but they were the list the tests were written for, and the oracle's argument rules for most tools had no test. Exact float equality had been run on one machine.
+
+**Evidence.** Run with the suite as it stood at `dafa454`, the 28 mutants gave 19 killed: m19 to m27 survived. With the new tests, `make mutants` gives 28 of 28. `tests/test_gates.py` plants 17 key shapes and 13 lookalikes. Seven README edits that passed the claim gate before now fail it; each is a case in `tests/test_claims.py`. `make baselines` on Python 3.11, 3.12 and 3.15 on x86-64 Linux matches all 189 model-free keys; the `portable` job repeats it on arm64.
+
+**What this does not do.** The mutant list is still hand-written, so 28 of 28 is not a kill rate (`docs/RED-TEAM.md` A15). The privacy gate still passes a key in a shape it does not list (A17). The claim gate checks numbers at keys. A sentence with no digit in it, such as which arm beats which or how many cells have zero variance when the count is spelled out, is not checked by anything; nor is a number in `docs/`. No model was run, so the judge and trained-arm items above stay **Open:**.
+
+**Alternatives rejected.** A tolerance in the card comparison: it would let a changed sixth decimal pass, and the argument for exactness is checkable. An entropy scan in the privacy gate: it fires on the split hashes in `tests/test_forge.py`. Reporting the mutant count as a kill rate.
+
+**Open:** direction words in `README.md`. Trigger: the lead paragraphs are generated from the card, with the comparison computed and not typed.
