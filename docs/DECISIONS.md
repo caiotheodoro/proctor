@@ -91,3 +91,36 @@ Append-only. An entry is Decision, Rationale, Evidence, Alternatives rejected. T
 **Evidence.** Dataset `caiotheodoro/proctor-desk`. Model `caiotheodoro/proctor-qlora-grpo`. Collection [Proctor: oracle-priced agent actions](https://huggingface.co/collections/caiotheodoro/proctor-oracle-priced-agent-actions-6ac7cff4a4cc3304ff39f12c).
 
 **Alternatives rejected.** Moving the tag onto the link commit. Publishing seeds 22, 33, and 44 again.
+
+## 2026-12-01 — Post hoc block: the empty prediction, a lookup arm, and what the interval measures
+
+**Decision.** Add `results.post_hoc` to `MEASUREMENT_CARD.json`. It holds three predictors the protocol did not register (`flag_nothing`, the gold set as a ceiling, and `train_lookup`), the distinct per-task losses in each cell, a bootstrap that resamples inside cells, and model-free means on eight fresh data seeds. `docs/PRE-REGISTRATION.md` says "No arm is added after freeze." These are not protocol arms and they score no hypothesis. `h1`, `h2`, `h3`, `h4`, `judge`, and every pre-existing `published` key are unchanged, and `VERIFIED` keeps its string. The card gains `verdict_meaning`.
+
+Every table and sentence that draws on the block is post hoc, and is marked so where it appears:
+
+| Where | What is post hoc |
+|---|---|
+| `MEASUREMENT_CARD.json` | everything under `results.post_hoc`; the block carries a `note` saying so |
+| `README.md` | the paragraph that opens "Post hoc, and not pre-registered", and the two Status rows that open "Post hoc" |
+| `docs/METHOD.md` | the paragraph dated 2026-12-01 under Score, and the section "Post hoc block" |
+| `docs/RED-TEAM.md` | A11 to A14 |
+| `docs/COVERAGE.md` | the five paragraphs added on this date, from "A trivial floor" to "Unknown catalog entries" |
+
+**What it qualifies.** `CONTRACTS.md` section 7 says "`flag_everything` is the floor in both profiles." That file is frozen and is not edited. Measured on the test split, `flag_everything` is the worse of the two constant arms in both profiles: 117.56 against 2.86 on enforce, 23.51 against 14.29 on audit. It is the better one only when a miss costs more than 8.23 times a false block; the frozen profiles are 5 and 0.2. H1 holds as registered. What H1 measures is the price of flagging every class on every call, and it would hold for any arm that predicts little.
+
+**Rationale.** Four things were true of the published card and stated nowhere.
+
+1. The trivial arm that beats the declared floor was absent, so the table could not show that `schema_only`'s whole margin over an empty prediction is the `schema_break` cell: 0.14 on enforce, 0.71 on audit.
+2. The judge's two means and all 4 trained losses equal the `flag_nothing` means. 0 of 252 judge completions parsed. "Standard deviation 0.0" described four identical outputs.
+3. All 12 trace shapes in the test split occur in the train split. A lookup table with no oracle rule scores 0.69 on enforce and 0.14 on audit. Any future trained arm on these splits has to be read against that.
+4. Per-task loss is constant inside six of the seven cells, and eight fresh data seeds give each model-free mean a standard deviation of 0.0. The registered interval, -119.77 to -110.26, resamples a cell mix the design fixes at 36 a cell. Resampled inside cells it is -116.27 to -113.6. Neither interval describes sampling variation in the generator, because there is none to describe.
+
+**Evidence.** `make posthoc` wrote the block; `make baselines` recomputes it and compares. `tests/test_posthoc.py`, `tests/test_golden.py`, and `tests/test_card_regenerates.py` hold the figures. `eval/proctor_eval/posthoc.py` is the code. The fresh seeds are 2001 to 2008; they go through `generate_seeded`, never through a frozen split name, and `schema/` is not edited.
+
+**Limits of the block.** `model_arms_vs_flag_nothing` compares means. It cannot tell an unparseable completion from a parsed empty list for the trained arm: `model/proctor_model/train.py` discards the parse flag and no completion was saved. The inference that the adapters emit nothing parseable stays an inference. `train_lookup` reads training gold labels, as the trained arm does, and reads no test label; its trace shape keeps enum-valued arguments and masks every other value.
+
+**Also in this change, with no effect on any figure.** `make baselines` and `make card` no longer overwrite a card whose model-arm blocks they cannot rebuild; before, the README's own run path demoted the card to `NOT_VERIFIED` and left `make validate` failing. `forge` gained `generate_seeded`, and `generate` calls it; the three frozen splits are byte-identical before and after, pinned by hash in `tests/test_forge.py`. The claim gate binds each headline README number to a card key. The stale planned-path list that disabled `make check-paths` is cut to `artifacts/`. The privacy gate scans the working tree when git lists nothing and knows two more key shapes. The interpreter is pinned and a CI workflow runs the gate.
+
+**Alternatives rejected.** Editing `CONTRACTS.md` or the pre-registration to rename the floor. Rewriting H1 against `flag_nothing` and reporting it as registered. Renaming `VERIFIED`: the publish gate and the frozen protocol use the string, so that is the maintainer's amendment to make. Re-typing `artifacts/judge/test.json` and the four manifests from the card so the card could be rebuilt whole: that would manufacture provenance. Making skeleton overlap a build gate: it would fail the frozen splits, so it is reported and not enforced. Adding a third cost profile above the crossover so that `flag_everything` would be a floor somewhere.
+
+**Open:** a model arm that separates from `flag_nothing`. Trigger: a run that saves raw completions and a parse-miss count for all four seeds, scored on trace shapes the training split does not contain. **Open:** the original judge artifact and manifests. Trigger: the maintainer commits them, raw completions included, or states they are lost.

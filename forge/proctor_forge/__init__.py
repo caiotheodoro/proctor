@@ -1,3 +1,3 @@
-from proctor_forge.generate import generate
+from proctor_forge.generate import generate, generate_seeded
 
-__all__ = ["generate"]
+__all__ = ["generate", "generate_seeded"]

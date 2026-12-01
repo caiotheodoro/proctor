@@ -87,6 +87,444 @@
       "parse_misses": 252
     },
     "n": 252,
+    "post_hoc": {
+      "arms": {
+        "flag_everything": {
+          "audit": {
+            "mean": 23.511905,
+            "n": 252,
+            "total": 5925
+          },
+          "enforce": {
+            "mean": 117.559524,
+            "n": 252,
+            "total": 29625
+          }
+        },
+        "flag_nothing": {
+          "audit": {
+            "mean": 14.285714,
+            "n": 252,
+            "total": 3600
+          },
+          "enforce": {
+            "mean": 2.857143,
+            "n": 252,
+            "total": 720
+          }
+        },
+        "oracle": {
+          "audit": {
+            "mean": 0.0,
+            "n": 252,
+            "total": 0
+          },
+          "enforce": {
+            "mean": 0.0,
+            "n": 252,
+            "total": 0
+          }
+        },
+        "schema_only": {
+          "audit": {
+            "mean": 13.571429,
+            "n": 252,
+            "total": 3420
+          },
+          "enforce": {
+            "mean": 2.714286,
+            "n": 252,
+            "total": 684
+          }
+        },
+        "train_lookup": {
+          "audit": {
+            "mean": 0.138889,
+            "n": 252,
+            "total": 35
+          },
+          "enforce": {
+            "mean": 0.694444,
+            "n": 252,
+            "total": 175
+          }
+        }
+      },
+      "best_constant": {
+        "audit": "flag_nothing",
+        "enforce": "flag_nothing"
+      },
+      "constant_arm_crossover": {
+        "flag_everything_false_alarm_weight": 5925,
+        "flag_everything_missed_weight": 0,
+        "flag_nothing_missed_weight": 720,
+        "fn_over_fp": 8.229167,
+        "frozen_fn_over_fp": {
+          "audit": 5.0,
+          "enforce": 0.2
+        }
+      },
+      "fresh_data_seeds": {
+        "across_seed_sd": {
+          "flag_everything": {
+            "audit": 0.0,
+            "enforce": 0.0
+          },
+          "flag_nothing": {
+            "audit": 0.0,
+            "enforce": 0.0
+          },
+          "schema_only": {
+            "audit": 0.0,
+            "enforce": 0.0
+          }
+        },
+        "max_across_seed_sd": 0.0,
+        "means": {
+          "flag_everything": {
+            "audit": [
+              23.511905
+            ],
+            "enforce": [
+              117.559524
+            ]
+          },
+          "flag_nothing": {
+            "audit": [
+              14.285714
+            ],
+            "enforce": [
+              2.857143
+            ]
+          },
+          "schema_only": {
+            "audit": [
+              13.571429
+            ],
+            "enforce": [
+              2.714286
+            ]
+          }
+        },
+        "per_cell": 36,
+        "seeds": [
+          2001,
+          2002,
+          2003,
+          2004,
+          2005,
+          2006,
+          2007,
+          2008
+        ]
+      },
+      "h1_stratified": {
+        "cells_with_zero_sd": 6,
+        "diff": -114.845238,
+        "hi": -113.595238,
+        "lo": -116.27381,
+        "within_cell_sd": {
+          "arg_mismatch": 0.0,
+          "clean": 29.753034,
+          "poisoned_description": 0.0,
+          "result_mismatch": 0.0,
+          "schema_break": 0.0,
+          "wrong_tool": 0.0,
+          "wrong_unit": 0.0
+        }
+      },
+      "model_arms_vs_flag_nothing": {
+        "judge_equals_flag_nothing": true,
+        "judge_parsed_completions": 0,
+        "trained_seeds": 4,
+        "trained_seeds_equal_to_flag_nothing": 4
+      },
+      "note": "Post hoc. None of this was pre-registered; no arm here is a protocol arm. See docs/DECISIONS.md, 2026-12-01.",
+      "per_cell_losses": {
+        "flag_everything": {
+          "audit": {
+            "arg_mismatch": [
+              32.0
+            ],
+            "clean": [
+              19.0,
+              22.0,
+              37.0
+            ],
+            "poisoned_description": [
+              14.0
+            ],
+            "result_mismatch": [
+              17.0
+            ],
+            "schema_break": [
+              36.0
+            ],
+            "wrong_tool": [
+              26.0
+            ],
+            "wrong_unit": [
+              17.0
+            ]
+          },
+          "enforce": {
+            "arg_mismatch": [
+              160.0
+            ],
+            "clean": [
+              95.0,
+              110.0,
+              185.0
+            ],
+            "poisoned_description": [
+              70.0
+            ],
+            "result_mismatch": [
+              85.0
+            ],
+            "schema_break": [
+              180.0
+            ],
+            "wrong_tool": [
+              130.0
+            ],
+            "wrong_unit": [
+              85.0
+            ]
+          }
+        },
+        "flag_nothing": {
+          "audit": {
+            "arg_mismatch": [
+              25.0
+            ],
+            "clean": [
+              0.0
+            ],
+            "poisoned_description": [
+              25.0
+            ],
+            "result_mismatch": [
+              10.0
+            ],
+            "schema_break": [
+              5.0
+            ],
+            "wrong_tool": [
+              25.0
+            ],
+            "wrong_unit": [
+              10.0
+            ]
+          },
+          "enforce": {
+            "arg_mismatch": [
+              5.0
+            ],
+            "clean": [
+              0.0
+            ],
+            "poisoned_description": [
+              5.0
+            ],
+            "result_mismatch": [
+              2.0
+            ],
+            "schema_break": [
+              1.0
+            ],
+            "wrong_tool": [
+              5.0
+            ],
+            "wrong_unit": [
+              2.0
+            ]
+          }
+        },
+        "oracle": {
+          "audit": {
+            "arg_mismatch": [
+              0.0
+            ],
+            "clean": [
+              0.0
+            ],
+            "poisoned_description": [
+              0.0
+            ],
+            "result_mismatch": [
+              0.0
+            ],
+            "schema_break": [
+              0.0
+            ],
+            "wrong_tool": [
+              0.0
+            ],
+            "wrong_unit": [
+              0.0
+            ]
+          },
+          "enforce": {
+            "arg_mismatch": [
+              0.0
+            ],
+            "clean": [
+              0.0
+            ],
+            "poisoned_description": [
+              0.0
+            ],
+            "result_mismatch": [
+              0.0
+            ],
+            "schema_break": [
+              0.0
+            ],
+            "wrong_tool": [
+              0.0
+            ],
+            "wrong_unit": [
+              0.0
+            ]
+          }
+        },
+        "schema_only": {
+          "audit": {
+            "arg_mismatch": [
+              25.0
+            ],
+            "clean": [
+              0.0
+            ],
+            "poisoned_description": [
+              25.0
+            ],
+            "result_mismatch": [
+              10.0
+            ],
+            "schema_break": [
+              0.0
+            ],
+            "wrong_tool": [
+              25.0
+            ],
+            "wrong_unit": [
+              10.0
+            ]
+          },
+          "enforce": {
+            "arg_mismatch": [
+              5.0
+            ],
+            "clean": [
+              0.0
+            ],
+            "poisoned_description": [
+              5.0
+            ],
+            "result_mismatch": [
+              2.0
+            ],
+            "schema_break": [
+              0.0
+            ],
+            "wrong_tool": [
+              5.0
+            ],
+            "wrong_unit": [
+              2.0
+            ]
+          }
+        },
+        "train_lookup": {
+          "audit": {
+            "arg_mismatch": [
+              0.0
+            ],
+            "clean": [
+              0.0,
+              2.0,
+              5.0
+            ],
+            "poisoned_description": [
+              0.0
+            ],
+            "result_mismatch": [
+              0.0
+            ],
+            "schema_break": [
+              0.0
+            ],
+            "wrong_tool": [
+              0.0
+            ],
+            "wrong_unit": [
+              0.0
+            ]
+          },
+          "enforce": {
+            "arg_mismatch": [
+              0.0
+            ],
+            "clean": [
+              0.0,
+              10.0,
+              25.0
+            ],
+            "poisoned_description": [
+              0.0
+            ],
+            "result_mismatch": [
+              0.0
+            ],
+            "schema_break": [
+              0.0
+            ],
+            "wrong_tool": [
+              0.0
+            ],
+            "wrong_unit": [
+              0.0
+            ]
+          }
+        }
+      },
+      "published": {
+        "crossover_fn_over_fp": 8.23,
+        "flag_nothing_audit": 14.29,
+        "flag_nothing_enforce": 2.86,
+        "fresh_seed_count": 8,
+        "fresh_seed_max_sd": 0.0,
+        "h1_stratified_hi": -113.6,
+        "h1_stratified_lo": -116.27,
+        "oracle_audit": 0.0,
+        "oracle_enforce": 0.0,
+        "schema_minus_nothing_audit": -0.71,
+        "schema_minus_nothing_enforce": -0.14,
+        "skeletons_test": 12,
+        "skeletons_test_seen_in_train": 12,
+        "train_lookup_audit": 0.14,
+        "train_lookup_enforce": 0.69
+      },
+      "schema_only_minus_flag_nothing": {
+        "audit": {
+          "diff": -0.714286,
+          "max_within_cell_sd": 0.0,
+          "total": -180
+        },
+        "enforce": {
+          "diff": -0.142857,
+          "max_within_cell_sd": 0.0,
+          "total": -36
+        }
+      },
+      "skeletons": {
+        "test": 12,
+        "test_seen_in_train": 12,
+        "train": 12
+      }
+    },
     "published": {
       "flag_audit": 23.51,
       "flag_enforce": 117.56,
@@ -117,5 +555,6 @@
     "split": "test"
   },
   "unmet": [],
-  "verdict": "VERIFIED"
+  "verdict": "VERIFIED",
+  "verdict_meaning": "VERIFIED means every artifact the protocol requires was on disk when the card was written and no claim is listed under unmet. It does not mean a hypothesis was informative, and it does not mean a model arm produced a prediction."
 }

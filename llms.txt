@@ -13,5 +13,7 @@ Read in this order:
 
 `make validate` is the exit condition. It needs no key and no GPU.
 The measurement card is `MEASUREMENT_CARD.json` once a run exists.
+`results.post_hoc` in the card is post hoc: `flag_nothing` beats `flag_everything` on both profiles, and the judge and the trained arm equal `flag_nothing`.
+`make baselines` checks the model-free blocks against the committed card and does not overwrite it.
 Verdict `NOT_VERIFIED` names every unmet claim. That state is honest, not a failure.
 Seed 999 is the untouched test split. It is never a training seed and never a selection seed.

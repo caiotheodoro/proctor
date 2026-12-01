@@ -1,0 +1,41 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install (interpreter from .python-version, versions from uv.lock)
+        run: uv sync --group dev --locked
+      - name: Gate
+        run: make validate
+      - name: Rescore the model-free arms against the committed card
+        run: make baselines
+      - name: Gate again, after the documented run path
+        run: make validate
+      - name: The run path left the tree unchanged
+        run: git diff --exit-code && test -z "$(git status --porcelain)"
+
+  mutants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --group dev --locked
+      - name: One-line mutants of the loss, the bootstrap, the weights and the oracle
+        run: make mutants

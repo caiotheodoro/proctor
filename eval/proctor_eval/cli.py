@@ -1,4 +1,9 @@
-"""Score the model-free arms and write the card."""
+"""Score the model-free arms, check them against the committed card, and write the card.
+
+`baselines` scores. It writes the card only when the model-arm artifacts are on disk, or when
+no card carries model-arm blocks yet. Otherwise it compares what it scored with the committed
+card and exits non-zero on drift, so the documented run path cannot demote the card.
+"""
 
 from __future__ import annotations
 
@@ -10,7 +15,9 @@ from pathlib import Path
 from proctor_forge import generate
 from proctor_schema_check import schema_only
 
+from proctor_eval.posthoc import model_arms_vs_flag_nothing, score_post_hoc
 from proctor_eval.score import (
+    VERDICT_MEANING,
     bootstrap_mean,
     build_card,
     flag_everything,
@@ -22,6 +29,8 @@ from proctor_eval.score import (
 
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ROOT / "artifacts"
+CARD = ROOT / "MEASUREMENT_CARD.json"
+MODEL_BLOCKS = ("h4", "judge")
 
 
 def _round(value: float) -> float:
@@ -80,6 +89,7 @@ def score_baselines() -> dict:
         "schema_audit": round(results["schema_only"]["audit"]["mean"], 2),
         "schema_enforce": round(results["schema_only"]["enforce"]["mean"], 2),
     }
+    results["post_hoc"] = score_post_hoc(rows)
     return results
 
 
@@ -175,17 +185,71 @@ def attach_judge(results: dict | None, artifacts: Path) -> dict | None:
     return out
 
 
+def attach_model_equivalence(results: dict | None) -> dict | None:
+    """Add `post_hoc.model_arms_vs_flag_nothing` when a model-arm block is present."""
+    if results is None:
+        return None
+    block = model_arms_vs_flag_nothing(results)
+    if block is None:
+        return results
+    out = dict(results)
+    out["post_hoc"] = {**out["post_hoc"], "model_arms_vs_flag_nothing": block}
+    return out
+
+
+def committed_card(path: Path | None = None) -> dict | None:
+    path = path or CARD
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def blocks_a_rewrite_would_drop(scored: dict | None, card: dict | None) -> list[str]:
+    """Model-arm blocks the committed card has that the artifacts on disk cannot rebuild."""
+    have = (card or {}).get("results") or {}
+    return [key for key in MODEL_BLOCKS if key in have and key not in (scored or {})]
+
+
+def _flatten(value: object, prefix: str = "") -> dict[str, object]:
+    if isinstance(value, dict):
+        out: dict[str, object] = {}
+        for key, item in value.items():
+            out.update(_flatten(item, f"{prefix}.{key}" if prefix else str(key)))
+        return out
+    return {prefix: value}
+
+
+def drifted_keys(fresh: dict, card: dict) -> list[str]:
+    """Card keys the model-free scorer produces whose committed value differs or is absent.
+
+    `fresh` is `score_baselines()`. Model-arm blocks and their `published` keys are not in
+    it, so they are not compared: they cannot be recomputed without the artifacts.
+    """
+    have = _flatten(card.get("results") or {})
+    want = _flatten(fresh)
+    return sorted(key for key, value in want.items() if key not in have or have[key] != value)
+
+
+def _with_model_arms(results: dict | None) -> dict | None:
+    return attach_judge(attach_trained(results, ARTIFACTS), ARTIFACTS)
+
+
 def emit_card(results: dict | None = None) -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     if results is None and (ARTIFACTS / "baselines.json").exists():
         results = json.loads((ARTIFACTS / "baselines.json").read_text())
-    scored = attach_judge(attach_trained(results, ARTIFACTS), ARTIFACTS)
-    payload = build_card(scored, unmet_claims(ARTIFACTS))
+    scored = _with_model_arms(results)
+    dropped = blocks_a_rewrite_would_drop(scored, committed_card())
+    if dropped:
+        raise SystemExit(
+            f"card: the committed card carries {dropped} and the artifacts that produced them "
+            "are not on disk. A rewrite would drop them, so nothing was written. "
+            "`make baselines` checks the model-free blocks; `make posthoc` refreshes the "
+            "post hoc block."
+        )
+    payload = build_card(attach_model_equivalence(scored), unmet_claims(ARTIFACTS))
     write_card(payload)
 
 
-def baselines() -> None:
-    results = score_baselines()
+def write_artifacts(results: dict) -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     (ARTIFACTS / "baselines.json").write_text(json.dumps(results, indent=2, sort_keys=True) + "\n")
     (ARTIFACTS / "flag_everything.json").write_text(
@@ -194,7 +258,48 @@ def baselines() -> None:
     (ARTIFACTS / "schema_only.json").write_text(
         json.dumps(results["schema_only"], indent=2, sort_keys=True) + "\n"
     )
-    emit_card(results)
+
+
+def baselines() -> None:
+    results = score_baselines()
+    write_artifacts(results)
+    card = committed_card()
+    dropped = blocks_a_rewrite_would_drop(_with_model_arms(results), card)
+    if not dropped:
+        emit_card(results)
+        print("baselines: card written")
+        return
+    drift = drifted_keys(results, card)
+    if drift:
+        for key in drift:
+            print(f"baselines: results.{key} differs from the committed card", file=sys.stderr)
+        raise SystemExit(f"baselines: {len(drift)} model-free keys drifted; card left untouched")
+    print(
+        f"baselines: {len(_flatten(results))} model-free keys match the committed card; "
+        f"card left untouched. Model-arm blocks {dropped} were not recomputed: "
+        "their artifacts are not on disk."
+    )
+
+
+def posthoc() -> None:
+    """Refresh `results.post_hoc` and `verdict_meaning` in the committed card, nothing else.
+
+    Refuses when a pre-registered model-free block has drifted, so a post hoc refresh cannot
+    paper over a changed scorer.
+    """
+    card = committed_card()
+    if card is None or not card.get("results"):
+        raise SystemExit("posthoc: no committed card with results; run `make baselines` first")
+    fresh = score_baselines()
+    post = fresh.pop("post_hoc")
+    drift = drifted_keys(fresh, card)
+    if drift:
+        raise SystemExit(f"posthoc: pre-registered model-free keys drifted: {drift}")
+    card["results"]["post_hoc"] = post
+    card["results"] = attach_model_equivalence(card["results"])
+    card["verdict_meaning"] = VERDICT_MEANING
+    write_card(card)
+    print("posthoc: results.post_hoc and verdict_meaning written; other keys untouched")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -205,7 +310,10 @@ def main(argv: list[str] | None = None) -> None:
     if command == ["card"]:
         emit_card()
         return
-    raise SystemExit("usage: python -m proctor_eval.cli baselines|card")
+    if command == ["posthoc"]:
+        posthoc()
+        return
+    raise SystemExit("usage: python -m proctor_eval.cli baselines|card|posthoc")
 
 
 if __name__ == "__main__":

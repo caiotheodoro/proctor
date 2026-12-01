@@ -7,7 +7,7 @@
 | `schema/` | types, catalog, weights, profiles, splits, argument validation, expected result, signature | nothing in this repo |
 | `forge/` | seeded generator and the self-check loop | `schema` |
 | `oracle/` | `evaluate(task, trace)` | `schema` |
-| `eval/` | loss, bootstrap, `flag_everything`, the card | `schema` |
+| `eval/` | loss, bootstrap, `flag_everything`, the card, the post hoc block | `schema`; the CLI and `posthoc` also import `forge` and `baselines/schema_check` to score |
 | `baselines/schema_check/` | the `schema_only` arm | `schema` |
 | `baselines/judge/` | prompt, parse, stub transport, live transport | `schema` |
 | `model/` | SFT then GRPO, seed exclusion | `schema`, `forge`, `oracle`, `eval` |

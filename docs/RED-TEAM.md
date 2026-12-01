@@ -41,3 +41,27 @@ H1 compares two arms that do not call a vendor. H3 is a recall on a class a sche
 ## A10 — Result equality ignores argument identity
 
 `result_mismatch` compares the canonical result of the arguments that were actually sent, not the arguments that should have been sent. Otherwise an `arg_mismatch` would always double-count. Test: the amount-plus-one transfer, with a recomputed result, is exactly `{arg_mismatch}`.
+
+## A11 — The floor is not the floor
+
+Post hoc. Landed; see `docs/DECISIONS.md`, 2026-12-01. An arm that predicts nothing was never scored, and it beats `flag_everything` on both profiles. H1 then says little about a schema check: any quiet arm clears it. Test: `tests/test_posthoc.py` asserts `flag_nothing` is the best constant arm on both profiles and that `schema_only` gains exactly the `schema_break` cell over it. The crossover ratio at which `flag_everything` would become the better constant arm is in the card and is outside both frozen profiles.
+
+## A12 — The model arms are the empty prediction
+
+Post hoc. Landed. The judge parsed nothing, and each trained seed's loss equals the loss of predicting nothing. A reader of "standard deviation 0.0" would take that for a stable model. Check: `results.post_hoc.model_arms_vs_flag_nothing` in the card counts how many seeds equal `flag_nothing` and how many judge completions parsed. `tests/test_card_regenerates.py` fails if that block is stale against the `h4` and `judge` blocks.
+
+## A13 — A trained arm could win by reciting
+
+Post hoc. Landed as a diagnostic, not a gate. The leak probe compares signatures, which hash drawn ids and amounts, so it reads `0.0` while every trace shape in test also occurs in train. Test: a lookup table from trace shape to the most common training label, with no oracle rule, is scored on test; `tests/test_posthoc.py` pins its loss and the 12-of-12 overlap. A trained arm has to beat that table, or be scored on shapes the training split lacks, before its loss is evidence of detection.
+
+## A14 — The interval measures nothing that varies
+
+Post hoc. Landed. The registered bootstrap resamples tasks across cells, but the design fixes the cell counts and the loss is constant inside six cells. Test: eight fresh data seeds give every model-free mean an across-seed standard deviation of 0; `tests/test_posthoc.py` fails if a generator change ever gives that a width, which is when an interval would start to mean something.
+
+## A15 — The tests do not pin the score
+
+Landed. Swapping the miss and false-alarm weights in `task_loss` passed the suite. `make mutants` applies 18 one-line mutations to the loss, the bootstrap, the weights and the oracle in a scratch copy and lists the ones the suite lets through. `tests/test_golden.py` is what kills them.
+
+## A16 — The claim gate accepts a number in the wrong sentence
+
+Landed. Set membership let "`schema_only` scores 0.14 and 2.86" pass, because both strings are elsewhere in the card. `tests/test_claims.py` now binds each headline sentence to the card key it quotes, and a test swaps the two figures and requires the gate to fail.

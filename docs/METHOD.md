@@ -14,6 +14,8 @@ Each arm maps `(task, trace)` to a list of violations. Loss uses the weights and
 
 `flag_everything` predicts every class the contract knows how to price. It is allowed to be right about a violation and still lose, because the false positives are priced. That is why it is the floor and not a straw man made of empty predictions.
 
+Post hoc, 2026-12-01: that sentence does not survive measurement. The empty prediction is not a straw man here; it beats `flag_everything` on both profiles, because the false positives the paragraph above describes cost more than every miss put together. `flag_everything` misses nothing and pays for false alarms on every task. The arithmetic is `results.post_hoc.constant_arm_crossover` in the card and the entry of that date in `docs/DECISIONS.md`.
+
 `schema_only` predicts only `schema_break`. On `wrong_unit` its recall is defined to be the quantity H3 checks, and the implementation is not given a special case that peeks at the unit.
 
 ## Judge and trained arm
@@ -22,6 +24,10 @@ Both see the user message described in the contract and do not see `violations`.
 
 Training reward is the negative `audit` loss of the parsed completion against the oracle. The oracle is not inside the prompt. Four seeds are four processes. The exclusion assertion runs before any step.
 
+## Post hoc block
+
+`eval/proctor_eval/posthoc.py` scores three predictors that are not protocol arms: `flag_nothing`, the gold set as a ceiling, and a lookup table from trace shape to the most common training label. It also reports the distinct per-task losses in each cell, a bootstrap that resamples inside cells, and the model-free means on eight fresh data seeds. Means there are exact: every loss is an integer, so the card stores the total and the count. Nothing in that block is a hypothesis, and none of it changes `h1`–`h4`.
+
 ## Card
 
-`proctor card` writes `MEASUREMENT_CARD.json`. Fields that do not exist yet are listed under `unmet` and the verdict is `NOT_VERIFIED`. The command exits 0 when the JSON is well formed, including that verdict. `make validate` does not need a GPU, a key, or a network.
+`proctor card` writes `MEASUREMENT_CARD.json`. It will not write a card that drops a model-arm block the committed card has; `docs/REPRODUCTION.md` has the table. Fields that do not exist yet are listed under `unmet` and the verdict is `NOT_VERIFIED`. The command exits 0 when the JSON is well formed, including that verdict. `make validate` does not need a GPU, a key, or a network.
