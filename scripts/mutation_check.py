@@ -45,6 +45,7 @@ BASE_DESELECT = [
     "tests/test_claims.py::test_headline_numbers_sit_at_their_card_keys",
     "tests/test_claims.py::test_a_number_moved_to_the_wrong_sentence_fails_the_gate",
     "tests/test_claims.py::test_the_post_hoc_paragraph_is_labelled_and_names_its_source",
+    "tests/test_claims.py::test_the_card_contract_block_is_the_catalog",
 ]
 
 # (id, file, what it changes, old text, new text). Each old text occurs exactly once.
