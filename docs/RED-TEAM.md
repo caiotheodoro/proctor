@@ -73,3 +73,11 @@ Landed for the shapes listed, open beyond them. The gate matched `sk-` followed 
 ## A18 — Exact float equality breaks on another machine
 
 Checked, not assumed. `make baselines` compares rounded figures with `!=`. The argument that this is stable is in `docs/REPRODUCTION.md`: integer losses, one division, no library math, a seeded integer stream. The `portable` CI job runs the comparison on two interpreters and three machine types. If it ever fails, the log names the key and both values, and the answer is to find the step that is not exact, not to add a tolerance.
+
+## A19 — A typed manifest is a trained arm
+
+Landed for new runs, open for the October blocks. `trained_losses` compared two strings and a type, so five files typed by hand rebuilt a `VERIFIED` card with any `h4` the typist chose. The card code now rescores a saved completions file per seed and for the judge, and takes a number only when the file's hash and the recomputed figures match the payload (`tests/test_completions.py`). What it does not stop: someone who writes 252 completions by hand. The file then says what was claimed, line by line, which a float did not. The committed `h4` and `judge` predate the check and have no file; `docs/DECISIONS.md` 2026-12-02 says so.
+
+## A20 — The harness is untested where it matters
+
+Open. No test here loads a model. The 4-bit load, `bf16`, trl on CUDA and the pinned image have never run at the pinned versions, and a CPU run of the same functions with another loader says nothing about them. The first evidence is a `probe` and one seed on a GPU.

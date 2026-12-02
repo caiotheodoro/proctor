@@ -17,12 +17,13 @@ Resume point for a fresh session. Update the state table at the end of a session
 | Seed 999 | untouched test split |
 | Post hoc block | `results.post_hoc` in the card, written by `make posthoc`, checked by `make baselines`. `flag_nothing` beats `flag_everything` on both profiles; judge and trained arm equal `flag_nothing`. Decision entry 2026-12-01 |
 | Model-arm artifacts | the judge predictions and the four training manifests are not in the tree and not on the Hub; the Hub holds the seed-11 adapter weights only. `h4` and `judge` cannot be regenerated from a clone; `make baselines` and `make card` will not drop them |
+| Model-arm harness | completions saved per task and rescored by the card code; trainer split into `fit` and `decode`, pinned and metered. Not run on a GPU. Decision entry 2026-12-02 |
 
 ## Next
 
 Both protocol gates are scored and published. The desk, the seed-11 adapter, and the collection are on the Hub. The rerun matched the scored loss. Do not substitute a model on a later rerun.
 
-The next model run has to save raw completions and a parse-miss count per seed, and has to be read against `flag_nothing` and `train_lookup`, not against `flag_everything`. The SFT text in `model/proctor_model/train.py` is a raw concatenation with unmasked labels while evaluation uses the chat template; that mismatch is untested here because it needs a GPU.
+The harness now saves raw completions and both parse counts per seed, and the card refuses a model-arm number that does not recompute from them. The next model run has to be read against `flag_nothing` and `train_lookup`, not against `flag_everything`. Run `probe`, then one seed with `--split dev`, and read `effort` in its manifest before paying for the other three. The SFT text in `model/proctor_model/train.py` is a raw concatenation with unmasked labels while evaluation uses the chat template; that mismatch is untested here because it needs a GPU.
 
 ## What not to do
 
@@ -35,6 +36,7 @@ The next model run has to save raw completions and a parse-miss count per seed, 
 - Do not re-type `artifacts/judge/test.json` or a training manifest from the card.
 - Do not quote a post hoc figure without the words post hoc.
 - Do not report a proxy backend as `qlora-grpo`.
+- Do not attach a model-arm number that has no completions file behind it.
 
 ## Planned paths
 

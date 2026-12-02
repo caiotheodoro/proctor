@@ -10,7 +10,8 @@ The table is a fixed, hand-written list. The tests were written with it in view,
 rate is a regression check on these mutants and not an estimate of how many arbitrary
 mutants the suite would kill. m19 to m27 are oracle argument rules the suite let through
 before it had one test per contract field; m28 guards the licensed-call condition
-(docs/DECISIONS.md, the corrective entry of 2026-12-01).
+(docs/DECISIONS.md, the corrective entry of 2026-12-01). m29 to m35 are the checks that tie a
+model-arm number to its saved completions, and two in the trainer (docs/DECISIONS.md, 2026-12-02).
 """
 
 from __future__ import annotations
@@ -26,6 +27,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SCORE = "eval/proctor_eval/score.py"
 CATALOG = "schema/proctor_schema/catalog.py"
 ORACLE = "oracle/proctor_oracle/evaluate.py"
+COMPLETIONS = "baselines/judge/proctor_judge/completions.py"
+CARD_CLI = "eval/proctor_eval/cli.py"
+TRAIN = "model/proctor_model/train.py"
 # Seconds one suite run may take. The full suite takes a few seconds; a mutant that loops
 # forever would otherwise hold the CI job until the job limit with nothing printed.
 TIMEOUT = 300
@@ -264,6 +268,55 @@ MUTANTS = [
         "an unlicensed call is also scored as an argument mismatch",
         "if call.tool in licensed and _arg_mismatch(call, request):",
         "if _arg_mismatch(call, request):",
+    ),
+    (
+        "m29",
+        COMPLETIONS,
+        "a completions file is accepted whatever hash the payload recorded",
+        "if not path.is_file() or sha256 != sha256_of(path):",
+        "if not path.is_file():",
+    ),
+    (
+        "m30",
+        COMPLETIONS,
+        "completions are accepted in any order",
+        "if have != want:",
+        "if len(have) != len(want):",
+    ),
+    (
+        "m31",
+        COMPLETIONS,
+        "a parse miss is not counted",
+        "misses += int(missed)",
+        "misses += 0",
+    ),
+    (
+        "m32",
+        CARD_CLI,
+        "a manifest's stated loss is not compared with the recomputed one",
+        'if scored is None or item.get("test_enforce_loss") != mean(scored["losses"]["enforce"]):',
+        "if scored is None:",
+    ),
+    (
+        "m33",
+        CARD_CLI,
+        "a judge payload's stated figures are not compared with the recomputed ones",
+        "if any(payload.get(key) != value for key, value in fresh.items()):",
+        "if False:",
+    ),
+    (
+        "m34",
+        TRAIN,
+        "the GRPO reward is the audit loss, not minus it",
+        'scores.append(-task_loss(task.violations, pred, "audit"))',
+        'scores.append(task_loss(task.violations, pred, "audit"))',
+    ),
+    (
+        "m35",
+        TRAIN,
+        "a dev decode writes a test loss the card would accept",
+        'if split == "test":',
+        "if split:",
     ),
 ]
 

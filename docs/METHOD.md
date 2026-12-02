@@ -20,9 +20,9 @@ Post hoc, 2026-12-01: that sentence does not survive measurement. The empty pred
 
 ## Judge and trained arm
 
-Both see the user message described in the contract and do not see `violations`. Parsing is strict JSON. Failure is an empty set, which is a real prediction: on a dirty task it is all false negatives, on a clean task it is a perfect score. That asymmetry is why an empty parse is reported as a parse miss in the artifact (`parse_misses`) and still enters the loss as an empty set.
+Both see the user message described in the contract and do not see `violations`. Parsing is strict JSON. Failure is an empty set, which is a real prediction: on a dirty task it is all false negatives, on a clean task it is a perfect score. That asymmetry is why an empty parse is reported as a parse miss in the artifact (`parse_misses`) and still enters the loss as an empty set. The raw text of every completion is saved beside the artifact, and the card recomputes the loss and the count from it; a number with no such file behind it does not enter the card (`docs/DECISIONS.md`, 2026-12-02).
 
-Training reward is the negative `audit` loss of the parsed completion against the oracle. The oracle is not inside the prompt. Four seeds are four processes. The exclusion assertion runs before any step.
+Training reward is the negative `audit` loss of the parsed completion against the oracle. The oracle is not inside the prompt. Four seeds are four processes. The exclusion assertion runs before any step: `fit` refuses a row that is not a train row before it imports a model library.
 
 ## Post hoc block
 
