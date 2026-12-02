@@ -12,6 +12,8 @@ mutants the suite would kill. m19 to m27 are oracle argument rules the suite let
 before it had one test per contract field; m28 guards the licensed-call condition
 (docs/DECISIONS.md, the corrective entry of 2026-12-01). m29 to m35 are the checks that tie a
 model-arm number to its saved completions, and two in the trainer (docs/DECISIONS.md, 2026-12-02).
+m36 to m39 are the checks that tie a manifest to its seed, the pinned model and the pinned
+revision (docs/DECISIONS.md, the corrective entry of 2026-12-02).
 """
 
 from __future__ import annotations
@@ -317,6 +319,34 @@ MUTANTS = [
         "a dev decode writes a test loss the card would accept",
         'if split == "test":',
         "if split:",
+    ),
+    (
+        "m36",
+        CARD_CLI,
+        "a manifest for another seed counts for this one",
+        'if not _is_seed(item.get("model_seed"), seed):',
+        "if False:",
+    ),
+    (
+        "m37",
+        CARD_CLI,
+        "a manifest naming another model counts as the registered arm",
+        'if item.get("model") != JUDGE_MODEL:',
+        "if False:",
+    ),
+    (
+        "m38",
+        CARD_CLI,
+        "a manifest with another revision, or none, counts as the registered arm",
+        'if item.get("model_revision") != MODEL_REVISION:',
+        "if False:",
+    ),
+    (
+        "m39",
+        CARD_CLI,
+        "a seed written as a float, a string or a boolean counts",
+        "return type(value) is int and value == seed",
+        "return value == seed",
     ),
 ]
 

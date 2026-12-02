@@ -9,7 +9,7 @@
 | `oracle/` | `evaluate(task, trace)` | `schema` |
 | `eval/` | loss, bootstrap, `flag_everything`, the card, the post hoc block | `schema`; the CLI and `posthoc` also import `forge` and `baselines/schema_check` to score, and the CLI imports `baselines/judge` to rescore saved completions |
 | `baselines/schema_check/` | the `schema_only` arm | `schema` |
-| `baselines/judge/` | prompt, parse, stub transport, live transport, the completions file and its rescoring | `schema`; the CLI and `completions` also import `forge` and `eval` to score |
+| `baselines/judge/` | prompt, parse, stub transport, live transport, the completions file and its rescoring, the pinned model revision | `schema`; the CLI and `completions` also import `forge` and `eval` to score |
 | `model/` | SFT then GRPO, seed exclusion, the decode, the effort meter | `schema`, `forge`, `oracle`, `eval`, `baselines/judge` |
 | `cloud/` | Modal L4 entry point that calls `model/` | `model` |
 | `tests/` | one file per owner, plus integration | the package under test |

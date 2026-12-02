@@ -7,9 +7,11 @@ from pathlib import Path
 
 import proctor_model.train as train_mod
 import pytest
+from proctor_eval import cli as card_cli
 from proctor_forge import generate
-from proctor_judge.completions import write_row
+from proctor_judge.completions import MODEL_REVISION, write_row
 from proctor_model.effort import LIBRARIES, Meter, reward_summary, versions
+from proctor_schema import JUDGE_MODEL, MODEL_SEEDS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -183,6 +185,27 @@ def test_the_run_fits_on_train_rows_and_takes_its_loss_from_the_file(tmp_path, m
     assert payload["model_revision"] == train_mod.MODEL_REVISION
     assert payload["training"]["decode_new_tokens"] == 756
     assert set(payload["effort"]["phases"]) == {"load", "sft", "decode"}
+
+
+def test_the_trainer_writes_the_manifest_the_card_gate_accepts(tmp_path, monkeypatch) -> None:
+    """The writer and the gate agree on seed, model and revision. Only the GPU calls are stubs."""
+    _stub_gpu_run(monkeypatch, tmp_path, {})
+    artifacts = tmp_path / "artifacts"
+    for seed in MODEL_SEEDS[:-1]:
+        payload = train_mod.train(seed, "qlora-grpo")
+        assert (payload["model_seed"], payload["model"]) == (seed, JUDGE_MODEL)
+        assert payload["model_revision"] == MODEL_REVISION == train_mod.MODEL_REVISION
+        assert card_cli.trained_runs(artifacts) is None  # a seed is still missing
+    last = MODEL_SEEDS[-1]
+    train_mod.train(last, "loop-check")
+    assert card_cli.trained_runs(artifacts) is None
+    train_mod.train(last, "qlora-grpo")
+    runs = card_cli.trained_runs(artifacts)
+    assert runs is not None and [run["n"] for run in runs] == [252] * 4
+    # The same four folders, with one seed's manifest moved into its neighbour's folder.
+    first = artifacts / "train" / f"seed-{MODEL_SEEDS[0]}" / "manifest.json"
+    (artifacts / "train" / f"seed-{last}" / "manifest.json").write_text(first.read_text())
+    assert card_cli.trained_runs(artifacts) is None
 
 
 def test_a_dev_run_leaves_a_manifest_the_card_cannot_use(tmp_path, monkeypatch) -> None:

@@ -17,6 +17,7 @@ from typing import IO
 from proctor_eval.score import task_loss
 from proctor_forge import generate
 from proctor_judge.completions import (
+    MODEL_REVISION,
     mean,
     read_completions,
     score_completions,
@@ -29,8 +30,6 @@ from proctor_schema import JUDGE_MODEL, JUDGE_SYSTEM, MODEL_SEEDS
 from proctor_model.effort import Meter, reward_summary
 
 ROOT = Path(__file__).resolve().parents[2]
-# The commit of JUDGE_MODEL on the Hub that every load names. docs/DECISIONS.md 2026-12-02.
-MODEL_REVISION = "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
 EVAL_SPLITS = ("dev", "test")
 
 

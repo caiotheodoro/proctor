@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from proctor_forge import generate
-from proctor_judge.completions import mean, rescore
+from proctor_judge.completions import MODEL_REVISION, mean, rescore
 from proctor_schema import JUDGE_MODEL, MODEL_SEEDS
 from proctor_schema_check import schema_only
 
@@ -95,12 +95,22 @@ def score_baselines() -> dict:
     return results
 
 
+def _is_seed(value: object, seed: int) -> bool:
+    """The integer `seed` itself. `11.0`, `"11"` and `True` are not seeds a trainer wrote."""
+    return type(value) is int and value == seed
+
+
 def trained_runs(artifacts: Path) -> list[dict] | None:
     """One `score_completions` result per seed, or None when any seed is unfit.
 
     A manifest is not evidence. A seed counts when its manifest names `qlora-grpo` and the
-    seed-999 exclusion, its `test.completions.jsonl` has the hash the manifest recorded, and
+    seed-999 exclusion, names the seed of the folder it sits in, the pinned model and the
+    pinned revision, its `test.completions.jsonl` has the hash the manifest recorded, and
     the enforce loss recomputed from that file is the loss the manifest states.
+
+    The three names are the manifest's own statement. They stop one seed's folder standing
+    in for another and a run of another model or revision being read as the registered arm.
+    They do not show that a model produced the file: docs/RED-TEAM.md A19.
     """
     rows = generate("test")
     runs: list[dict] = []
@@ -111,6 +121,12 @@ def trained_runs(artifacts: Path) -> list[dict] | None:
             return None
         item = json.loads(path.read_text())
         if item.get("backend") != "qlora-grpo" or item.get("data_seed_excluded") != 999:
+            return None
+        if not _is_seed(item.get("model_seed"), seed):
+            return None
+        if item.get("model") != JUDGE_MODEL:
+            return None
+        if item.get("model_revision") != MODEL_REVISION:
             return None
         scored = rescore(folder / "test.completions.jsonl", rows, item.get("completions_sha256"))
         if scored is None or item.get("test_enforce_loss") != mean(scored["losses"]["enforce"]):

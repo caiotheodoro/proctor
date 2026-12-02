@@ -16,6 +16,10 @@ from proctor_eval.score import task_loss
 from proctor_judge.judge import parse_completion
 
 PROFILES = ("audit", "enforce")
+# The commit of JUDGE_MODEL on the Hub that every load names. docs/DECISIONS.md 2026-12-02.
+# It is here, not in the trainer, so the card code can compare a manifest with it: `eval/`
+# may import this module and may not import `model/`.
+MODEL_REVISION = "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
 
 
 def write_row(handle: IO[str], task_id: str, completion: str) -> None:

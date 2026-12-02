@@ -17,7 +17,7 @@ Resume point for a fresh session. Update the state table at the end of a session
 | Seed 999 | untouched test split |
 | Post hoc block | `results.post_hoc` in the card, written by `make posthoc`, checked by `make baselines`. `flag_nothing` beats `flag_everything` on both profiles; judge and trained arm equal `flag_nothing`. Decision entry 2026-12-01 |
 | Model-arm artifacts | the judge predictions and the four training manifests are not in the tree and not on the Hub; the Hub holds the seed-11 adapter weights only. `h4` and `judge` cannot be regenerated from a clone; `make baselines` and `make card` will not drop them |
-| Model-arm harness | completions saved per task and rescored by the card code; trainer split into `fit` and `decode`, pinned and metered. Not run on a GPU. Decision entry 2026-12-02 |
+| Model-arm harness | completions saved per task and rescored by the card code; trainer split into `fit` and `decode`, pinned and metered. A manifest counts only for its own seed, the pinned model and the pinned revision. Not run on a GPU. Decision entries 2026-12-02 |
 
 ## Next
 

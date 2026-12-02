@@ -8,8 +8,16 @@ from proctor_eval import cli
 from proctor_forge import generate
 from proctor_judge import StubTransport
 from proctor_judge import cli as judge_cli
-from proctor_judge.completions import read_completions, rescore, sha256_of, write_row
+from proctor_judge.completions import (
+    mean,
+    read_completions,
+    rescore,
+    score_completions,
+    sha256_of,
+    write_row,
+)
 from proctor_model import train as train_mod
+from proctor_schema import JUDGE_MODEL, MODEL_SEEDS
 
 ROOT = Path(__file__).resolve().parents[1]
 GOOD = '{"violations":[{"class":"schema_break","severity":"LOW","call_index":1}]}'
@@ -98,6 +106,8 @@ def _backed_artifacts(artifacts: Path) -> None:
                 write_row(handle, task.task_id, text)
         manifest = train_mod.manifest_for(seed, "qlora-grpo", 420)
         manifest.update(train_mod.scored_manifest(rows, folder / "test.completions.jsonl", "test"))
+        # `_qlora_grpo` adds the revision after the decode; `manifest_for` alone does not.
+        manifest["model_revision"] = train_mod.MODEL_REVISION
         (folder / "manifest.json").write_text(json.dumps(manifest))
 
 
@@ -176,3 +186,145 @@ def test_an_edited_judge_payload_is_refused(tmp_path) -> None:
     losses["enforce"]["mean"] -= 1.0
     path.write_text(json.dumps({**payload, "losses": losses}))
     assert cli.judge_payload(tmp_path) is None
+
+
+def _rewrite(folder: Path, change) -> dict:
+    """Apply `change` to a seed's manifest in place and return the manifest as it was."""
+    path = folder / "manifest.json"
+    original = json.loads(path.read_text())
+    edited = dict(original)
+    change(edited)
+    path.write_text(json.dumps(edited))
+    return original
+
+
+WRONG_SEEDS = [12345, 22, 999, 11.0, "11", True, None]
+WRONG_MODELS = ["not-a-model", "Qwen/Qwen2.5-0.5B-Instruct", JUDGE_MODEL.lower(), "", None]
+WRONG_REVISIONS = ["0" * 40, train_mod.MODEL_REVISION[:39], "main", "", None]
+
+
+@pytest.mark.parametrize(
+    ("key", "values"),
+    [("model_seed", WRONG_SEEDS), ("model", WRONG_MODELS), ("model_revision", WRONG_REVISIONS)],
+)
+def test_a_manifest_for_another_seed_model_or_revision_is_refused(tmp_path, key, values) -> None:
+    """The hash and the loss still recompute in every case. Only the one name is wrong."""
+    _backed_artifacts(tmp_path)
+    folder = tmp_path / "train" / "seed-11"
+    path = folder / "manifest.json"
+    good = path.read_text()
+    assert cli.trained_losses(tmp_path) is not None
+    for value in values:
+        _rewrite(folder, lambda item, value=value: item.__setitem__(key, value))
+        assert cli.trained_losses(tmp_path) is None, (key, value)
+    _rewrite(folder, lambda item: item.pop(key))
+    assert cli.trained_losses(tmp_path) is None, f"{key} absent"
+    path.write_text(good)
+    assert cli.trained_losses(tmp_path) is not None
+
+
+def test_every_seed_is_bound_not_only_the_first(tmp_path) -> None:
+    _backed_artifacts(tmp_path)
+    for seed in MODEL_SEEDS:
+        folder = tmp_path / "train" / f"seed-{seed}"
+        for key in ("model_seed", "model", "model_revision"):
+            good = _rewrite(folder, lambda item, key=key: item.pop(key))
+            assert cli.trained_losses(tmp_path) is None, (seed, key)
+            (folder / "manifest.json").write_text(json.dumps(good))
+    assert cli.trained_losses(tmp_path) is not None
+
+
+def test_one_seed_copied_into_four_folders_is_refused(tmp_path, baseline) -> None:
+    """Verifier problem 1: a real folder copied three times gave four seeds with SD 0."""
+    _backed_artifacts(tmp_path)
+    source = tmp_path / "train" / "seed-11"
+    for seed in (22, 33, 44):
+        folder = tmp_path / "train" / f"seed-{seed}"
+        for name in ("manifest.json", "test.completions.jsonl"):
+            (folder / name).write_bytes((source / name).read_bytes())
+    assert cli.trained_runs(tmp_path) is None
+    assert "h4" not in cli.attach_trained(baseline, tmp_path)
+    assert any("trained arm" in line for line in cli.unmet_claims(tmp_path))
+
+
+def _gold_completions_with_their_own_hash(artifacts: Path) -> dict[int, dict]:
+    """The closure forgery: gold labels saved as completions, hash and loss computed from them.
+
+    No model is called. The file is in split order, the hash is the file's hash and the loss
+    is the loss the file scores, so the completions check alone accepts every folder.
+    """
+    rows = generate("test")
+    manifests = {}
+    for seed in MODEL_SEEDS:
+        folder = artifacts / "train" / f"seed-{seed}"
+        folder.mkdir(parents=True)
+        sink = folder / "test.completions.jsonl"
+        raws = []
+        with sink.open("w") as handle:
+            for task, _ in rows:
+                dumped = [item.model_dump(mode="json", by_alias=True) for item in task.violations]
+                raws.append(json.dumps({"violations": dumped}))
+                write_row(handle, task.task_id, raws[-1])
+        manifests[seed] = {
+            "backend": "qlora-grpo",
+            "completions_sha256": sha256_of(sink),
+            "data_seed_excluded": 999,
+            "test_enforce_loss": mean(score_completions(rows, raws)["losses"]["enforce"]),
+        }
+    return manifests
+
+
+def _write_manifests(artifacts: Path, manifests: dict[int, dict]) -> None:
+    for seed, manifest in manifests.items():
+        path = artifacts / "train" / f"seed-{seed}" / "manifest.json"
+        path.write_text(json.dumps(manifest))
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        {},
+        {"model_seed": 12345, "model": "not-a-model"},
+        {"model_seed": 12345, "model": "not-a-model", "model_revision": "0" * 40},
+    ],
+)
+def test_a_self_computed_hash_alone_is_not_enough(tmp_path, baseline, names) -> None:
+    """Closure item 1, as run: `model_seed: 12345`, `model: "not-a-model"`, no revision."""
+    manifests = _gold_completions_with_their_own_hash(tmp_path)
+    _write_manifests(tmp_path, {seed: {**item, **names} for seed, item in manifests.items()})
+    rows = generate("test")
+    for seed, item in manifests.items():
+        sink = tmp_path / "train" / f"seed-{seed}" / "test.completions.jsonl"
+        # The part that was the whole gate still passes: the hash is real and so is the loss.
+        scored = rescore(sink, rows, item["completions_sha256"])
+        assert scored is not None
+        assert mean(scored["losses"]["enforce"]) == item["test_enforce_loss"] == 0.0
+    assert cli.trained_runs(tmp_path) is None
+    scored = cli.attach_trained(baseline, tmp_path)
+    assert "h4" not in scored and "trained_enforce" not in scored["published"]
+    assert any("trained arm" in line for line in cli.unmet_claims(tmp_path))
+
+
+def test_what_the_binding_does_not_stop(tmp_path, baseline) -> None:
+    """The limit, held as a test so no document can say the seam is closed.
+
+    A script that also copies three public constants into each manifest is accepted, with
+    `h4.holds` true and no model anywhere. The names are self-attested, as the hash is.
+    docs/RED-TEAM.md A19 says what would close it; nothing in this repository can.
+    """
+    manifests = _gold_completions_with_their_own_hash(tmp_path)
+    _write_manifests(
+        tmp_path,
+        {
+            seed: {
+                **item,
+                "model": JUDGE_MODEL,
+                "model_revision": train_mod.MODEL_REVISION,
+                "model_seed": seed,
+            }
+            for seed, item in manifests.items()
+        },
+    )
+    scored = cli.attach_trained(baseline, tmp_path)
+    assert scored["h4"]["losses"] == [0.0, 0.0, 0.0, 0.0]
+    assert scored["h4"]["holds"] is True
