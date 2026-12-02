@@ -194,3 +194,19 @@ Every table and sentence that draws on the block is post hoc, and is marked so w
 
 **Open:** provenance the author does not control. Trigger: a model-arm rerun whose completions are published with the adapter, or with the provider's run record.
 
+
+## 2026-12-02 — Protocol 1.1: a stress population, registered beside 1.0 and post hoc to it
+
+**Decision.** `docs/PRE-REGISTRATION-1.1.md` freezes with this entry. It adds a second population (`generate_stress`, data seed 2999, 28 recipes, 224 tasks), two cheap arms beside every number (`train_lookup`, `surface_rules`), one CPU model arm (`judge_q4_json`) with a shuffled-completion control, and hypotheses H5 to H7 with recipe-clustered, Bonferroni-corrected intervals. Its figures go to `STRESS_CARD.json`, not to `MEASUREMENT_CARD.json`.
+
+**What it does to protocol 1.0.** Nothing. `docs/PRE-REGISTRATION.md`, `CONTRACTS.md`, `schema/`, the three splits and the committed card are byte-unchanged. 1.0 says no arm, cell or task is added after freeze; this entry is the decision that rule asks for, and it marks every table that quotes a 1.1 figure as post hoc with respect to 1.0. That covers `STRESS_CARD.json` whole and the README paragraph and Status rows that cite it. No 1.0 table changes.
+
+**Why.** The 2026-12-01 entry showed the 1.0 test split cannot separate detection from recitation. An outside review then wrote six surface rules, with no oracle and no fixture, that score 0 on the 1.0 test split in both profiles. `tests/test_stress.py` now asserts that. A benchmark six ifs solve cannot make a model result informative, so a model run on 1.0 would not answer the question whatever it scored.
+
+**The model arm is a new arm, not a proxy for an unmet one.** 1.0 says an unmet arm is not filled with a proxy model, and the 2026-12-02 entry rejects decoding seed 999 on a CPU. Neither is done. `judge_q4_json` has its own name, its own population and its own card; it is a 4-bit GGUF file decoded with a JSON grammar on a CPU; it reads no 1.0 split; and `h4` and `judge` in the 1.0 card are untouched and still cannot be regenerated.
+
+**What was known at freeze.** Listed in the protocol's own section of that name: the recipes were written against the six rules, seed 1777 was scored, and a 0.5B model was timed on three seed-1777 rows. Seed 2999 had not been generated.
+
+**Alternatives rejected.** Amending 1.0's H1 to a better floor: the frozen file is not edited. Reporting the stress population inside `results.post_hoc`: it has hypotheses and a model arm, so it needs its own protocol and its own card. Stripping code fences so more completions parse: unparseable text is an empty prediction. A lenient-parse rescoring as a diagnostic: same rule. Running the model on all 224 tasks: about three CPU-hours on a shared host for no extra cluster.
+
+**Open:** H5, H6, H7. Trigger: `python -m proctor_eval.stress card` after the seed-2999 decode is on disk under `evidence/stress/`.
