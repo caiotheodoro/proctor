@@ -224,3 +224,29 @@ Every table and sentence that draws on the block is post hoc, and is marked so w
 **Claim alignment.** The README's first line and the package description no longer call `flag_everything` the arm to beat. `docs/ETHICS.md` no longer says H1 can fail.
 
 **Open:** H6 and H7. Trigger: the primary decode's manifest landing under `evidence/stress/`.
+
+## 2026-12-02 — Protocol 1.1, model arm: H6 not supported and reversed, H7 not supported
+
+**Result.** `judge_q4_json` decoded the 28 registered tasks of seed 2999 once, start to finish, with no rerun. All 28 completions parsed and all 28 were non-empty: the first scored predictions any model arm in this repository has produced. They are worse than every cheap arm except `flag_everything`.
+
+| On the same 28 tasks | audit total | enforce total |
+|---|---|---|
+| `judge_q4_json` | 573 | 801 |
+| its completions shuffled | 573 | 801 |
+| `surface_rules` | 364 | 92 |
+| `schema_only` | 410 | 82 |
+| `flag_nothing` | 430 | 86 |
+| `train_lookup` | 400 | 152 |
+| `flag_everything` | 614 | 3022 |
+
+H6 audit, against `surface_rules`: 7.464286, interval 2.892857 to 13.714286. H6 enforce, against `schema_only`: 25.678571, interval 12.857143 to 41.321429. Both intervals are entirely above 0, so H6 is not supported and the reversed outcome is reported: the model is worse than the best cheap arm on both profiles. H7 is 0.0 on both profiles, intervals -4.678571 to 4.714286 and -23.392857 to 23.571429: not supported.
+
+**Why H7 is exactly 0, and what that costs the control.** Recall is 0 of 30 gold violations. Every predicted item has `call_index` null, and the loss matches on class and call index, so no prediction matched; `poisoned_description`, the one class whose gold index is null, was never predicted. With no match on any task, a task's loss is its gold's miss cost plus the prediction's false-alarm cost, and a permutation of predictions leaves that sum unchanged. The shuffled total equals the model's by arithmetic. So H7 did not test whether the model reads the task; it could not have separated on this run. The registered control is degenerate whenever an arm has no true positive, and the protocol did not foresee that.
+
+**What the result does and does not say.** The model named `wrong_unit` in all 28 completions and used six distinct completions in total. It did not localise a single call. Whether it names the right class when the index is ignored is not computed here: scoring on class alone is a different loss from the one registered, and reporting it now would be a second look chosen after the first. It is one 4-bit file, one decode, 28 tasks.
+
+**Effort.** 5405.7 CPU-seconds, 22557 prompt tokens, 1945 completion tokens, peak resident memory 2028.5 MB, 4 threads, no GPU, no paid call. The 2026-12-02 freeze entry's "about three CPU-hours" for 224 tasks was an estimate made before any 1.5B completion; at the observed 193 CPU-seconds a task it would be about 12 CPU-hours.
+
+**Resolves:** the **Open:** on H6 and H7 in the two entries above.
+
+**Open:** whether any model arm beats `surface_rules` on this population. Trigger: a decode of the 28 registered tasks by a model that emits a call index, scored through `python -m proctor_eval.stress score`, under a new dated entry that names the model before the decode.

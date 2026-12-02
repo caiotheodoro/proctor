@@ -393,6 +393,10 @@ def stress_failures(passages: str, card: dict) -> list[str]:
         for text, key in zip(match.groups(), keys, strict=True):
             if float(text) != _lookup(card, key):
                 failures.append(f"{text} is not {key}")
+    if "No prediction matched a gold violation" in flat:
+        recall = card["model_arm"]["block"]["recall"]
+        if any(block["caught"] for block in recall.values()):
+            failures.append("the README says no prediction matched and the card has a match")
     for lead, name in verdicts:
         if lead + _wording(card, name) not in flat:
             failures.append(f"the README verdict on {name} is not the card's")
