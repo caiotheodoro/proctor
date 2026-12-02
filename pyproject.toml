@@ -1,7 +1,7 @@
 [project]
 name = "proctor"
 version = "0.0.0"
-description = "Prices whether an agent tool call was the right one, against a deterministic oracle and a flag-everything floor."
+description = "Prices agent tool-call violations against a deterministic oracle, and reports every arm beside the cheap arms it has to beat."
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
 dependencies = ["pydantic>=2.7"]

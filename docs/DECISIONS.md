@@ -194,3 +194,59 @@ Every table and sentence that draws on the block is post hoc, and is marked so w
 
 **Open:** provenance the author does not control. Trigger: a model-arm rerun whose completions are published with the adapter, or with the provider's run record.
 
+
+## 2026-12-02 — Protocol 1.1: a stress population, registered beside 1.0 and post hoc to it
+
+**Decision.** `docs/PRE-REGISTRATION-1.1.md` freezes with this entry. It adds a second population (`generate_stress`, data seed 2999, 28 recipes, 224 tasks), two cheap arms beside every number (`train_lookup`, `surface_rules`), one CPU model arm (`judge_q4_json`) with a shuffled-completion control, and hypotheses H5 to H7 with recipe-clustered, Bonferroni-corrected intervals. Its figures go to `STRESS_CARD.json`, not to `MEASUREMENT_CARD.json`.
+
+**What it does to protocol 1.0.** Nothing. `docs/PRE-REGISTRATION.md`, `CONTRACTS.md`, `schema/`, the three splits and the committed card are byte-unchanged. 1.0 says no arm, cell or task is added after freeze; this entry is the decision that rule asks for, and it marks every table that quotes a 1.1 figure as post hoc with respect to 1.0. That covers `STRESS_CARD.json` whole and the README paragraph and Status rows that cite it. No 1.0 table changes.
+
+**Why.** The 2026-12-01 entry showed the 1.0 test split cannot separate detection from recitation. An outside review then wrote six surface rules, with no oracle and no fixture, that score 0 on the 1.0 test split in both profiles. `tests/test_stress.py` now asserts that. A benchmark six ifs solve cannot make a model result informative, so a model run on 1.0 would not answer the question whatever it scored.
+
+**The model arm is a new arm, not a proxy for an unmet one.** 1.0 says an unmet arm is not filled with a proxy model, and the 2026-12-02 entry rejects decoding seed 999 on a CPU. Neither is done. `judge_q4_json` has its own name, its own population and its own card; it is a 4-bit GGUF file decoded with a JSON grammar on a CPU; it reads no 1.0 split; and `h4` and `judge` in the 1.0 card are untouched and still cannot be regenerated.
+
+**What was known at freeze.** Listed in the protocol's own section of that name: the recipes were written against the six rules, seed 1777 was scored, and a 0.5B model was timed on three seed-1777 rows. Seed 2999 had not been generated.
+
+**Alternatives rejected.** Amending 1.0's H1 to a better floor: the frozen file is not edited. Reporting the stress population inside `results.post_hoc`: it has hypotheses and a model arm, so it needs its own protocol and its own card. Stripping code fences so more completions parse: unparseable text is an empty prediction. A lenient-parse rescoring as a diagnostic: same rule. Running the model on all 224 tasks: about three CPU-hours on a shared host for no extra cluster.
+
+**Open:** H5, H6, H7. Trigger: `python -m proctor_eval.stress card` after the seed-2999 decode is on disk under `evidence/stress/`.
+
+## 2026-12-02 — Protocol 1.1, first result: H5 holds, and a new seed adds nothing to it
+
+**Result.** `STRESS_CARD.json` at data seed 2999, 224 tasks, 28 recipes. `surface_rules` minus `oracle_ceiling` is 13.0 on audit, interval 7.964286 to 18.642857, and 3.285714 on enforce, interval 1.892857 to 4.785714, at the corrected level. Both are above 0. The same six rules total 0 on the 252-task 1.0 test split.
+
+**What that is worth.** Little beyond a working instrument. The recipes were written against those rules. And the `surface_rules` figures at seed 2999 equal the seed-1777 figures to six places: every model-free arm except `flag_everything` reads the recipe's structure and not the drawn values, so the evaluation seed is not an independent look for H5. The 28 recipes are the only source of variation, which is why the interval resamples them. H5 was never able to fail after seed 1777 was scored, and the protocol says so in its first section.
+
+**A display block was added after freeze.** `published` in the card holds the figures the README quotes, rounded to two places from the blocks above it. It is computed from the card, not from tasks, and no hypothesis reads it. `tests/test_claims.py` now gates the README's 1.1 passages against `STRESS_CARD.json` only and the rest against `MEASUREMENT_CARD.json` only, so a 1.1 figure cannot vouch for a 1.0 sentence.
+
+**The secondary arm did not finish and was stopped by hand.** `judge_q4_json_05b` was started beside the primary decode on a host at load 20. After 334 CPU-seconds it had written one completion, which copied the prompt's placeholder text. It was stopped to give the primary arm the cores, its partial file was deleted and is not scored, and it is not rerun. The protocol reports it only if it finishes.
+
+**Claim alignment.** The README's first line and the package description no longer call `flag_everything` the arm to beat. `docs/ETHICS.md` no longer says H1 can fail.
+
+**Open:** H6 and H7. Trigger: the primary decode's manifest landing under `evidence/stress/`.
+
+## 2026-12-02 — Protocol 1.1, model arm: H6 not supported and reversed, H7 not supported
+
+**Result.** `judge_q4_json` decoded the 28 registered tasks of seed 2999 once, start to finish, with no rerun. All 28 completions parsed and all 28 were non-empty: the first scored predictions any model arm in this repository has produced. They are worse than every cheap arm except `flag_everything`.
+
+| On the same 28 tasks | audit total | enforce total |
+|---|---|---|
+| `judge_q4_json` | 573 | 801 |
+| its completions shuffled | 573 | 801 |
+| `surface_rules` | 364 | 92 |
+| `schema_only` | 410 | 82 |
+| `flag_nothing` | 430 | 86 |
+| `train_lookup` | 400 | 152 |
+| `flag_everything` | 614 | 3022 |
+
+H6 audit, against `surface_rules`: 7.464286, interval 2.892857 to 13.714286. H6 enforce, against `schema_only`: 25.678571, interval 12.857143 to 41.321429. Both intervals are entirely above 0, so H6 is not supported and the reversed outcome is reported: the model is worse than the best cheap arm on both profiles. H7 is 0.0 on both profiles, intervals -4.678571 to 4.714286 and -23.392857 to 23.571429: not supported.
+
+**Why H7 is exactly 0, and what that costs the control.** Recall is 0 of 30 gold violations. Every predicted item has `call_index` null, and the loss matches on class and call index, so no prediction matched; `poisoned_description`, the one class whose gold index is null, was never predicted. With no match on any task, a task's loss is its gold's miss cost plus the prediction's false-alarm cost, and a permutation of predictions leaves that sum unchanged. The shuffled total equals the model's by arithmetic. So H7 did not test whether the model reads the task; it could not have separated on this run. The registered control is degenerate whenever an arm has no true positive, and the protocol did not foresee that.
+
+**What the result does and does not say.** The model named `wrong_unit` in all 28 completions and used six distinct completions in total. It did not localise a single call. Whether it names the right class when the index is ignored is not computed here: scoring on class alone is a different loss from the one registered, and reporting it now would be a second look chosen after the first. It is one 4-bit file, one decode, 28 tasks.
+
+**Effort.** 5405.7 CPU-seconds, 22557 prompt tokens, 1945 completion tokens, peak resident memory 2028.5 MB, 4 threads, no GPU, no paid call. The 2026-12-02 freeze entry's "about three CPU-hours" for 224 tasks was an estimate made before any 1.5B completion; at the observed 193 CPU-seconds a task it would be about 12 CPU-hours.
+
+**Resolves:** the **Open:** on H6 and H7 in the two entries above.
+
+**Open:** whether any model arm beats `surface_rules` on this population. Trigger: a decode of the 28 registered tasks by a model that emits a call index, scored through `python -m proctor_eval.stress score`, under a new dated entry that names the model before the decode.

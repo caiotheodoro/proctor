@@ -1,7 +1,7 @@
 # Targets are the table of contents. validate needs no key and no GPU.
 export PYTHONPATH := $(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)/eval:$(CURDIR)/baselines/schema_check:$(CURDIR)/baselines/judge:$(CURDIR)/model
 .PHONY: help install lint test validate privacy-gate check-no-tbd check-paths leak-probe \
-        baselines judge card posthoc mutants publish-dry
+        baselines judge card posthoc mutants publish-dry stress stress-check
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -42,6 +42,7 @@ validate: ## Exit condition.
 	$(MAKE) privacy-gate
 	$(MAKE) check-no-tbd
 	$(MAKE) check-paths
+	$(MAKE) stress-check
 
 baselines: ## Score the model-free arms. Check them against the committed card; write it only when no model-arm block would be lost.
 	uv run python -m proctor_eval.cli baselines
@@ -54,6 +55,12 @@ card: ## Rewrite MEASUREMENT_CARD.json from artifacts already on disk. Refuses t
 
 posthoc: ## Refresh results.post_hoc and verdict_meaning in the committed card. Touches no other key.
 	uv run python -m proctor_eval.cli posthoc
+
+stress: ## Protocol 1.1. Rewrite STRESS_CARD.json from the tree and evidence/stress. Calls no model.
+	uv run python -m proctor_eval.stress card
+
+stress-check: ## Protocol 1.1. Fail unless STRESS_CARD.json regenerates byte for byte.
+	uv run python -m proctor_eval.stress check
 
 mutants: ## Apply one-line mutations in a scratch copy and list the ones the tests let through. Slow.
 	uv run python scripts/mutation_check.py
