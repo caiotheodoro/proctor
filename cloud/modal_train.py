@@ -11,17 +11,17 @@ import modal
 
 image = (
     modal.Image.debian_slim(python_version="3.11")
+    # Pinned to what the unpinned list resolved to on 2026-12-02 for cp311 on Linux. The cu124
+    # index is gone from this call: its newest torch is 2.6.0, so it no longer chose the build.
     .pip_install(
-        "torch",
-        "transformers",
-        "peft",
-        "bitsandbytes",
-        "trl",
-        "datasets",
-        "accelerate",
-        "pydantic>=2.7",
-        index_url="https://download.pytorch.org/whl/cu124",
-        extra_index_url="https://pypi.org/simple",
+        "torch==2.15.0",
+        "transformers==5.25.0",
+        "peft==0.22.0",
+        "bitsandbytes==0.50.2",
+        "trl==1.19.0",
+        "datasets==5.2.0",
+        "accelerate==1.16.0",
+        "pydantic==2.14.4",
     )
     .add_local_dir(
         ".",
@@ -60,49 +60,46 @@ def _mount_path() -> None:
 
 @app.function(image=image, gpu="L4", timeout=600)
 def probe() -> dict:
-    import torch
+    _mount_path()
+    from proctor_model.effort import gpu, versions
 
-    return {
-        "cuda": torch.cuda.is_available(),
-        "device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
-    }
+    return {"gpu": gpu(), "versions": versions()}
 
 
 @app.function(image=image, gpu="L4", timeout=60 * 60 * 6, volumes={"/artifacts": volume})
-def train_seed(seed: int) -> dict:
+def train_seed(seed: int, split: str = "test") -> dict:
+    """Train one seed, decode `split`, and return the manifest with the completions text."""
     _mount_path()
-    from proctor_model.train import train
+    from proctor_model.train import ROOT, train
+
+    dest = Path("/artifacts") / f"seed-{seed}"
 
     def _keep(adapter_path: Path) -> None:
-        dest = Path("/artifacts") / f"seed-{seed}" / "adapter"
-        if dest.exists():
-            shutil.rmtree(dest)
-        shutil.copytree(adapter_path, dest)
+        if (dest / "adapter").exists():
+            shutil.rmtree(dest / "adapter")
+        shutil.copytree(adapter_path, dest / "adapter")
         volume.commit()
 
-    payload = train(seed, "qlora-grpo", on_adapter=_keep)
-    path = Path("/artifacts") / f"seed-{seed}" / "manifest.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    payload = train(seed, "qlora-grpo", on_adapter=_keep, eval_split=split)
+    local = ROOT / "artifacts" / "train" / f"seed-{seed}"
+    for name in ("manifest.json", f"{split}.completions.jsonl", "grpo.completions.jsonl"):
+        shutil.copyfile(local / name, dest / name)
     volume.commit()
-    return payload
+    return {"completions": (local / f"{split}.completions.jsonl").read_text(), "manifest": payload}
 
 
 @app.local_entrypoint()
-def main(mode: str = "probe", seed: int = 0) -> None:
+def main(mode: str = "probe", seed: int = 0, split: str = "test") -> None:
     if mode == "probe":
         print(probe.remote())
         return
     if mode != "train":
         raise SystemExit("mode is probe or train")
-    if seed:
-        call = train_seed.spawn(seed)
-        print({"spawned": seed, "call_id": call.object_id})
-        return
-    seeds = (11, 22, 33, 44)
-    for item in seeds:
-        payload = train_seed.remote(item)
-        path = Path("artifacts") / "train" / f"seed-{item}" / "manifest.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
-        print(payload)
+    for item in (seed,) if seed else (11, 22, 33, 44):
+        out = train_seed.remote(item, split)
+        folder = Path("artifacts") / "train" / f"seed-{item}"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{split}.completions.jsonl").write_text(out["completions"])
+        text = json.dumps(out["manifest"], indent=2, sort_keys=True) + "\n"
+        (folder / "manifest.json").write_text(text)
+        print({key: out["manifest"][key] for key in ("model_seed", "eval", "effort")})

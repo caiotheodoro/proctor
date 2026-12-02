@@ -10,9 +10,13 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 
+REVISION = "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"  # same commit as proctor_model.train
+
 app = FastAPI()
-tokenizer = AutoTokenizer.from_pretrained(MODEL)
-model = AutoModelForCausalLM.from_pretrained(MODEL, torch_dtype=torch.bfloat16, device_map="cuda")
+tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION)
+model = AutoModelForCausalLM.from_pretrained(
+    MODEL, revision=REVISION, torch_dtype=torch.bfloat16, device_map="cuda"
+)
 model.eval()
 
 
