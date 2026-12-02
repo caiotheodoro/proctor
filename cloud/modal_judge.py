@@ -8,14 +8,13 @@ import modal
 
 image = (
     modal.Image.debian_slim(python_version="3.11")
+    # Same pins as cloud/modal_train.py, and no cu124 index, for the same reason.
     .pip_install(
-        "torch",
-        "transformers",
-        "accelerate",
-        "fastapi",
-        "uvicorn",
-        index_url="https://download.pytorch.org/whl/cu124",
-        extra_index_url="https://pypi.org/simple",
+        "torch==2.15.0",
+        "transformers==5.25.0",
+        "accelerate==1.16.0",
+        "fastapi==0.165.0",
+        "uvicorn==0.55.0",
     )
     .add_local_file("cloud/judge_server.py", "/root/judge_server.py")
 )

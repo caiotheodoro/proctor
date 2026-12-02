@@ -1,0 +1,74 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same ref makes the older run's answer moot.
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          enable-cache: true
+      - name: Install (interpreter from .python-version, versions from uv.lock)
+        run: uv sync --group dev --locked
+      - name: Gate
+        run: make validate
+      - name: Rescore the model-free arms against the committed card
+        run: make baselines
+      - name: Gate again, after the documented run path
+        run: make validate
+      - name: The run path left the tree unchanged
+        run: git diff --exit-code && test -z "$(git status --porcelain)"
+
+  mutants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          enable-cache: true
+      - run: uv sync --group dev --locked
+      - name: One-line mutants of the loss, the bootstrap, the weights and the oracle
+        run: make mutants
+
+  # The card comparison is exact equality on figures rounded to six places. This job is the
+  # evidence that the figures do not move with the interpreter or the CPU: it recomputes
+  # every model-free key off the pinned interpreter and off x86-64.
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          enable-cache: true
+      - run: uv sync --group dev --locked
+      - name: Interpreter and machine
+        run: uv run python -c "import sys, platform; print(sys.version); print(platform.platform(), platform.machine(), sys.float_info.mant_dig)"
+      - name: Rescore the model-free arms against the committed card
+        run: make baselines
+      - name: The tests that hold the card, the splits and the golden losses
+        run: uv run pytest -q tests/test_card_regenerates.py tests/test_posthoc.py tests/test_golden.py tests/test_forge.py
+      - name: The run path left the tree unchanged
+        run: git diff --exit-code && test -z "$(git status --porcelain)"

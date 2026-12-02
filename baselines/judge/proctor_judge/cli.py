@@ -6,37 +6,48 @@ import json
 import sys
 from pathlib import Path
 
-from proctor_eval.score import bootstrap_mean, task_loss
+from proctor_eval.score import bootstrap_mean
 from proctor_forge import generate
 from proctor_schema import JUDGE_MODEL
 
-from proctor_judge.judge import judge, live_from_env
+from proctor_judge.completions import score_completions, sha256_of, write_row
+from proctor_judge.judge import Transport, live_from_env, messages_for
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def run(split: str = "test") -> dict:
-    transport, model, override = live_from_env()
-    rows = generate(split)
-    preds = []
-    misses = 0
-    for task, trace in rows:
-        pred, missed = judge(task, trace, transport)
-        preds.append(pred)
-        misses += int(missed)
-    losses = {"audit": [], "enforce": []}
-    for (task, _), pred in zip(rows, preds, strict=True):
-        for profile in ("audit", "enforce"):
-            losses[profile].append(task_loss(task.violations, pred, profile))
+def payload_from(scored: dict) -> dict:
+    """The judge payload's scored keys, from `score_completions` output."""
     return {
-        "losses": {profile: bootstrap_mean(values) for profile, values in losses.items()},
-        "model": model,
-        "n": len(rows),
-        "override": override,
-        "parse_misses": misses,
-        "pinned_model": JUDGE_MODEL,
-        "split": split,
+        "losses": {key: bootstrap_mean(values) for key, values in scored["losses"].items()},
+        "n": scored["n"],
+        "parse_misses": scored["parse_misses"],
+        "parsed_nonempty": scored["parsed_nonempty"],
     }
+
+
+def run(split: str = "test", transport: Transport | None = None, sink: Path | None = None) -> dict:
+    """One completion per task, written to `sink` as it arrives, then scored from that text."""
+    model, override = JUDGE_MODEL, False
+    if transport is None:
+        transport, model, override = live_from_env()
+    rows = generate(split)
+    sink = sink or ROOT / "artifacts" / "judge" / f"{split}.completions.jsonl"
+    sink.parent.mkdir(parents=True, exist_ok=True)
+    raws: list[str] = []
+    with sink.open("w") as handle:
+        for task, trace in rows:
+            raws.append(transport.complete(messages_for(task, trace)))
+            write_row(handle, task.task_id, raws[-1])
+    payload = payload_from(score_completions(rows, raws))
+    payload.update(
+        completions_sha256=sha256_of(sink),
+        model=model,
+        override=override,
+        pinned_model=JUDGE_MODEL,
+        split=split,
+    )
+    return payload
 
 
 def main(argv: list[str] | None = None) -> None:

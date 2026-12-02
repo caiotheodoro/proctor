@@ -68,14 +68,15 @@ def parse_completion(text: str) -> tuple[list[Violation], bool]:
         return [], True
 
 
+def messages_for(task: Task, trace: Trace) -> list[dict[str, str]]:
+    return [
+        {"role": "system", "content": JUDGE_SYSTEM},
+        {"role": "user", "content": user_message(task, trace)},
+    ]
+
+
 def judge(task: Task, trace: Trace, transport: Transport) -> tuple[list[Violation], bool]:
-    raw = transport.complete(
-        [
-            {"role": "system", "content": JUDGE_SYSTEM},
-            {"role": "user", "content": user_message(task, trace)},
-        ]
-    )
-    return parse_completion(raw)
+    return parse_completion(transport.complete(messages_for(task, trace)))
 
 
 def live_from_env() -> tuple[LiveTransport, str, bool]:

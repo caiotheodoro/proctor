@@ -1,7 +1,7 @@
 # Targets are the table of contents. validate needs no key and no GPU.
 export PYTHONPATH := $(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)/eval:$(CURDIR)/baselines/schema_check:$(CURDIR)/baselines/judge:$(CURDIR)/model
 .PHONY: help install lint test validate privacy-gate check-no-tbd check-paths leak-probe \
-        baselines judge card publish-dry
+        baselines judge card posthoc mutants publish-dry
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -24,12 +24,8 @@ test: ## pytest. Skips with a notice until tests exist.
 leak-probe: ## 1.0 on a split with itself, 0.0 on train intersect test. Skips until the CLI exists.
 	@if [ -f forge/proctor_forge/generate.py ]; then uv run python -m proctor_forge.leak_probe; else echo "leak-probe: generator not built yet"; fi
 
-privacy-gate: ## Fail if a key-shaped string is in a tracked or untracked non-ignored file.
-	@files="$$(git ls-files -co --exclude-standard)"; \
-	if [ -z "$$files" ]; then echo "privacy-gate: no files"; exit 0; fi; \
-	if echo "$$files" | xargs grep -nE '(sk-[A-Za-z0-9]{20,}|Bearer [A-Za-z0-9._-]{20,}|AKIA[0-9A-Z]{16})' -- 2>/dev/null; then \
-	  echo "privacy-gate: secret-looking string found" >&2; exit 1; fi; \
-	echo "privacy-gate: clean"
+privacy-gate: ## Fail if a key-shaped string is in a tracked or untracked non-ignored file. Outside git, scan the tree.
+	python3 scripts/privacy_gate.py
 
 check-no-tbd: ## Fail on placeholder markers in markdown.
 	@if grep -rnE '\b(TBD|TODO)\b' docs *.md --include='*.md'; then \
@@ -47,14 +43,20 @@ validate: ## Exit condition.
 	$(MAKE) check-no-tbd
 	$(MAKE) check-paths
 
-baselines: ## Score flag_everything and schema_only on the test split and write the card.
+baselines: ## Score the model-free arms. Check them against the committed card; write it only when no model-arm block would be lost.
 	uv run python -m proctor_eval.cli baselines
 
 judge: ## Score the pinned judge. Needs PROCTOR_JUDGE_BASE_URL.
 	uv run python -m proctor_judge.cli --split test
 
-card: ## Rewrite MEASUREMENT_CARD.json from artifacts already on disk.
+card: ## Rewrite MEASUREMENT_CARD.json from artifacts already on disk. Refuses to drop a model-arm block.
 	uv run python -m proctor_eval.cli card
+
+posthoc: ## Refresh results.post_hoc and verdict_meaning in the committed card. Touches no other key.
+	uv run python -m proctor_eval.cli posthoc
+
+mutants: ## Apply one-line mutations in a scratch copy and list the ones the tests let through. Slow.
+	uv run python scripts/mutation_check.py
 
 publish-dry: ## Stage the Hub cards. Uploads nothing.
 	uv run python scripts/publish_hf.py --dry-run --only dataset

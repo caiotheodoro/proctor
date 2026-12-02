@@ -144,10 +144,19 @@ def _mutate(cell: str, request: dict, fixture: dict, calls: list[Call]) -> tuple
 
 def generate(split: str) -> list[tuple[Task, Trace]]:
     spec = SPLITS[split]
-    rng = random.Random(spec["seed"])
+    return generate_seeded(split, spec["seed"], spec["per_cell"])
+
+
+def generate_seeded(split: str, seed: int, per_cell: int) -> list[tuple[Task, Trace]]:
+    """The generator behind `generate`, for a seed that is not one of the three frozen splits.
+
+    The frozen splits go through `generate`. A caller that passes another seed is drawing a
+    post hoc population (docs/DECISIONS.md, 2026-12-01) and may not report it as `test`.
+    """
+    rng = random.Random(seed)
     rows: list[tuple[Task, Trace]] = []
     for cell in CELLS:
-        for index in range(spec["per_cell"]):
+        for index in range(per_cell):
             built: tuple[Task, Trace] | None = None
             for _ in range(SELF_CHECK_TRIES):
                 intent = INTENTS[index % len(INTENTS)] if cell == "clean" else CELL_INTENT[cell]

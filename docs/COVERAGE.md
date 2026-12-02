@@ -15,3 +15,13 @@ What this measurement cannot see, in the vocabulary of the question it refuses t
 **Missing nuance inside a class.** Each dirty cell plants one mutation from the recipe. A trace with two simultaneous classes is produced by tests of the oracle, and it is not a cell in the splits, so the reported loss is the loss of single-mutation tasks plus the clean cell.
 
 **The judge's prose.** If the model explains and then emits JSON, the parser fails and the prediction is empty. The loss counts that. There is no repair loop.
+
+**A trivial floor, until 2026-12-01.** The protocol's arms do not include an empty prediction. The post hoc block scores one, and it beats the declared floor on both profiles. The registered tables still do not contain it.
+
+**Recitation.** Each dirty cell is one recipe with one intent, so train and test share every trace shape. Nothing in the splits can tell a detector from a lookup table. The post hoc `train_lookup` row is the size of that blind spot; a held-out-recipe split would close it and is a new population, so it is not added here.
+
+**Sampling variation.** A new data seed changes ids and amounts and does not change any model-free loss. The intervals in the card have width only because the bootstrap resamples a cell mix the design fixes.
+
+**What a model arm emitted.** The judge artifact kept a parse-miss count and no completions. The training manifests kept a loss and neither. Whether the trained adapters produced unparseable text or a parsed empty list cannot be recovered from anything in the tree or on the Hub.
+
+**Unknown catalog entries.** `evaluate` raises `KeyError` on a task whose catalog names a tool outside the eight, or whose intent is outside the eight. The generator never produces either, and the contract does not define them.

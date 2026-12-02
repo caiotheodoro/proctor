@@ -23,6 +23,12 @@ from proctor_schema import (
 
 ROOT = Path(__file__).resolve().parents[2]
 
+VERDICT_MEANING = (
+    "VERIFIED means every artifact the protocol requires was on disk when the card was "
+    "written and no claim is listed under unmet. It does not mean a hypothesis was "
+    "informative, and it does not mean a model arm produced a prediction."
+)
+
 
 def _item(klass: str, severity: str, call_index: int | None) -> Violation:
     return Violation.model_validate(
@@ -170,6 +176,7 @@ def build_card(results: dict[str, Any] | None, unmet: list[str]) -> dict[str, An
         "results": results,
         "unmet": unmet,
         "verdict": "NOT_VERIFIED" if unmet else "VERIFIED",
+        "verdict_meaning": VERDICT_MEANING,
     }
 
 

@@ -9,7 +9,7 @@ Containment, checkable from the tree:
 - The fixture is generated from a seed. Accounts, files, and messages are not copies of anyone's. There are no human subjects.
 - Negative results ship in the same card as positive ones. H1 can fail. H4 can fail. A failed hypothesis is a result.
 - Dollars do not appear. There is no price table and no customer spend.
-- Keys, if a judge server is used later, live in `.env`. `make privacy-gate` fails the build on a key-shaped string in a tracked file.
+- Keys, if a judge server is used later, live in `.env`. `make privacy-gate` fails the build on a string in one of the key shapes it lists, in a tracked file or an untracked file that is not ignored. A key in a shape it does not list passes.
 
 No vendor funded this work. No vendor reviewed it before the protocol froze. The laptop is not a training device; if the trained arm never runs, the card says the claim is unmet rather than borrowing a smaller model and keeping the sentence.
 

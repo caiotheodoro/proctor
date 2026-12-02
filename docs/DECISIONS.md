@@ -91,3 +91,106 @@ Append-only. An entry is Decision, Rationale, Evidence, Alternatives rejected. T
 **Evidence.** Dataset `caiotheodoro/proctor-desk`. Model `caiotheodoro/proctor-qlora-grpo`. Collection [Proctor: oracle-priced agent actions](https://huggingface.co/collections/caiotheodoro/proctor-oracle-priced-agent-actions-6ac7cff4a4cc3304ff39f12c).
 
 **Alternatives rejected.** Moving the tag onto the link commit. Publishing seeds 22, 33, and 44 again.
+
+## 2026-12-01 — Post hoc block: the empty prediction, a lookup arm, and what the interval measures
+
+**Decision.** Add `results.post_hoc` to `MEASUREMENT_CARD.json`. It holds three predictors the protocol did not register (`flag_nothing`, the gold set as a ceiling, and `train_lookup`), the distinct per-task losses in each cell, a bootstrap that resamples inside cells, and model-free means on eight fresh data seeds. `docs/PRE-REGISTRATION.md` says "No arm is added after freeze." These are not protocol arms and they score no hypothesis. `h1`, `h2`, `h3`, `h4`, `judge`, and every pre-existing `published` key are unchanged, and `VERIFIED` keeps its string. The card gains `verdict_meaning`.
+
+Every table and sentence that draws on the block is post hoc, and is marked so where it appears:
+
+| Where | What is post hoc |
+|---|---|
+| `MEASUREMENT_CARD.json` | everything under `results.post_hoc`; the block carries a `note` saying so |
+| `README.md` | the paragraph that opens "Post hoc, and not pre-registered", and the two Status rows that open "Post hoc" |
+| `docs/METHOD.md` | the paragraph dated 2026-12-01 under Score, and the section "Post hoc block" |
+| `docs/RED-TEAM.md` | A11 to A14 |
+| `docs/COVERAGE.md` | the five paragraphs added on this date, from "A trivial floor" to "Unknown catalog entries" |
+
+**What it qualifies.** `CONTRACTS.md` section 7 says "`flag_everything` is the floor in both profiles." That file is frozen and is not edited. Measured on the test split, `flag_everything` is the worse of the two constant arms in both profiles: 117.56 against 2.86 on enforce, 23.51 against 14.29 on audit. It is the better one only when a miss costs more than 8.23 times a false block; the frozen profiles are 5 and 0.2. H1 holds as registered. What H1 measures is the price of flagging every class on every call, and it would hold for any arm that predicts little.
+
+**Rationale.** Four things were true of the published card and stated nowhere.
+
+1. The trivial arm that beats the declared floor was absent, so the table could not show that `schema_only`'s whole margin over an empty prediction is the `schema_break` cell: 0.14 on enforce, 0.71 on audit.
+2. The judge's two means and all 4 trained losses equal the `flag_nothing` means. 0 of 252 judge completions parsed. "Standard deviation 0.0" described four identical outputs.
+3. All 12 trace shapes in the test split occur in the train split. A lookup table with no oracle rule scores 0.69 on enforce and 0.14 on audit. Any future trained arm on these splits has to be read against that.
+4. Per-task loss is constant inside six of the seven cells, and eight fresh data seeds give each model-free mean a standard deviation of 0.0. The registered interval, -119.77 to -110.26, resamples a cell mix the design fixes at 36 a cell. Resampled inside cells it is -116.27 to -113.6. Neither interval describes sampling variation in the generator, because there is none to describe.
+
+**Evidence.** `make posthoc` wrote the block; `make baselines` recomputes it and compares. `tests/test_posthoc.py`, `tests/test_golden.py`, and `tests/test_card_regenerates.py` hold the figures. `eval/proctor_eval/posthoc.py` is the code. The fresh seeds are 2001 to 2008; they go through `generate_seeded`, never through a frozen split name, and `schema/` is not edited.
+
+**Limits of the block.** `model_arms_vs_flag_nothing` compares means. It cannot tell an unparseable completion from a parsed empty list for the trained arm: `model/proctor_model/train.py` discards the parse flag and no completion was saved. The inference that the adapters emit nothing parseable stays an inference. `train_lookup` reads training gold labels, as the trained arm does, and reads no test label; its trace shape keeps enum-valued arguments and masks every other value.
+
+**Also in this change, with no effect on any figure.** `make baselines` and `make card` no longer overwrite a card whose model-arm blocks they cannot rebuild; before, the README's own run path demoted the card to `NOT_VERIFIED` and left `make validate` failing. `forge` gained `generate_seeded`, and `generate` calls it; the three frozen splits are byte-identical before and after, pinned by hash in `tests/test_forge.py`. The claim gate binds each headline README number to a card key. The stale planned-path list that disabled `make check-paths` is cut to `artifacts/`. The privacy gate scans the working tree when git lists nothing and knows two more key shapes. The interpreter is pinned and a CI workflow runs the gate.
+
+**Alternatives rejected.** Editing `CONTRACTS.md` or the pre-registration to rename the floor. Rewriting H1 against `flag_nothing` and reporting it as registered. Renaming `VERIFIED`: the publish gate and the frozen protocol use the string, so that is the maintainer's amendment to make. Re-typing `artifacts/judge/test.json` and the four manifests from the card so the card could be rebuilt whole: that would manufacture provenance. Making skeleton overlap a build gate: it would fail the frozen splits, so it is reported and not enforced. Adding a third cost profile above the crossover so that `flag_everything` would be a floor somewhere.
+
+**Open:** a model arm that separates from `flag_nothing`. Trigger: a run that saves raw completions and a parse-miss count for all four seeds, scored on trace shapes the training split does not contain. **Open:** the original judge artifact and manifests. Trigger: the maintainer commits them, raw completions included, or states they are lost.
+
+## 2026-12-01 — Corrective: gate coverage, oracle argument tests, and the exact comparison
+
+**Decision.** Five changes to gates and tests. No figure, no card key, no frozen file and no schema changes. Nothing here is a result.
+
+1. `scripts/privacy_gate.py` matches more key shapes: OpenAI project and service-account keys and Anthropic keys (the `sk-` pattern now allows `-` and `_`), Stripe, AWS session key ids, Google API keys, Slack tokens, GitLab tokens, and a PEM private-key header. Prefixes that are also word fragments must not follow a letter or digit.
+2. `tests/test_golden.py` has one test per argument field that `CONTRACTS.md` section 5 says is compared, with the severity section 3 gives it, plus the three exclusions that section states: a unit disagreement, an unlicensed call, and a tool outside the catalog are not also argument mismatches. `scripts/mutation_check.py` gains m19 to m28 for those rules.
+3. `make baselines` prints a drifted key with its committed and recomputed values. The comparison stays exact. `docs/REPRODUCTION.md` gives the reason it is stable.
+4. `.github/workflows/validate.yml` pins its two actions to commit hashes, cancels a superseded run, and gains a `portable` job. `scripts/mutation_check.py` flushes each line as it is decided and counts a suite run over five minutes as a kill.
+5. `tests/test_claims.py` binds four Status-table rows and the five sentences of the contract paragraph in `README.md` to card keys, the contract ones under `contract`. A test ties `contract_block`, which types those figures as literals, to the constants in `schema/` that the scorer reads.
+
+**Rationale.** An independent check of the 2026-12-01 change found three claims narrower than their wording. The privacy gate let four common key shapes through. The 18 mutants were all killed, but they were the list the tests were written for, and the oracle's argument rules for most tools had no test. Exact float equality had been run on one machine.
+
+**Evidence.** Run with the suite as it stood at `dafa454`, the 28 mutants gave 19 killed: m19 to m27 survived. With the new tests, `make mutants` gives 28 of 28. `tests/test_gates.py` plants 17 key shapes and 13 lookalikes. Seven README edits that passed the claim gate before now fail it; each is a case in `tests/test_claims.py`. `make baselines` on Python 3.11, 3.12 and 3.15 on x86-64 Linux matches all 189 model-free keys; the `portable` job repeats it on arm64.
+
+**What this does not do.** The mutant list is still hand-written, so 28 of 28 is not a kill rate (`docs/RED-TEAM.md` A15). The privacy gate still passes a key in a shape it does not list (A17). The claim gate checks numbers at keys. A sentence with no digit in it, such as which arm beats which or how many cells have zero variance when the count is spelled out, is not checked by anything; nor is a number in `docs/`. No model was run, so the judge and trained-arm items above stay **Open:**.
+
+**Alternatives rejected.** A tolerance in the card comparison: it would let a changed sixth decimal pass, and the argument for exactness is checkable. An entropy scan in the privacy gate: it fires on the split hashes in `tests/test_forge.py`. Reporting the mutant count as a kill rate.
+
+**Open:** direction words in `README.md`. Trigger: the lead paragraphs are generated from the card, with the comparison computed and not typed.
+
+## 2026-12-02 — Completions are the evidence for a model arm; the trainer is pinned and metered
+
+**Decision.** Four changes to the harness. No figure, no card key, no frozen file and no schema changes. No model arm was run. Nothing here is a result.
+
+1. **A model-arm number reaches the card only from saved raw completions.** The judge CLI and the trainer write one line per task, `{"completion": <raw text>, "task_id": <id>}`, flushed as each arrives: `artifacts/judge/test.completions.jsonl` and `artifacts/train/seed-N/test.completions.jsonl`. The payload records the file's SHA-256. `make card` and `make baselines` rescore the file with `baselines/judge/proctor_judge/completions.py`, which imports no model library, and attach `h4` or `judge` only when the hash matches and the recomputed loss, row count and parse-miss count equal what the payload states. A payload with no completions file is unmet. `h4` gains `parse_misses` and `parsed_nonempty`, one count per seed.
+2. **Training and decoding are separate functions.** `fit` in `model/proctor_model/train.py` receives train rows only and refuses any row whose id is not a train id on its first line, before a model library is imported. `decode` writes completions and scores nothing. The manifest's loss comes from the file. The decode split is `test` by default and may be `dev`; a dev decode writes no `test_enforce_loss`, so it cannot satisfy H4.
+3. **The run is pinned.** Every `from_pretrained` names revision `989aa7980e4cf806f80c7fef2b1adb7bc71aa306` of `Qwen/Qwen2.5-1.5B-Instruct`. The two Modal images pin every library with `==` and drop the `cu124` index line.
+4. **The run meters itself.** The manifest carries `effort` (wall and CPU seconds per phase, peak resident memory, GPU name and peak GPU memory, library versions), `recipe`, and `training` (both trainers' logs, each GRPO group's rewards, and the count of groups whose rewards are all equal). GRPO's sampled completions go to `grpo.completions.jsonl`. `modal run cloud/modal_train.py::probe` returns the GPU and the installed versions.
+
+**What this does to the committed card.** Nothing. `h4` and `judge` in `MEASUREMENT_CARD.json` were written on 2026-10-07 from artifacts that kept no completions and are not in the tree. They stay as written, and `make baselines` and `make card` still refuse to drop them. They cannot pass the new check, because there is no file to rescore. What changes is the other direction: five files typed from the card used to rebuild a `VERIFIED` card with `h4.holds` set by whoever typed them. Now `make card` exits non-zero on them and writes nothing.
+
+**The recipe is not changed.** `Recipe` holds the numbers that were literals in `_qlora_grpo`, and `train` uses its defaults; `tests/test_train.py` pins them. Three properties of the registered recipe are recorded here and left alone, since changing them would be a different arm: the supervised text is a raw concatenation with unmasked labels while decoding uses the chat template; 20 steps at accumulation 4 see 80 of 420 train rows; and with batch 1 and `generation_batch_size=4` the GRPO stage samples a new group every fourth step, so 10 steps draw few groups. The last is read from the trl source, not from a run; `training.grpo_rewards.groups` in a real manifest is the measurement.
+
+**What the pins are and are not.** The versions are what the unpinned list resolves to today for Python 3.11 on Linux, checked with `uv pip compile`. They are not the October environment: the published seed-11 adapter records `peft` 0.21.2, and no other October version was kept. The image has not been built on Modal and the 4-bit load, `bf16` and trl on CUDA have not run at these pins. A test in `tests/test_train.py` holds the pins in place; it cannot show they work.
+
+**Rationale.** The 2026-12-01 entry left open "a run that saves raw completions and a parse-miss count for all four seeds". This is the harness for that run. The card's four identical trained losses have at least three causes that give the same row: unparseable text, a parsed empty list, and a model that learned nothing. Only the saved text and the two counts separate them; `tests/test_completions.py` builds all three and shows the losses agree and the counts differ. Pins and a meter are there so that one paid seed returns a measured GPU cost in place of a timeout ceiling.
+
+**Evidence.** `tests/test_completions.py`: typed files are refused; `make card` exits non-zero on them; an edited completion, an edited loss, a reordered or truncated file, and an edited judge payload are each refused; a fenced skeleton is kept verbatim and counted as a miss. `tests/test_train.py`: a test or dev row is refused by `fit`; the registered recipe is the default; a dev decode writes no test loss; the meter and the dead-group count; the reward is minus the audit loss and each sample is kept; and `train` run end to end with stand-ins for the three functions that need a GPU (`load_4bit`, `fit`, `decode`), which checks the wiring between them and nothing inside them. `scripts/mutation_check.py` gains m29 to m35: five on the completions check, the sign of the reward, and the test-loss key on a dev decode. `make baselines` matches the same model-free keys as before and the card is byte-identical.
+
+**Not in the tree, and not a result.** The functions `fit`, `decode` and `scored_manifest` were executed outside the repository on a CPU, with an fp32 loader and a shortened `Recipe` passed in by the caller, on train rows and dev rows only. That run is labelled `cpu-smoke`, `protocol: false`. It shows the code path runs end to end and writes the artifacts above. It is not the registered backend, `train` still refuses without CUDA, and none of its numbers is in this repository.
+
+**Cost of the registered arms, as ceilings.** No GPU-second has been observed. `cloud/modal_train.py` allows 6 hours per seed and `cloud/modal_judge.py` 1 hour. At Modal's listed L4 price of 0.000206 dollars per second (modal.com/pricing, read 2026-12-02), four seeds are at most 17.80 dollars and the judge at most 0.74 dollars of GPU time, with CPU and memory billed on top. These are timeout times list price. The first measured figure is `effort` in one seed's manifest.
+
+**Alternatives rejected.** A CPU or surrogate backend in `train`'s allow-list: a substitute is not a result, and the pre-registration says the unmet arm is not filled with a proxy. A torch test in `make validate`: the gate needs no GPU and no model download. Stripping a code fence before parsing: unparseable output is an empty prediction and is counted. Re-typing completions for the October blocks. Decoding the test split on a CPU to "check" the October numbers: a second look at seed 999 for a non-protocol purpose.
+
+**Open:** the registered arms with provenance. Trigger: four manifests and a judge payload produced by this harness on a CUDA device, each with its completions file, and `make card` re-run. A rerun is a second scoring of arms already scored on seed 999; whether it replaces the October blocks or sits beside them as post hoc is the maintainer's entry to write. **Open:** the GPU cost of one seed. Trigger: `effort` in a `qlora-grpo` manifest.
+
+## 2026-12-02 — Corrective: a manifest counts only for its own seed, the pinned model and the pinned revision
+
+**Decision.** `trained_runs` in `eval/proctor_eval/cli.py` refuses a seed unless its manifest states `model_seed` equal to the seed of the folder it sits in, as an integer, `model` equal to `JUDGE_MODEL`, and `model_revision` equal to `MODEL_REVISION`. These three comparisons are added to the checks of the entry above; none of those is relaxed. No figure, no card key, no frozen file and no schema changes. No model was run. Nothing here is a result.
+
+**What was wrong.** The entry above says the card takes a model-arm number only from saved completions, and it left the manifest's other fields unread. Two independent verifiers showed what that allowed. One real seed's folder copied into the other three folders gave four seeds with standard deviation 0, and H4 holds at any positive gap when the deviation is 0. A script of 33 lines with no model wrote gold labels as completions, computed the hash, wrote manifests naming `model_seed: 12345` and `model: "not-a-model"` with no revision, and `make baselines` wrote a `VERIFIED` card with `h4.holds` true. The gate checked that a file agreed with itself.
+
+**Where the pin lives.** `MODEL_REVISION` moves from `model/proctor_model/train.py` to `baselines/judge/proctor_judge/completions.py`, and the trainer imports it from there. `eval/` may import `baselines/judge` and may not import `model/`, which imports `eval/`; `schema/` is read-only. The value is unchanged, the trainer still passes it to both `from_pretrained` calls, and `cloud/judge_server.py` still repeats it under a test.
+
+**What this closes.** The folder-copy forgery, and any run of the harness with another model, another revision, or a seed outside its folder being read as the registered arm. A manifest written by `manifest_for` alone, without the revision that `_qlora_grpo` adds after the decode, is refused too.
+
+**What this does not close.** The three names are self-attested, exactly as the hash is. A script that also writes the three public constants passes, with `h4.holds` true and no model. `test_what_the_binding_does_not_stop` in `tests/test_completions.py` asserts that it passes, so no document can claim otherwise without failing the suite. Closing it needs evidence from outside the manifest's author: `docs/RED-TEAM.md` A19 lists three kinds. The judge payload is not bound to a revision at all: the judge client talks to a server and cannot observe what the server loaded.
+
+**What this does to the committed card.** Nothing. It is byte-identical, and `make baselines` matches the same model-free keys.
+
+**Evidence.** `tests/test_completions.py`: a wrong, mistyped or absent `model_seed`, `model` or `model_revision` is refused on a folder whose hash and loss still recompute, for every seed; one folder copied into four is refused; the closure script's manifests are refused in three variants while the completions check alone still accepts each file; the fixture that the gate accepts now carries the revision the trainer writes. `tests/test_train.py`: `train`, with stand-ins for the three GPU functions, writes four manifests the gate accepts, three are not enough, a `loop-check` manifest is not enough, and a manifest moved to a neighbour's folder is refused. `scripts/mutation_check.py` gains m36 to m39: one per comparison, and one for the integer check on the seed.
+
+**Alternatives rejected.** Refusing four seeds whose completions files are byte-identical: the October trained arm scored the same loss on all four seeds, and four skeleton echoes may be identical files, so the rule would refuse an honest negative. Putting the revision in `schema/`: the directory is read-only. Importing the trainer from the card code: a cycle. A signature or a keyed hash in the manifest: the key would sit beside the script that forges, and the gate would look stronger than it is.
+
+**Reversal.** If a later decision changes the pinned revision, `MODEL_REVISION` changes in one place and manifests written at the old revision stop counting, which is the intended reading: they are a different arm.
+
+**Open:** provenance the author does not control. Trigger: a model-arm rerun whose completions are published with the adapter, or with the provider's run record.
+

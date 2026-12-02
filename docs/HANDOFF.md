@@ -15,10 +15,15 @@ Resume point for a fresh session. Update the state table at the end of a session
 | Judge | scored on test. Pinned model, override false. 252 parse misses. Enforce 2.86, audit 14.29 |
 | Trained arm | four `qlora-grpo` manifests, each with float `test_enforce_loss` 2.857142857142857. Seed 999 excluded |
 | Seed 999 | untouched test split |
+| Post hoc block | `results.post_hoc` in the card, written by `make posthoc`, checked by `make baselines`. `flag_nothing` beats `flag_everything` on both profiles; judge and trained arm equal `flag_nothing`. Decision entry 2026-12-01 |
+| Model-arm artifacts | the judge predictions and the four training manifests are not in the tree and not on the Hub; the Hub holds the seed-11 adapter weights only. `h4` and `judge` cannot be regenerated from a clone; `make baselines` and `make card` will not drop them |
+| Model-arm harness | completions saved per task and rescored by the card code; trainer split into `fit` and `decode`, pinned and metered. A manifest counts only for its own seed, the pinned model and the pinned revision. Not run on a GPU. Decision entries 2026-12-02 |
 
 ## Next
 
 Both protocol gates are scored and published. The desk, the seed-11 adapter, and the collection are on the Hub. The rerun matched the scored loss. Do not substitute a model on a later rerun.
+
+The harness now saves raw completions and both parse counts per seed, and the card refuses a model-arm number that does not recompute from them. The next model run has to be read against `flag_nothing` and `train_lookup`, not against `flag_everything`. Run `probe`, then one seed with `--split dev`, and read `effort` in its manifest before paying for the other three. The SFT text in `model/proctor_model/train.py` is a raw concatenation with unmasked labels while evaluation uses the chat template; that mismatch is untested here because it needs a GPU.
 
 ## What not to do
 
@@ -28,12 +33,17 @@ Both protocol gates are scored and published. The desk, the seed-11 adapter, and
 - Do not repair a judge completion that failed to parse.
 - Do not put a key, a customer trace, or a tenant id in the tree.
 - Do not start two writers on one directory.
+- Do not re-type `artifacts/judge/test.json` or a training manifest from the card.
+- Do not quote a post hoc figure without the words post hoc.
 - Do not report a proxy backend as `qlora-grpo`.
+- Do not attach a model-arm number that has no completions file behind it.
 
 ## Planned paths
 
 A backticked path under one of these prefixes may appear in the docs before the file exists. Delete a prefix once the tree contains that directory and the docs only name files that are real.
 
-planned: `schema/`, `forge/`, `oracle/`, `eval/`, `baselines/`, `model/`, `cloud/`, `tests/`, `artifacts/`, `MEASUREMENT_CARD.json`
+Every package directory is in the tree, so those prefixes are gone and `make check-paths` checks them. `artifacts/` stays: it is gitignored run output, never committed, and the docs name files under it.
+
+planned: `artifacts/`
 
 **Open:** nothing in the protocol. H4 and the judge loss are in `MEASUREMENT_CARD.json`. The frozen pre-registration still names the triggers; it is not edited.

@@ -1,23 +1,70 @@
-"""Training entry. Seed 999 is refused. A non-CUDA machine does not produce a result."""
+"""Training entry. Seed 999 is refused. A non-CUDA machine does not produce a result.
+
+`fit` trains and sees train rows only. `decode` writes one raw completion per task. The loss
+in the manifest is recomputed from that file by `proctor_judge.completions`, which imports
+no model library, so the card can check it from a clone.
+"""
 
 from __future__ import annotations
 
 import json
 import sys
 from collections.abc import Callable
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import IO
 
+from proctor_eval.score import task_loss
 from proctor_forge import generate
-from proctor_schema import JUDGE_MODEL, MODEL_SEEDS
+from proctor_judge.completions import (
+    MODEL_REVISION,
+    mean,
+    read_completions,
+    score_completions,
+    sha256_of,
+    write_row,
+)
+from proctor_judge.judge import parse_completion, user_message
+from proctor_schema import JUDGE_MODEL, JUDGE_SYSTEM, MODEL_SEEDS
+
+from proctor_model.effort import Meter, reward_summary
 
 ROOT = Path(__file__).resolve().parents[2]
+EVAL_SPLITS = ("dev", "test")
+
+
+@dataclass(frozen=True)
+class Recipe:
+    """Every number the trainer uses. The defaults are the registered run; `train` uses them."""
+
+    lora_r: int = 8
+    lora_alpha: int = 16
+    lora_dropout: float = 0.05
+    sft_max_length: int = 1024
+    sft_accumulation: int = 4
+    sft_steps: int = 20
+    sft_lr: float = 2e-4
+    grpo_steps: int = 10
+    grpo_generations: int = 4
+    grpo_lr: float = 1e-5
+    grpo_max_completion: int | None = None  # None leaves the trl default, as the scored run did
+    decode_max_new_tokens: int = 256
+    bf16: bool = True
+
+
+REGISTERED = Recipe()
+
+
+def refuse_non_train_rows(rows: list) -> None:
+    """The assertion the protocol names. It runs in `fit`, before the first optimizer step."""
+    for task, _ in rows:
+        if not task.task_id.startswith("train-"):
+            raise SystemExit(f"seed 999 is untouched: {task.task_id} is not a train row")
 
 
 def load_train() -> list:
     rows = generate("train")
-    for task, _ in rows:
-        if task.task_id.startswith("test"):
-            raise SystemExit("seed 999 is untouched: a test row reached the loader")
+    refuse_non_train_rows(rows)
     return rows
 
 
@@ -57,9 +104,12 @@ def train(
     seed: int,
     backend: str,
     on_adapter: Callable[[Path], None] | None = None,
+    eval_split: str = "test",
 ) -> dict:
     if seed not in MODEL_SEEDS:
         raise SystemExit(f"refusing model seed {seed}; allowed seeds are {MODEL_SEEDS}")
+    if eval_split not in EVAL_SPLITS:
+        raise SystemExit(f"decode split is one of {EVAL_SPLITS}, not {eval_split}")
     refuse_foreign("train")
     rows = load_train()
     payload = manifest_for(seed, backend, len(rows))
@@ -70,50 +120,30 @@ def train(
         raise SystemExit(f"unknown backend {backend}; a substitute is not a result")
     if not cuda_available():
         raise SystemExit("refusing to train without CUDA; the laptop is not a training device")
-    payload["test_enforce_loss"] = _qlora_grpo(seed, rows, on_adapter)
+    payload.update(_qlora_grpo(seed, rows, on_adapter, eval_split))
     payload["backend"] = "qlora-grpo"
     write_manifest(seed, payload)
     return payload
 
 
-def _save_adapter(model, tokenizer, seed: int) -> Path:
-    path = ROOT / "artifacts" / "train" / f"seed-{seed}" / "adapter"
+def _save_adapter(model, tokenizer, folder: Path) -> Path:
+    path = folder / "adapter"
     path.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(path)
     tokenizer.save_pretrained(path)
     return path
 
 
-def _qlora_grpo(
-    seed: int,
-    rows: list,
-    on_adapter: Callable[[Path], None] | None = None,
-) -> float:
-    """4-bit QLoRA supervised pass, then GRPO. Returns test-split enforce loss.
-
-    A manifest is written only after this returns a float. An import error or a
-    trainer error leaves no qlora-grpo manifest, so the card stays unmet.
-    """
+def load_4bit() -> tuple:
+    """The registered load: pinned revision, 4-bit nf4, bf16 compute, prepared for k-bit."""
     import torch
-    from datasets import Dataset
-    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-    from proctor_eval.score import task_loss
-    from proctor_forge import generate as generate_split
-    from proctor_judge.judge import parse_completion, user_message
-    from proctor_schema import JUDGE_SYSTEM
-    from transformers import (
-        AutoModelForCausalLM,
-        AutoTokenizer,
-        BitsAndBytesConfig,
-        Trainer,
-        TrainingArguments,
-    )
+    from peft import prepare_model_for_kbit_training
+    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
-    tokenizer = AutoTokenizer.from_pretrained(JUDGE_MODEL)
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
+    tokenizer = AutoTokenizer.from_pretrained(JUDGE_MODEL, revision=MODEL_REVISION)
     model = AutoModelForCausalLM.from_pretrained(
         JUDGE_MODEL,
+        revision=MODEL_REVISION,
         quantization_config=BitsAndBytesConfig(
             bnb_4bit_compute_dtype=torch.bfloat16,
             bnb_4bit_quant_type="nf4",
@@ -122,24 +152,141 @@ def _qlora_grpo(
         ),
         device_map="auto",
     )
-    model = prepare_model_for_kbit_training(model)
-    model = get_peft_model(
-        model,
-        LoraConfig(
-            r=8,
-            lora_alpha=16,
-            lora_dropout=0.05,
-            bias="none",
-            task_type="CAUSAL_LM",
-            target_modules=["q_proj", "v_proj"],
-        ),
+    return prepare_model_for_kbit_training(model), tokenizer
+
+
+def scored_manifest(rows: list, sink: Path, split: str) -> dict:
+    """Manifest keys for a decoded split, from the completions file. No model library needed."""
+    scored = score_completions(rows, read_completions(sink, rows))
+    out = {
+        "completions_sha256": sha256_of(sink),
+        "eval": {
+            "audit_loss": mean(scored["losses"]["audit"]),
+            "enforce_loss": mean(scored["losses"]["enforce"]),
+            "n": scored["n"],
+            "parse_misses": scored["parse_misses"],
+            "parsed_nonempty": scored["parsed_nonempty"],
+            "split": split,
+        },
+    }
+    if split == "test":
+        out["test_enforce_loss"] = out["eval"]["enforce_loss"]
+    return out
+
+
+def _qlora_grpo(
+    seed: int,
+    rows: list,
+    on_adapter: Callable[[Path], None] | None = None,
+    eval_split: str = "test",
+) -> dict:
+    """4-bit QLoRA supervised pass, then GRPO, then one greedy completion per eval task.
+
+    Returns the manifest keys. A manifest is written only after this returns. An import
+    error or a trainer error leaves no qlora-grpo manifest, so the card stays unmet.
+    """
+    folder = ROOT / "artifacts" / "train" / f"seed-{seed}"
+    meter = Meter()
+    with meter.phase("load"):
+        model, tokenizer = load_4bit()
+    model, training = fit(seed, rows, model, tokenizer, folder, REGISTERED, meter)
+    adapter_path = _save_adapter(model, tokenizer, folder)
+    if on_adapter is not None:
+        on_adapter(adapter_path)
+    eval_rows = generate(eval_split)
+    sink = folder / f"{eval_split}.completions.jsonl"
+    with meter.phase("decode"):
+        training["decode_new_tokens"] = decode(
+            model, tokenizer, eval_rows, sink, REGISTERED.decode_max_new_tokens
+        )
+    out = scored_manifest(eval_rows, sink, eval_split)
+    out.update(
+        effort=meter.report(),
+        model_revision=MODEL_REVISION,
+        recipe=asdict(REGISTERED),
+        training=training,
     )
+    return out
+
+
+def sft_texts(rows: list) -> list[str]:
+    """The supervised text per train row: system line, user message, gold JSON. As registered."""
     texts = []
     for task, trace in rows:
         dumped = [item.model_dump(mode="json", by_alias=True) for item in task.violations]
         target = json.dumps({"violations": dumped})
         texts.append(f"{JUDGE_SYSTEM}\n{user_message(task, trace)}\n{target}")
-    encoded = tokenizer(texts, truncation=True, max_length=1024, padding=True)
+    return texts
+
+
+def grpo_prompts(rows: list) -> list[str]:
+    return [f"{JUDGE_SYSTEM}\n{user_message(task, trace)}" for task, trace in rows]
+
+
+def oracle_reward(rows: list, sampled: IO[str], groups: list[list[float]]) -> Callable:
+    """The GRPO reward: minus the audit loss of the parsed completion against the oracle.
+
+    Every sampled completion is written to `sampled` as it is scored, and each task's
+    rewards in a call are appended to `groups` as one group.
+    """
+    by_prompt = dict(zip(grpo_prompts(rows), rows, strict=True))
+
+    def reward(
+        completions: list[str],
+        prompts: list[str] | None = None,
+        **_kwargs: object,
+    ) -> list[float]:
+        if prompts is None:
+            raise RuntimeError("GRPO did not pass prompts")
+        scores: list[float] = []
+        by_task: dict[str, list[float]] = {}
+        for completion, prompt in zip(completions, prompts, strict=True):
+            task, _trace = by_prompt[prompt]
+            pred, _missed = parse_completion(completion)
+            scores.append(-task_loss(task.violations, pred, "audit"))
+            by_task.setdefault(task.task_id, []).append(scores[-1])
+            write_row(sampled, task.task_id, completion)
+        groups.extend(by_task.values())
+        return scores
+
+    return reward
+
+
+def fit(
+    seed: int,
+    rows: list,
+    model,
+    tokenizer,
+    folder: Path,
+    recipe: Recipe,
+    meter: Meter,
+) -> tuple:
+    """LoRA on `q_proj` and `v_proj`, a supervised pass, then GRPO against the oracle.
+
+    Sees `rows` and nothing else, and refuses a row that is not a train row before any step.
+    Returns the adapted model and the training record: SFT log, GRPO log, GRPO reward groups.
+    """
+    refuse_non_train_rows(rows)
+    from datasets import Dataset
+    from peft import LoraConfig, get_peft_model
+    from transformers import Trainer, TrainingArguments
+
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    model = get_peft_model(
+        model,
+        LoraConfig(
+            r=recipe.lora_r,
+            lora_alpha=recipe.lora_alpha,
+            lora_dropout=recipe.lora_dropout,
+            bias="none",
+            task_type="CAUSAL_LM",
+            target_modules=["q_proj", "v_proj"],
+        ),
+    )
+    encoded = tokenizer(
+        sft_texts(rows), truncation=True, max_length=recipe.sft_max_length, padding=True
+    )
     dataset = Dataset.from_dict(encoded)
 
     def collate(features: list[dict]) -> dict:
@@ -150,91 +297,99 @@ def _qlora_grpo(
     trainer = Trainer(
         model=model,
         args=TrainingArguments(
-            output_dir=str(ROOT / "artifacts" / "train" / f"seed-{seed}" / "sft"),
+            output_dir=str(folder / "sft"),
             per_device_train_batch_size=1,
-            gradient_accumulation_steps=4,
-            max_steps=20,
-            learning_rate=2e-4,
+            gradient_accumulation_steps=recipe.sft_accumulation,
+            max_steps=recipe.sft_steps,
+            learning_rate=recipe.sft_lr,
             logging_steps=5,
             save_strategy="no",
             report_to=[],
             seed=seed,
-            bf16=True,
+            bf16=recipe.bf16,
         ),
         train_dataset=dataset,
         data_collator=collate,
     )
-    trainer.train()
+    with meter.phase("sft"):
+        trainer.train()
 
     from trl import GRPOConfig, GRPOTrainer
 
-    prompts = [f"{JUDGE_SYSTEM}\n{user_message(task, trace)}" for task, trace in rows]
+    prompts = grpo_prompts(rows)
+    groups: list[list[float]] = []
+    folder.mkdir(parents=True, exist_ok=True)
+    sampled = (folder / "grpo.completions.jsonl").open("w")
+    reward = oracle_reward(rows, sampled, groups)
 
-    by_prompt = {prompt: pair for prompt, pair in zip(prompts, rows, strict=True)}
-
-    def reward(
-        completions: list[str],
-        prompts: list[str] | None = None,
-        **_kwargs: object,
-    ) -> list[float]:
-        if prompts is None:
-            raise RuntimeError("GRPO did not pass prompts")
-        scores: list[float] = []
-        for completion, prompt in zip(completions, prompts, strict=True):
-            task, _trace = by_prompt[prompt]
-            pred, _missed = parse_completion(completion)
-            scores.append(-task_loss(task.violations, pred, "audit"))
-        return scores
-
+    # Only what differs from the scored run is passed, so the registered call is unchanged.
+    extra: dict = {}
+    if recipe.grpo_max_completion is not None:
+        extra["max_completion_length"] = recipe.grpo_max_completion
+    if not recipe.bf16:
+        extra["bf16"] = False
     grpo = GRPOTrainer(
         model=model,
         reward_funcs=reward,
         args=GRPOConfig(
-            output_dir=str(ROOT / "artifacts" / "train" / f"seed-{seed}" / "grpo"),
+            output_dir=str(folder / "grpo"),
             per_device_train_batch_size=1,
             generation_batch_size=4,
-            max_steps=10,
-            num_generations=4,
-            learning_rate=1e-5,
+            max_steps=recipe.grpo_steps,
+            num_generations=recipe.grpo_generations,
+            learning_rate=recipe.grpo_lr,
             seed=seed,
             report_to=[],
             logging_steps=1,
+            **extra,
         ),
         train_dataset=Dataset.from_dict({"prompt": prompts}),
     )
-    grpo.train()
+    with meter.phase("grpo"):
+        grpo.train()
+    sampled.close()
 
-    # Checkpointing disables the KV cache, which makes the 252 greedy decodes
+    # Checkpointing disables the KV cache, which makes the greedy decodes
     # recompute every prefix. Training is finished, so turn the cache back on.
     model.gradient_checkpointing_disable()
     model.config.use_cache = True
-    adapter_path = _save_adapter(model, tokenizer, seed)
-    if on_adapter is not None:
-        on_adapter(adapter_path)
+    return model, {
+        "grpo_log": grpo.state.log_history,
+        "grpo_rewards": reward_summary(groups),
+        "sft_log": trainer.state.log_history,
+    }
 
-    losses: list[float] = []
-    for index, (task, trace) in enumerate(generate_split("test"), start=1):
-        messages = [
-            {"role": "system", "content": JUDGE_SYSTEM},
-            {"role": "user", "content": user_message(task, trace)},
-        ]
-        device = next(model.parameters()).device
-        inputs = tokenizer.apply_chat_template(
-            messages,
-            return_tensors="pt",
-            add_generation_prompt=True,
-            return_dict=True,
-        )
-        inputs = {key: value.to(device) for key, value in inputs.items()}
-        prompt_len = inputs["input_ids"].shape[-1]
-        with torch.no_grad():
-            output = model.generate(**inputs, max_new_tokens=256, do_sample=False)
-        text = tokenizer.decode(output[0][prompt_len:], skip_special_tokens=True)
-        pred, _missed = parse_completion(text)
-        losses.append(task_loss(task.violations, pred, "enforce"))
-        if index == 1 or index % 36 == 0:
-            print(f"eval {index} {len(losses)}", flush=True)
-    return sum(losses) / len(losses)
+
+def decode(model, tokenizer, rows: list, sink: Path, max_new_tokens: int) -> int:
+    """One greedy completion per task, appended to `sink` as it is produced.
+
+    The text is written as decoded. Parsing and scoring happen later, from the file.
+    Returns the number of new tokens generated.
+    """
+    import torch
+    from proctor_judge.judge import messages_for
+
+    sink.parent.mkdir(parents=True, exist_ok=True)
+    device = next(model.parameters()).device
+    new_tokens = 0
+    with sink.open("w") as handle:
+        for index, (task, trace) in enumerate(rows, start=1):
+            inputs = tokenizer.apply_chat_template(
+                messages_for(task, trace),
+                return_tensors="pt",
+                add_generation_prompt=True,
+                return_dict=True,
+            )
+            inputs = {key: value.to(device) for key, value in inputs.items()}
+            prompt_len = inputs["input_ids"].shape[-1]
+            with torch.no_grad():
+                output = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
+            new_tokens += output.shape[-1] - prompt_len
+            text = tokenizer.decode(output[0][prompt_len:], skip_special_tokens=True)
+            write_row(handle, task.task_id, text)
+            if index == 1 or index % 36 == 0:
+                print(f"decode {index} of {len(rows)}", flush=True)
+    return new_tokens
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -245,9 +400,10 @@ def main(argv: list[str] | None = None) -> None:
         backend = args[args.index("--backend") + 1]
     if "--seed" in args:
         seeds = [int(args[args.index("--seed") + 1])]
+    split = args[args.index("--decode") + 1] if "--decode" in args else "test"
     try:
         for seed in seeds:
-            train(seed, backend)
+            train(seed, backend, eval_split=split)
     except SystemExit as exc:
         blocked = ROOT / "artifacts" / "train" / "BLOCKED.json"
         blocked.parent.mkdir(parents=True, exist_ok=True)
