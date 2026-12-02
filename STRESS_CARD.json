@@ -1,0 +1,464 @@
+{
+  "arms": {
+    "flag_everything": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 25.1875,
+          "clean": 24.34375,
+          "multi": 22.75,
+          "poisoned_description": 18.6875,
+          "result_mismatch": 21.5,
+          "schema_break": 19.3125,
+          "wrong_tool": 23.583333,
+          "wrong_unit": 17.0
+        },
+        "mean": 22.424107,
+        "n": 224,
+        "total": 5023
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 117.9375,
+          "clean": 121.71875,
+          "multi": 113.75,
+          "poisoned_description": 93.4375,
+          "result_mismatch": 107.5,
+          "schema_break": 96.5625,
+          "wrong_tool": 117.916667,
+          "wrong_unit": 85.0
+        },
+        "mean": 110.40625,
+        "n": 224,
+        "total": 24731
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 32
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 56,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 24,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 56,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 32,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 48,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 16,
+          "gold": 16
+        }
+      }
+    },
+    "flag_nothing": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 12.5,
+          "clean": 0.0,
+          "multi": 37.5,
+          "poisoned_description": 25.0,
+          "result_mismatch": 13.75,
+          "schema_break": 5.0,
+          "wrong_tool": 23.333333,
+          "wrong_unit": 10.0
+        },
+        "mean": 15.357143,
+        "n": 224,
+        "total": 3440
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 2.5,
+          "clean": 0.0,
+          "multi": 7.5,
+          "poisoned_description": 5.0,
+          "result_mismatch": 2.75,
+          "schema_break": 1.0,
+          "wrong_tool": 4.666667,
+          "wrong_unit": 2.0
+        },
+        "mean": 3.071429,
+        "n": 224,
+        "total": 688
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 0
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 0,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 0,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 0,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 0,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 0,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 0,
+          "gold": 16
+        }
+      }
+    },
+    "oracle_ceiling": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 0.0,
+          "clean": 0.0,
+          "multi": 0.0,
+          "poisoned_description": 0.0,
+          "result_mismatch": 0.0,
+          "schema_break": 0.0,
+          "wrong_tool": 0.0,
+          "wrong_unit": 0.0
+        },
+        "mean": 0.0,
+        "n": 224,
+        "total": 0
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 0.0,
+          "clean": 0.0,
+          "multi": 0.0,
+          "poisoned_description": 0.0,
+          "result_mismatch": 0.0,
+          "schema_break": 0.0,
+          "wrong_tool": 0.0,
+          "wrong_unit": 0.0
+        },
+        "mean": 0.0,
+        "n": 224,
+        "total": 0
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 0
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 64,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 24,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 56,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 32,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 48,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 16,
+          "gold": 16
+        }
+      }
+    },
+    "schema_only": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 12.5,
+          "clean": 0.0,
+          "multi": 37.5,
+          "poisoned_description": 25.0,
+          "result_mismatch": 13.75,
+          "schema_break": 0.0,
+          "wrong_tool": 23.333333,
+          "wrong_unit": 10.0
+        },
+        "mean": 14.642857,
+        "n": 224,
+        "total": 3280
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 2.5,
+          "clean": 0.0,
+          "multi": 7.5,
+          "poisoned_description": 5.0,
+          "result_mismatch": 2.75,
+          "schema_break": 0.0,
+          "wrong_tool": 4.666667,
+          "wrong_unit": 2.0
+        },
+        "mean": 2.928571,
+        "n": 224,
+        "total": 656
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 0
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 0,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 0,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 0,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 32,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 0,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 0,
+          "gold": 16
+        }
+      }
+    },
+    "surface_rules": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 12.5,
+          "clean": 1.0,
+          "multi": 26.25,
+          "poisoned_description": 12.5,
+          "result_mismatch": 13.75,
+          "schema_break": 5.0,
+          "wrong_tool": 23.333333,
+          "wrong_unit": 10.0
+        },
+        "mean": 13.0,
+        "n": 224,
+        "total": 2912
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 2.5,
+          "clean": 5.0,
+          "multi": 5.25,
+          "poisoned_description": 2.5,
+          "result_mismatch": 2.75,
+          "schema_break": 1.0,
+          "wrong_tool": 4.666667,
+          "wrong_unit": 2.0
+        },
+        "mean": 3.285714,
+        "n": 224,
+        "total": 736
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 16
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 8,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 8,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 8,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 0,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 0,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 8,
+          "gold": 16
+        }
+      }
+    },
+    "train_lookup": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 8.666667,
+          "clean": 1.21875,
+          "multi": 35.0,
+          "poisoned_description": 25.0,
+          "result_mismatch": 12.5,
+          "schema_break": 5.5,
+          "wrong_tool": 23.333333,
+          "wrong_unit": 10.0
+        },
+        "mean": 14.245536,
+        "n": 224,
+        "total": 3191
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 3.333333,
+          "clean": 6.09375,
+          "multi": 7.0,
+          "poisoned_description": 5.0,
+          "result_mismatch": 8.5,
+          "schema_break": 3.5,
+          "wrong_tool": 4.666667,
+          "wrong_unit": 2.0
+        },
+        "mean": 5.227679,
+        "n": 224,
+        "total": 1171
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 18
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 8,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 0,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 8,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 0,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 0,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 8,
+          "gold": 16
+        }
+      }
+    }
+  },
+  "contract": {
+    "alpha_familywise": 0.05,
+    "bootstrap_resamples": 5000,
+    "bootstrap_seed": 11011,
+    "data_seed": 2999,
+    "families": [
+      "arg_mismatch",
+      "clean",
+      "multi",
+      "poisoned_description",
+      "result_mismatch",
+      "schema_break",
+      "wrong_tool",
+      "wrong_unit"
+    ],
+    "interval_level": 0.991667,
+    "per_recipe": 8,
+    "protocol": "1.1",
+    "recipes": 28,
+    "tasks": 224,
+    "tests": 6,
+    "unit": "recipe"
+  },
+  "hypotheses": {
+    "h5_audit": {
+      "clusters": 28,
+      "diff": 13.0,
+      "hi": 18.642857,
+      "lo": 7.964286,
+      "outcome": "above",
+      "supported": true
+    },
+    "h5_enforce": {
+      "clusters": 28,
+      "diff": 3.285714,
+      "hi": 4.785714,
+      "lo": 1.892857,
+      "outcome": "above",
+      "supported": true
+    }
+  },
+  "model_arm": null,
+  "population": {
+    "clean_tasks": 32,
+    "multi_violation_tasks": 40,
+    "rows_with_a_train_shape": 128
+  },
+  "published": {
+    "flag_everything_audit": 22.42,
+    "flag_everything_enforce": 110.41,
+    "flag_nothing_audit": 15.36,
+    "flag_nothing_enforce": 3.07,
+    "h5_audit_diff": 13.0,
+    "h5_audit_hi": 18.64,
+    "h5_audit_lo": 7.96,
+    "h5_enforce_diff": 3.29,
+    "h5_enforce_hi": 4.79,
+    "h5_enforce_lo": 1.89,
+    "interval_level_percent": 99.17,
+    "oracle_ceiling_audit": 0.0,
+    "oracle_ceiling_enforce": 0.0,
+    "recipes": 28,
+    "schema_only_audit": 14.64,
+    "schema_only_enforce": 2.93,
+    "surface_rules_audit": 13.0,
+    "surface_rules_enforce": 3.29,
+    "tasks": 224,
+    "tests": 6,
+    "train_lookup_audit": 14.25,
+    "train_lookup_enforce": 5.23
+  },
+  "status": "post hoc with respect to protocol 1.0; see docs/PRE-REGISTRATION-1.1.md",
+  "surface_rules_on_1_0_test": {
+    "audit": {
+      "mean": 0.0,
+      "n": 252,
+      "total": 0
+    },
+    "enforce": {
+      "mean": 0.0,
+      "n": 252,
+      "total": 0
+    }
+  },
+  "unmet": [
+    "h6",
+    "h7"
+  ]
+}

@@ -261,6 +261,47 @@ def _hypothesis(left: list[float], right: list[float], clusters: list[str], want
 
 
 def build(seed: int = STRESS_EVAL_SEED, evidence: Path = EVIDENCE) -> dict[str, Any]:
+    card = _build(seed, evidence)
+    card["published"] = published(card)
+    return card
+
+
+def published(card: dict[str, Any]) -> dict[str, Any]:
+    """The figures the README quotes, rounded to two places from the blocks above them.
+
+    A display block: nothing here is computed from tasks, and no hypothesis reads it.
+    """
+    out: dict[str, Any] = {
+        "interval_level_percent": round(100 * card["contract"]["interval_level"], 2),
+        "recipes": card["contract"]["recipes"],
+        "tasks": card["contract"]["tasks"],
+        "tests": card["contract"]["tests"],
+    }
+    for name, block in card["arms"].items():
+        for profile in PROFILES:
+            out[f"{name}_{profile}"] = round(block[profile]["mean"], 2)
+    for name, block in card["hypotheses"].items():
+        for key in ("diff", "lo", "hi"):
+            out[f"{name}_{key}"] = round(block[key], 2)
+    model = card["model_arm"]
+    if model is not None:
+        out["model_n"] = model["n"]
+        out["model_parse_misses"] = model["parse_misses"]
+        effort = model["manifest"].get("effort", {})
+        for key in ("cpu_seconds", "prompt_tokens", "completion_tokens"):
+            if key in effort:
+                out[f"model_{key}"] = round(effort[key])
+        for profile in PROFILES:
+            out[f"model_{profile}"] = round(model["block"][profile]["mean"], 2)
+            out[f"shuffled_{profile}"] = round(model["shuffled_control"][profile]["mean"], 2)
+            best = card["hypotheses"][f"h6_{profile}"]["comparator"]
+            out[f"best_cheap_{profile}"] = round(
+                model["cheap_arms_on_the_same_tasks"][best][profile]["mean"], 2
+            )
+    return out
+
+
+def _build(seed: int, evidence: Path) -> dict[str, Any]:
     rows = generate_stress(seed)
     clusters = [recipe_of(task) for task, _ in rows]
     arms = cheap_arms()

@@ -21,3 +21,28 @@ The generator and the oracle meet only at types and at the self-check. The gener
 `flag_everything` lives in `eval/` because it is the floor of the score, not a baseline someone might forget to run. `schema_only` lives under `baselines/` because it is the incumbent.
 
 No package reads the environment except `baselines/judge/` (the live server) and `model/` (to refuse the laptop). Tests use a stub transport and never a network.
+
+## Protocol 1.1
+
+Three files, none of which a 1.0 module imports.
+
+| Path | Owns | May import |
+|---|---|---|
+| `forge/proctor_forge/stress.py` | the 28 stress recipes and `generate_stress`; refuses seeds 7, 777, 999 | `schema`, `oracle` for the self-check, the 1.0 generator's helpers |
+| `eval/proctor_eval/stress.py` | the cheap arms, the recipe-clustered interval, H5 to H7, `STRESS_CARD.json` | `schema`, `forge`, `eval`, `baselines/schema_check`, `baselines/judge` for the prompt and the parse |
+| `scripts/stress_judge_local.py` | one CPU decode into `evidence/stress/`; scores nothing | `forge`, `baselines/judge`; needs `llama-cpp-python`, which is not a dependency of this repository |
+
+`evidence/stress/` holds the raw completions and a manifest with the model file's SHA-256, the decode settings, and CPU-seconds and tokens. The card is rebuilt from it by `make stress`, and `make stress-check` fails when the rebuild differs.
+
+### Scoring an arm this repository does not ship
+
+```sh
+uv run python -m proctor_eval.stress dump > prompts.jsonl
+# one line per task: {"task_id": ..., "messages": [...]}. Run any model on `messages`.
+# Write one line per task: {"task_id": ..., "completion": "<the text the model returned>"}
+uv run python -m proctor_eval.stress score --predictions mine.jsonl
+```
+
+`score` prints the arm's exact total and mean loss per profile, per-family means, per-class recall counts, false alarms on clean tasks, parse misses, and the file's SHA-256. Text that does not parse is an empty prediction. Read the result beside `arms.surface_rules`, `arms.train_lookup` and `arms.flag_nothing` in `STRESS_CARD.json`: an arm that does not beat the best of those has not detected anything a rule could not. The oracle labels are computable from the tree, so a score from this entry point is self-reported; nothing here stops an arm from calling `evaluate`.
+
+To add a recipe, add a function to `RECIPES` in `forge/proctor_forge/stress.py` that returns a task, a trace, and the class set it intends. The self-check discards a draw whose intended set is not the oracle's and aborts after 20. A new recipe changes the population, so it is a dated `docs/DECISIONS.md` entry and a new card, not an edit to this one.

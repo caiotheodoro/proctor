@@ -210,3 +210,17 @@ Every table and sentence that draws on the block is post hoc, and is marked so w
 **Alternatives rejected.** Amending 1.0's H1 to a better floor: the frozen file is not edited. Reporting the stress population inside `results.post_hoc`: it has hypotheses and a model arm, so it needs its own protocol and its own card. Stripping code fences so more completions parse: unparseable text is an empty prediction. A lenient-parse rescoring as a diagnostic: same rule. Running the model on all 224 tasks: about three CPU-hours on a shared host for no extra cluster.
 
 **Open:** H5, H6, H7. Trigger: `python -m proctor_eval.stress card` after the seed-2999 decode is on disk under `evidence/stress/`.
+
+## 2026-12-02 — Protocol 1.1, first result: H5 holds, and a new seed adds nothing to it
+
+**Result.** `STRESS_CARD.json` at data seed 2999, 224 tasks, 28 recipes. `surface_rules` minus `oracle_ceiling` is 13.0 on audit, interval 7.964286 to 18.642857, and 3.285714 on enforce, interval 1.892857 to 4.785714, at the corrected level. Both are above 0. The same six rules total 0 on the 252-task 1.0 test split.
+
+**What that is worth.** Little beyond a working instrument. The recipes were written against those rules. And the `surface_rules` figures at seed 2999 equal the seed-1777 figures to six places: every model-free arm except `flag_everything` reads the recipe's structure and not the drawn values, so the evaluation seed is not an independent look for H5. The 28 recipes are the only source of variation, which is why the interval resamples them. H5 was never able to fail after seed 1777 was scored, and the protocol says so in its first section.
+
+**A display block was added after freeze.** `published` in the card holds the figures the README quotes, rounded to two places from the blocks above it. It is computed from the card, not from tasks, and no hypothesis reads it. `tests/test_claims.py` now gates the README's 1.1 passages against `STRESS_CARD.json` only and the rest against `MEASUREMENT_CARD.json` only, so a 1.1 figure cannot vouch for a 1.0 sentence.
+
+**The secondary arm did not finish and was stopped by hand.** `judge_q4_json_05b` was started beside the primary decode on a host at load 20. After 334 CPU-seconds it had written one completion, which copied the prompt's placeholder text. It was stopped to give the primary arm the cores, its partial file was deleted and is not scored, and it is not rerun. The protocol reports it only if it finishes.
+
+**Claim alignment.** The README's first line and the package description no longer call `flag_everything` the arm to beat. `docs/ETHICS.md` no longer says H1 can fail.
+
+**Open:** H6 and H7. Trigger: the primary decode's manifest landing under `evidence/stress/`.

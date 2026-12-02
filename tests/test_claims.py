@@ -33,10 +33,29 @@ def test_readme_states_the_transfer_limitation() -> None:
     assert "Transfer to real agent logs is unmeasured." in readme
 
 
+STRESS_LEAD = "**Protocol 1.1, post hoc with respect to 1.0.**"
+STRESS_ROW = "| Protocol 1.1"
+
+
+def split_readme(readme: str) -> tuple[str, str]:
+    """The README minus its protocol 1.1 passages, and those passages.
+
+    Each half is gated against its own card, so a 1.1 figure cannot vouch for a 1.0 sentence.
+    The opening paragraph and the Run section stay in the 1.0 half and carry no 1.1 figure.
+    """
+    stress = [
+        line
+        for line in readme.splitlines()
+        if line.startswith(STRESS_LEAD) or line.startswith(STRESS_ROW)
+    ]
+    rest = [line for line in readme.splitlines() if line not in stress]
+    return "\n".join(rest), "\n".join(stress)
+
+
 def test_readme_numbers_are_in_the_card() -> None:
     card_path = ROOT / "MEASUREMENT_CARD.json"
     assert card_path.exists(), "the card is the source of every README number"
-    readme_numbers = measurement_numbers((ROOT / "README.md").read_text())
+    readme_numbers = measurement_numbers(split_readme((ROOT / "README.md").read_text())[0])
     card_numbers = set(NUMBER.findall(card_path.read_text()))
     missing = sorted(readme_numbers - card_numbers)
     assert missing == []
@@ -189,7 +208,7 @@ def unbound(readme: str, card: dict) -> list[str]:
 
 
 def _readme_and_card() -> tuple[str, dict]:
-    readme = (ROOT / "README.md").read_text()
+    readme = split_readme((ROOT / "README.md").read_text())[0]
     return readme, json.loads((ROOT / "MEASUREMENT_CARD.json").read_text())
 
 
@@ -264,3 +283,144 @@ def test_the_card_contract_block_is_the_catalog() -> None:
     assert block["test_seed"] == SPLITS["test"]["seed"]
     assert block["per_cell_test"] == SPLITS["test"]["per_cell"]
     assert block["model_seeds"] == list(MODEL_SEEDS)
+
+
+STRESS_PUB = "published."
+STRESS_BINDINGS = [
+    (
+        rf"It is {NUM} tasks from {NUM} recipes at data seed {NUM}",
+        [STRESS_PUB + "tasks", STRESS_PUB + "recipes", "contract.data_seed"],
+    ),
+    (
+        rf"`surface_rules` scores {NUM} on audit and {NUM} on enforce, `train_lookup` scores "
+        rf"{NUM} and {NUM}, `flag_nothing` scores {NUM} and {NUM}, and `flag_everything` scores "
+        rf"{NUM} and {NUM}",
+        [
+            STRESS_PUB + f"{arm}_{profile}"
+            for arm in ("surface_rules", "train_lookup", "flag_nothing", "flag_everything")
+            for profile in ("audit", "enforce")
+        ],
+    ),
+    (
+        rf"the {NUM}% interval for `surface_rules` minus the oracle runs from {NUM} to {NUM} on "
+        rf"audit and from {NUM} to {NUM} on enforce",
+        [
+            STRESS_PUB + "interval_level_percent",
+            STRESS_PUB + "h5_audit_lo",
+            STRESS_PUB + "h5_audit_hi",
+            STRESS_PUB + "h5_enforce_lo",
+            STRESS_PUB + "h5_enforce_hi",
+        ],
+    ),
+    (
+        rf"each is one of {NUM} tests at family-wise alpha {NUM}",
+        [STRESS_PUB + "tests", "contract.alpha_familywise"],
+    ),
+]
+STRESS_MODEL_BINDINGS = [
+    (
+        rf"It read {NUM} tasks, one per recipe, with {NUM} parse misses, and scores {NUM} on "
+        rf"audit and {NUM} on enforce",
+        [STRESS_PUB + key for key in ("model_n", "model_parse_misses", "model_audit")]
+        + [STRESS_PUB + "model_enforce"],
+    ),
+    (
+        rf"at {NUM} on audit and `\w+` at {NUM} on enforce",
+        [STRESS_PUB + "best_cheap_audit", STRESS_PUB + "best_cheap_enforce"],
+    ),
+    (
+        rf"the difference is {NUM} on audit, interval {NUM} to {NUM}, and {NUM} on enforce, "
+        rf"interval {NUM} to {NUM}",
+        [
+            STRESS_PUB + f"h6_{profile}_{key}"
+            for profile in ("audit", "enforce")
+            for key in ("diff", "lo", "hi")
+        ],
+    ),
+    (
+        rf"shuffled across tasks score {NUM} and {NUM}",
+        [STRESS_PUB + "shuffled_audit", STRESS_PUB + "shuffled_enforce"],
+    ),
+    (
+        rf"beats that shuffle, [a-z ]+: {NUM} on audit, interval {NUM} to {NUM}, and {NUM} on "
+        rf"enforce, interval {NUM} to {NUM}",
+        [
+            STRESS_PUB + f"h7_{profile}_{key}"
+            for profile in ("audit", "enforce")
+            for key in ("diff", "lo", "hi")
+        ],
+    ),
+    (
+        rf"The decode cost {NUM} CPU-seconds, {NUM} prompt tokens and {NUM} completion tokens",
+        [STRESS_PUB + f"model_{key}" for key in ("cpu_seconds", "prompt_tokens")]
+        + [STRESS_PUB + "model_completion_tokens"],
+    ),
+]
+
+
+def _wording(card: dict, name: str) -> str:
+    audit = card["hypotheses"][f"{name}_audit"]["supported"]
+    enforce = card["hypotheses"][f"{name}_enforce"]["supported"]
+    if audit and enforce:
+        return "holds on both profiles"
+    if not audit and not enforce:
+        return "is not supported on either profile"
+    if audit:
+        return "holds on audit and is not supported on enforce"
+    return "is not supported on audit and holds on enforce"
+
+
+def stress_failures(passages: str, card: dict) -> list[str]:
+    failures = [
+        f"{number} is not in STRESS_CARD.json"
+        for number in sorted(measurement_numbers(passages) - set(NUMBER.findall(json.dumps(card))))
+    ]
+    bindings = list(STRESS_BINDINGS)
+    verdicts = [("H5 ", "h5")]
+    if card["model_arm"] is None:
+        if "**Open:** H6 and H7" not in passages:
+            failures.append("the model arm is absent and the README does not say Open")
+    else:
+        bindings += STRESS_MODEL_BINDINGS
+        verdicts += [("H6, that the model beats it, ", "h6")]
+        verdicts += [("H7, that the model beats that shuffle, ", "h7")]
+    flat = " ".join(passages.split())
+    for pattern, keys in bindings:
+        match = re.search(pattern, flat)
+        if match is None:
+            failures.append(f"sentence not found: {pattern}")
+            continue
+        for text, key in zip(match.groups(), keys, strict=True):
+            if float(text) != _lookup(card, key):
+                failures.append(f"{text} is not {key}")
+    for lead, name in verdicts:
+        if lead + _wording(card, name) not in flat:
+            failures.append(f"the README verdict on {name} is not the card's")
+    return failures
+
+
+def test_protocol_1_1_passages_are_bound_to_the_stress_card() -> None:
+    passages = split_readme((ROOT / "README.md").read_text())[1]
+    card = json.loads((ROOT / "STRESS_CARD.json").read_text())
+    assert passages.startswith(STRESS_LEAD) and STRESS_ROW in passages
+    assert "`STRESS_CARD.json`" in passages and "`docs/PRE-REGISTRATION-1.1.md`" in passages
+    assert stress_failures(passages, card) == []
+
+
+def test_a_flipped_verdict_or_a_moved_stress_number_fails_the_gate() -> None:
+    passages = split_readme((ROOT / "README.md").read_text())[1]
+    card = json.loads((ROOT / "STRESS_CARD.json").read_text())
+    word = _wording(card, "h5")
+    flipped = "is not supported on either profile" if "holds on both" in word else "holds on both"
+    assert stress_failures(passages.replace("H5 " + word, "H5 " + flipped), card)
+    pub = card["published"]
+    old = f"`surface_rules` scores {pub['surface_rules_audit']} on audit"
+    new = f"`surface_rules` scores {pub['flag_nothing_enforce']} on audit"
+    assert old in passages and stress_failures(passages.replace(old, new), card)
+
+
+def test_a_stress_figure_cannot_vouch_for_a_1_0_sentence() -> None:
+    rest, passages = split_readme((ROOT / "README.md").read_text())
+    assert STRESS_LEAD not in rest and STRESS_ROW not in rest
+    assert "Transfer to real agent logs is unmeasured." in rest
+    assert all(line.startswith((STRESS_LEAD, STRESS_ROW)) for line in passages.splitlines())
