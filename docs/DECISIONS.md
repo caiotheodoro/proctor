@@ -250,3 +250,19 @@ H6 audit, against `surface_rules`: 7.464286, interval 2.892857 to 13.714286. H6 
 **Resolves:** the **Open:** on H6 and H7 in the two entries above.
 
 **Open:** whether any model arm beats `surface_rules` on this population. Trigger: a decode of the 28 registered tasks by a model that emits a call index, scored through `python -m proctor_eval.stress score`, under a new dated entry that names the model before the decode.
+
+## 2026-12-03 — Protocol 1.2: definitions in the prompt, two tasks a recipe, two models, a control that cannot be degenerate
+
+**Decision.** A third protocol, `docs/PRE-REGISTRATION-1.2.md`, frozen in this commit, which touches only that file and this one. Protocols 1.0 and 1.1 and both their cards are untouched. Every 1.2 figure is post hoc with respect to both and goes to `STRESS12_CARD.json` only.
+
+**Why.** The **Open:** that closes the 1.1 model-arm entry asks whether any model arm beats `surface_rules` on the stress population. Two outside reviews of 1.1 added that the question was badly posed: the prompt defined no class, one task per recipe and one model, a control that is 0 by arithmetic when nothing matches, and a cheap comparator set that two unregistered arms beat. 1.2 fixes the four and asks again. Code is in the commit before this one.
+
+**What the reader should know first.** A program holding the prompt's seven rules scores 0 everywhere it was run. The best a model arm can show here is a place between the cheap arms and that program. Prompt development on 15 recipes of the development seed says the primary model does not reach even that: three reply shapes, all worse than the best cheap arm on both profiles. The figures are in the protocol's first section. The protocol is frozen anyway, with that expectation written into it, because a registered negative on a well-posed test is worth more than the 1.1 negative on a badly posed one.
+
+**Dead ends before the freeze.** A reply of `violations` alone made the 7B model list nearly every class on nearly every task. Seven yes-or-no checks per call made it answer yes to nearly everything and report nothing. A third model file was downloaded and never loaded. The first evaluation seed, 5081, was built in memory once by a check command and replaced by 6143 before any figure was printed.
+
+**Effort before the freeze.** Observed: 9293.1 CPU-seconds for the three 15-task development decodes of the 7B file, 79302 prompt tokens and 4419 completion tokens as the runtime counts them, 4 threads, no GPU, no paid call. One further development session of the 1.5B file was stopped by hand after two completions; its CPU time was about 16 CPU-minutes by the process table and was not logged by the script.
+
+**Alternatives rejected.** Amending 1.1: its file is frozen. New recipes: the question is whether a better-posed test changes the 1.1 answer, and new recipes would change two things at once. Letting code turn the model's evidence fields into the scored prediction: that is a different arm from a judge, so it is reported as a labelled second reading and no hypothesis reads it. A hosted model: no key is used in this repository's stress work.
+
+**Open:** H8 and H9. Trigger: both manifests landing under `evidence/stress12/seed-6143/`.
