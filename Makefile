@@ -44,6 +44,7 @@ validate: ## Exit condition.
 	$(MAKE) check-no-tbd
 	$(MAKE) check-paths
 	$(MAKE) stress-check
+	$(MAKE) stress12-check
 
 baselines: ## Score the model-free arms. Check them against the committed card; write it only when no model-arm block would be lost.
 	uv run python -m proctor_eval.cli baselines

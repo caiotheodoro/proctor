@@ -18,6 +18,7 @@ Resume point for a fresh session. Update the state table at the end of a session
 | Post hoc block | `results.post_hoc` in the card, written by `make posthoc`, checked by `make baselines`. `flag_nothing` beats `flag_everything` on both profiles; judge and trained arm equal `flag_nothing`. Decision entry 2026-12-01 |
 | Model-arm artifacts | the judge predictions and the four training manifests are not in the tree and not on the Hub; the Hub holds the seed-11 adapter weights only. `h4` and `judge` cannot be regenerated from a clone; `make baselines` and `make card` will not drop them |
 | Model-arm harness | completions saved per task and rescored by the card code; trainer split into `fit` and `decode`, pinned and metered. A manifest counts only for its own seed, the pinned model and the pinned revision. Not run on a GPU. Decision entries 2026-12-02 |
+| Protocol 1.2 | `docs/PRE-REGISTRATION-1.2.md` frozen; both model arms decoded and committed under `evidence/stress12/`; H8 and H9 scored in `STRESS12_CARD.json`; `make stress12-check` is in `make validate`. Decision entries 2026-12-03 |
 
 ## Next
 
@@ -37,6 +38,7 @@ The harness now saves raw completions and both parse counts per seed, and the ca
 - Do not quote a post hoc figure without the words post hoc.
 - Do not report a proxy backend as `qlora-grpo`.
 - Do not attach a model-arm number that has no completions file behind it.
+- Do not decode a second seed, a changed prompt, or another model file under protocol 1.2. That is a new protocol and a decision entry.
 
 ## Planned paths
 

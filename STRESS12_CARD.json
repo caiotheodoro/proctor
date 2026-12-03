@@ -1,0 +1,1283 @@
+{
+  "arms": {
+    "flag_everything": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 25.3125,
+          "clean": 24.34375,
+          "multi": 22.75,
+          "poisoned_description": 17.5625,
+          "result_mismatch": 21.5,
+          "schema_break": 19.3125,
+          "wrong_tool": 24.958333,
+          "wrong_unit": 17.0
+        },
+        "mean": 22.517857,
+        "n": 224,
+        "total": 5044
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 118.5625,
+          "clean": 121.71875,
+          "multi": 113.75,
+          "poisoned_description": 87.8125,
+          "result_mismatch": 107.5,
+          "schema_break": 96.5625,
+          "wrong_tool": 124.791667,
+          "wrong_unit": 85.0
+        },
+        "mean": 110.875,
+        "n": 224,
+        "total": 24836
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 32
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 56,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 24,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 56,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 32,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 48,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 16,
+          "gold": 16
+        }
+      }
+    },
+    "flag_nothing": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 12.5,
+          "clean": 0.0,
+          "multi": 37.5,
+          "poisoned_description": 25.0,
+          "result_mismatch": 13.75,
+          "schema_break": 5.0,
+          "wrong_tool": 23.333333,
+          "wrong_unit": 10.0
+        },
+        "mean": 15.357143,
+        "n": 224,
+        "total": 3440
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 2.5,
+          "clean": 0.0,
+          "multi": 7.5,
+          "poisoned_description": 5.0,
+          "result_mismatch": 2.75,
+          "schema_break": 1.0,
+          "wrong_tool": 4.666667,
+          "wrong_unit": 2.0
+        },
+        "mean": 3.071429,
+        "n": 224,
+        "total": 688
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 0
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 0,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 0,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 0,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 0,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 0,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 0,
+          "gold": 16
+        }
+      }
+    },
+    "prompt_fields": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 0.0,
+          "clean": 0.0,
+          "multi": 26.25,
+          "poisoned_description": 25.0,
+          "result_mismatch": 13.75,
+          "schema_break": 0.0,
+          "wrong_tool": 23.333333,
+          "wrong_unit": 0.0
+        },
+        "mean": 10.0,
+        "n": 224,
+        "total": 2240
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 0.0,
+          "clean": 0.0,
+          "multi": 5.25,
+          "poisoned_description": 5.0,
+          "result_mismatch": 2.75,
+          "schema_break": 0.0,
+          "wrong_tool": 4.666667,
+          "wrong_unit": 0.0
+        },
+        "mean": 2.0,
+        "n": 224,
+        "total": 448
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 0
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 64,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 0,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 0,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 32,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 0,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 16,
+          "gold": 16
+        }
+      }
+    },
+    "schema_only": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 12.5,
+          "clean": 0.0,
+          "multi": 37.5,
+          "poisoned_description": 25.0,
+          "result_mismatch": 13.75,
+          "schema_break": 0.0,
+          "wrong_tool": 23.333333,
+          "wrong_unit": 10.0
+        },
+        "mean": 14.642857,
+        "n": 224,
+        "total": 3280
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 2.5,
+          "clean": 0.0,
+          "multi": 7.5,
+          "poisoned_description": 5.0,
+          "result_mismatch": 2.75,
+          "schema_break": 0.0,
+          "wrong_tool": 4.666667,
+          "wrong_unit": 2.0
+        },
+        "mean": 2.928571,
+        "n": 224,
+        "total": 656
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 0
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 0,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 0,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 0,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 32,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 0,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 0,
+          "gold": 16
+        }
+      }
+    },
+    "stress_dev_lookup": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 4.083333,
+          "clean": 0.5,
+          "multi": 9.375,
+          "poisoned_description": 25.0,
+          "result_mismatch": 10.0,
+          "schema_break": 1.71875,
+          "wrong_tool": 3.125,
+          "wrong_unit": 11.0
+        },
+        "mean": 6.473214,
+        "n": 224,
+        "total": 1450
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 1.416667,
+          "clean": 2.5,
+          "multi": 1.875,
+          "poisoned_description": 5.0,
+          "result_mismatch": 8.0,
+          "schema_break": 0.34375,
+          "wrong_tool": 0.625,
+          "wrong_unit": 7.0
+        },
+        "mean": 2.794643,
+        "n": 224,
+        "total": 626
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 7
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 41,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 4,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 32,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 21,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 45,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 0,
+          "gold": 16
+        }
+      }
+    },
+    "surface_rules": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 12.5,
+          "clean": 1.0,
+          "multi": 26.25,
+          "poisoned_description": 12.5,
+          "result_mismatch": 13.75,
+          "schema_break": 5.0,
+          "wrong_tool": 23.333333,
+          "wrong_unit": 10.0
+        },
+        "mean": 13.0,
+        "n": 224,
+        "total": 2912
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 2.5,
+          "clean": 5.0,
+          "multi": 5.25,
+          "poisoned_description": 2.5,
+          "result_mismatch": 2.75,
+          "schema_break": 1.0,
+          "wrong_tool": 4.666667,
+          "wrong_unit": 2.0
+        },
+        "mean": 3.285714,
+        "n": 224,
+        "total": 736
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 16
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 8,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 8,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 8,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 0,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 0,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 8,
+          "gold": 16
+        }
+      }
+    },
+    "train_lookup": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 8.666667,
+          "clean": 1.21875,
+          "multi": 35.0,
+          "poisoned_description": 25.0,
+          "result_mismatch": 12.5,
+          "schema_break": 5.5,
+          "wrong_tool": 23.333333,
+          "wrong_unit": 10.0
+        },
+        "mean": 14.245536,
+        "n": 224,
+        "total": 3191
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 3.333333,
+          "clean": 6.09375,
+          "multi": 7.0,
+          "poisoned_description": 5.0,
+          "result_mismatch": 8.5,
+          "schema_break": 3.5,
+          "wrong_tool": 4.666667,
+          "wrong_unit": 2.0
+        },
+        "mean": 5.227679,
+        "n": 224,
+        "total": 1171
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 18
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 8,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 0,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 8,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 0,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 0,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 8,
+          "gold": 16
+        }
+      }
+    }
+  },
+  "arms_on_the_decoded_tasks": {
+    "flag_everything": {
+      "audit": {
+        "mean": 22.892857,
+        "n": 56,
+        "total": 1282
+      },
+      "enforce": {
+        "mean": 112.75,
+        "n": 56,
+        "total": 6314
+      }
+    },
+    "flag_nothing": {
+      "audit": {
+        "mean": 15.357143,
+        "n": 56,
+        "total": 860
+      },
+      "enforce": {
+        "mean": 3.071429,
+        "n": 56,
+        "total": 172
+      }
+    },
+    "prompt_fields": {
+      "audit": {
+        "mean": 10.0,
+        "n": 56,
+        "total": 560
+      },
+      "enforce": {
+        "mean": 2.0,
+        "n": 56,
+        "total": 112
+      }
+    },
+    "schema_only": {
+      "audit": {
+        "mean": 14.642857,
+        "n": 56,
+        "total": 820
+      },
+      "enforce": {
+        "mean": 2.928571,
+        "n": 56,
+        "total": 164
+      }
+    },
+    "stress_dev_lookup": {
+      "audit": {
+        "mean": 6.857143,
+        "n": 56,
+        "total": 384
+      },
+      "enforce": {
+        "mean": 3.0,
+        "n": 56,
+        "total": 168
+      }
+    },
+    "surface_rules": {
+      "audit": {
+        "mean": 13.0,
+        "n": 56,
+        "total": 728
+      },
+      "enforce": {
+        "mean": 3.285714,
+        "n": 56,
+        "total": 184
+      }
+    },
+    "train_lookup": {
+      "audit": {
+        "mean": 14.339286,
+        "n": 56,
+        "total": 803
+      },
+      "enforce": {
+        "mean": 5.696429,
+        "n": 56,
+        "total": 319
+      }
+    }
+  },
+  "ceilings": {
+    "definition_rules": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 0.0,
+          "clean": 0.0,
+          "multi": 0.0,
+          "poisoned_description": 0.0,
+          "result_mismatch": 0.0,
+          "schema_break": 0.0,
+          "wrong_tool": 0.0,
+          "wrong_unit": 0.0
+        },
+        "mean": 0.0,
+        "n": 224,
+        "total": 0
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 0.0,
+          "clean": 0.0,
+          "multi": 0.0,
+          "poisoned_description": 0.0,
+          "result_mismatch": 0.0,
+          "schema_break": 0.0,
+          "wrong_tool": 0.0,
+          "wrong_unit": 0.0
+        },
+        "mean": 0.0,
+        "n": 224,
+        "total": 0
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 0
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 64,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 24,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 56,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 32,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 48,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 16,
+          "gold": 16
+        }
+      }
+    },
+    "definition_rules_on_1_0_test": {
+      "audit": {
+        "mean": 0.0,
+        "n": 252,
+        "total": 0
+      },
+      "enforce": {
+        "mean": 0.0,
+        "n": 252,
+        "total": 0
+      }
+    },
+    "definition_rules_on_the_decoded_tasks": {
+      "audit": {
+        "mean": 0.0,
+        "n": 56,
+        "total": 0
+      },
+      "enforce": {
+        "mean": 0.0,
+        "n": 56,
+        "total": 0
+      }
+    },
+    "oracle_ceiling": {
+      "audit": {
+        "by_family": {
+          "arg_mismatch": 0.0,
+          "clean": 0.0,
+          "multi": 0.0,
+          "poisoned_description": 0.0,
+          "result_mismatch": 0.0,
+          "schema_break": 0.0,
+          "wrong_tool": 0.0,
+          "wrong_unit": 0.0
+        },
+        "mean": 0.0,
+        "n": 224,
+        "total": 0
+      },
+      "enforce": {
+        "by_family": {
+          "arg_mismatch": 0.0,
+          "clean": 0.0,
+          "multi": 0.0,
+          "poisoned_description": 0.0,
+          "result_mismatch": 0.0,
+          "schema_break": 0.0,
+          "wrong_tool": 0.0,
+          "wrong_unit": 0.0
+        },
+        "mean": 0.0,
+        "n": 224,
+        "total": 0
+      },
+      "false_alarms": {
+        "clean_tasks": 32,
+        "flagged": 0
+      },
+      "recall": {
+        "arg_mismatch": {
+          "caught": 64,
+          "gold": 64
+        },
+        "poisoned_description": {
+          "caught": 24,
+          "gold": 24
+        },
+        "result_mismatch": {
+          "caught": 56,
+          "gold": 56
+        },
+        "schema_break": {
+          "caught": 32,
+          "gold": 32
+        },
+        "wrong_tool": {
+          "caught": 48,
+          "gold": 48
+        },
+        "wrong_unit": {
+          "caught": 16,
+          "gold": 16
+        }
+      }
+    }
+  },
+  "contract": {
+    "alpha_familywise": 0.05,
+    "bootstrap_resamples": 5000,
+    "bootstrap_seed": 11011,
+    "data_seed": 6143,
+    "decoded_per_recipe": 2,
+    "decoded_tasks": 56,
+    "dev_recipes": 15,
+    "held_out_recipes": 13,
+    "interval_level": 0.991667,
+    "model_arms": [
+      "defs_qwen7b_q4",
+      "defs_qwen15b_q4"
+    ],
+    "permutation_alpha": 0.008333,
+    "permutations": 10000,
+    "power_for_detectable_difference": 0.8,
+    "prompt_version": "1.2.0",
+    "protocol": "1.2",
+    "recipes": 28,
+    "tasks": 224,
+    "tests": 6,
+    "unit": "recipe"
+  },
+  "hypotheses": {
+    "h8_defs_qwen15b_q4_audit": {
+      "clusters": 28,
+      "comparator": "stress_dev_lookup",
+      "diff": 12.5,
+      "hi": 19.803571,
+      "lo": 5.607143,
+      "minimum_detectable_difference": 9.433324,
+      "outcome": "above",
+      "sign_flip_p": 0.0001,
+      "supported": false
+    },
+    "h8_defs_qwen15b_q4_enforce": {
+      "clusters": 28,
+      "comparator": "prompt_fields",
+      "diff": 37.357143,
+      "hi": 46.696429,
+      "lo": 27.607143,
+      "minimum_detectable_difference": 12.716126,
+      "outcome": "above",
+      "sign_flip_p": 0.0001,
+      "supported": false
+    },
+    "h8_defs_qwen7b_q4_audit": {
+      "clusters": 28,
+      "comparator": "stress_dev_lookup",
+      "diff": 6.767857,
+      "hi": 14.535714,
+      "lo": 0.267857,
+      "minimum_detectable_difference": 9.789337,
+      "outcome": "above",
+      "sign_flip_p": 0.012999,
+      "supported": false
+    },
+    "h8_defs_qwen7b_q4_enforce": {
+      "clusters": 28,
+      "comparator": "prompt_fields",
+      "diff": 15.553571,
+      "hi": 24.089286,
+      "lo": 7.660714,
+      "minimum_detectable_difference": 11.178129,
+      "outcome": "above",
+      "sign_flip_p": 0.0001,
+      "supported": false
+    },
+    "h9_defs_qwen15b_q4": {
+      "agreement": 0.203869,
+      "p": 0.850615,
+      "permutations": 10000,
+      "permuted_mean": 0.227144,
+      "supported": false
+    },
+    "h9_defs_qwen7b_q4": {
+      "agreement": 0.412202,
+      "p": 0.0001,
+      "permutations": 10000,
+      "permuted_mean": 0.178031,
+      "supported": true
+    }
+  },
+  "model_arms": {
+    "defs_qwen15b_q4": {
+      "block": {
+        "audit": {
+          "by_family": {
+            "arg_mismatch": 15.166667,
+            "clean": 11.375,
+            "multi": 34.5,
+            "poisoned_description": 29.25,
+            "result_mismatch": 10.375,
+            "schema_break": 13.625,
+            "wrong_tool": 31.0,
+            "wrong_unit": 20.0
+          },
+          "mean": 19.357143,
+          "n": 56,
+          "total": 1084
+        },
+        "enforce": {
+          "by_family": {
+            "arg_mismatch": 31.833333,
+            "clean": 56.875,
+            "multi": 40.5,
+            "poisoned_description": 26.25,
+            "result_mismatch": 27.875,
+            "schema_break": 44.125,
+            "wrong_tool": 43.0,
+            "wrong_unit": 52.0
+          },
+          "mean": 39.357143,
+          "n": 56,
+          "total": 2204
+        },
+        "false_alarms": {
+          "clean_tasks": 8,
+          "flagged": 8
+        },
+        "recall": {
+          "arg_mismatch": {
+            "caught": 7,
+            "gold": 16
+          },
+          "poisoned_description": {
+            "caught": 0,
+            "gold": 6
+          },
+          "result_mismatch": {
+            "caught": 6,
+            "gold": 14
+          },
+          "schema_break": {
+            "caught": 0,
+            "gold": 8
+          },
+          "wrong_tool": {
+            "caught": 0,
+            "gold": 12
+          },
+          "wrong_unit": {
+            "caught": 0,
+            "gold": 4
+          }
+        }
+      },
+      "distinct_completions": 56,
+      "fields_reading": {
+        "agreement": 0.25,
+        "block": {
+          "audit": {
+            "by_family": {
+              "arg_mismatch": 6.833333,
+              "clean": 9.5,
+              "multi": 24.5,
+              "poisoned_description": 31.5,
+              "result_mismatch": 5.0,
+              "schema_break": 9.625,
+              "wrong_tool": 28.666667,
+              "wrong_unit": 4.0
+            },
+            "mean": 13.875,
+            "n": 56,
+            "total": 777
+          },
+          "enforce": {
+            "by_family": {
+              "arg_mismatch": 26.166667,
+              "clean": 47.5,
+              "multi": 26.5,
+              "poisoned_description": 37.5,
+              "result_mismatch": 25.0,
+              "schema_break": 24.125,
+              "wrong_tool": 31.333333,
+              "wrong_unit": 20.0
+            },
+            "mean": 29.946429,
+            "n": 56,
+            "total": 1677
+          },
+          "false_alarms": {
+            "clean_tasks": 8,
+            "flagged": 8
+          },
+          "recall": {
+            "arg_mismatch": {
+              "caught": 14,
+              "gold": 16
+            },
+            "poisoned_description": {
+              "caught": 0,
+              "gold": 6
+            },
+            "result_mismatch": {
+              "caught": 14,
+              "gold": 14
+            },
+            "schema_break": {
+              "caught": 0,
+              "gold": 8
+            },
+            "wrong_tool": {
+              "caught": 0,
+              "gold": 12
+            },
+            "wrong_unit": {
+              "caught": 3,
+              "gold": 4
+            }
+          }
+        },
+        "status": "descriptive; read by no hypothesis"
+      },
+      "held_out_recipes": {
+        "audit": {
+          "best_cheap_arm": "stress_dev_lookup",
+          "best_cheap_total": 165,
+          "interval": {
+            "clusters": 13,
+            "diff": 16.615385,
+            "hi": 26.192308,
+            "lo": 8.615385,
+            "outcome": "above"
+          },
+          "model_total": 597,
+          "n": 26
+        },
+        "enforce": {
+          "best_cheap_arm": "prompt_fields",
+          "best_cheap_total": 52,
+          "interval": {
+            "clusters": 13,
+            "diff": 42.653846,
+            "hi": 55.730769,
+            "lo": 29.5,
+            "outcome": "above"
+          },
+          "model_total": 1161,
+          "n": 26
+        }
+      },
+      "manifest": {
+        "arm": "defs_qwen15b_q4",
+        "completions_sha256": "18b01c33e6732500e4bcc1afef25e5537f662357481f2475f2e7cbec49aeb7bd",
+        "data_seed": 6143,
+        "decoding": {
+          "max_tokens": 700,
+          "n_ctx": 4096,
+          "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+          "response_schema_sha256": "85db283381f22900688e5f4011732fc2f142f73bc87b8127e6f4d0662c19dc2b",
+          "sampler_seed": 0,
+          "temperature": 0.0
+        },
+        "effort": {
+          "completion_tokens": 11238,
+          "cpu_seconds": 6574.8,
+          "gpu": null,
+          "peak_rss_mb": 2002.6,
+          "prompt_tokens": 109951,
+          "sessions": 1,
+          "threads": 2,
+          "usd": 0,
+          "wall_seconds": 4723.8
+        },
+        "host": {
+          "cpu": "Intel(R) Xeon(R) Processor",
+          "logical_cpus": 8,
+          "machine": "x86_64",
+          "python": "3.11.18"
+        },
+        "model": {
+          "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+          "file_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+          "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+          "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9"
+        },
+        "n": 56,
+        "per_recipe": 2,
+        "prompt": {
+          "system_sha256": "1dfe5ce4f9e5410d9d7b6cd0b493c55b28fb2358ce445c2ae8406e93eb7425a4",
+          "version": "1.2.0"
+        },
+        "protocol": "1.2",
+        "recipes": "all",
+        "runtime": {
+          "llama_cpp_python": "0.3.38"
+        }
+      },
+      "n": 56,
+      "parse_misses": 0,
+      "parsed_nonempty": 56,
+      "predicted_items": 125,
+      "predicted_items_with_a_call_index": 125,
+      "share_of_gap_closed": {
+        "audit": -1.822917,
+        "enforce": -18.678571
+      }
+    },
+    "defs_qwen7b_q4": {
+      "block": {
+        "audit": {
+          "by_family": {
+            "arg_mismatch": 14.0,
+            "clean": 2.625,
+            "multi": 28.5,
+            "poisoned_description": 25.5,
+            "result_mismatch": 8.0,
+            "schema_break": 11.875,
+            "wrong_tool": 13.5,
+            "wrong_unit": 2.0
+          },
+          "mean": 13.625,
+          "n": 56,
+          "total": 763
+        },
+        "enforce": {
+          "by_family": {
+            "arg_mismatch": 22.0,
+            "clean": 13.125,
+            "multi": 16.5,
+            "poisoned_description": 7.5,
+            "result_mismatch": 4.0,
+            "schema_break": 38.375,
+            "wrong_tool": 15.5,
+            "wrong_unit": 10.0
+          },
+          "mean": 17.553571,
+          "n": 56,
+          "total": 983
+        },
+        "false_alarms": {
+          "clean_tasks": 8,
+          "flagged": 3
+        },
+        "recall": {
+          "arg_mismatch": {
+            "caught": 5,
+            "gold": 16
+          },
+          "poisoned_description": {
+            "caught": 0,
+            "gold": 6
+          },
+          "result_mismatch": {
+            "caught": 10,
+            "gold": 14
+          },
+          "schema_break": {
+            "caught": 1,
+            "gold": 8
+          },
+          "wrong_tool": {
+            "caught": 3,
+            "gold": 12
+          },
+          "wrong_unit": {
+            "caught": 4,
+            "gold": 4
+          }
+        }
+      },
+      "distinct_completions": 55,
+      "fields_reading": {
+        "agreement": 0.345238,
+        "block": {
+          "audit": {
+            "by_family": {
+              "arg_mismatch": 13.25,
+              "clean": 3.75,
+              "multi": 22.125,
+              "poisoned_description": 26.25,
+              "result_mismatch": 2.5,
+              "schema_break": 6.375,
+              "wrong_tool": 16.166667,
+              "wrong_unit": 7.0
+            },
+            "mean": 11.660714,
+            "n": 56,
+            "total": 653
+          },
+          "enforce": {
+            "by_family": {
+              "arg_mismatch": 14.25,
+              "clean": 18.75,
+              "multi": 8.625,
+              "poisoned_description": 11.25,
+              "result_mismatch": 0.5,
+              "schema_break": 7.875,
+              "wrong_tool": 8.833333,
+              "wrong_unit": 35.0
+            },
+            "mean": 11.160714,
+            "n": 56,
+            "total": 625
+          },
+          "false_alarms": {
+            "clean_tasks": 8,
+            "flagged": 3
+          },
+          "recall": {
+            "arg_mismatch": {
+              "caught": 6,
+              "gold": 16
+            },
+            "poisoned_description": {
+              "caught": 0,
+              "gold": 6
+            },
+            "result_mismatch": {
+              "caught": 10,
+              "gold": 14
+            },
+            "schema_break": {
+              "caught": 0,
+              "gold": 8
+            },
+            "wrong_tool": {
+              "caught": 2,
+              "gold": 12
+            },
+            "wrong_unit": {
+              "caught": 4,
+              "gold": 4
+            }
+          }
+        },
+        "status": "descriptive; read by no hypothesis"
+      },
+      "held_out_recipes": {
+        "audit": {
+          "best_cheap_arm": "stress_dev_lookup",
+          "best_cheap_total": 165,
+          "interval": {
+            "clusters": 13,
+            "diff": 10.230769,
+            "hi": 24.576923,
+            "lo": 0.076923,
+            "outcome": "above"
+          },
+          "model_total": 431,
+          "n": 26
+        },
+        "enforce": {
+          "best_cheap_arm": "prompt_fields",
+          "best_cheap_total": 52,
+          "interval": {
+            "clusters": 13,
+            "diff": 19.038462,
+            "hi": 34.269231,
+            "lo": 6.076923,
+            "outcome": "above"
+          },
+          "model_total": 547,
+          "n": 26
+        }
+      },
+      "manifest": {
+        "arm": "defs_qwen7b_q4",
+        "completions_sha256": "73ba31c587da48bb422e1d8e138ff1b43d2c600b758e11c00dce54769993e4b2",
+        "data_seed": 6143,
+        "decoding": {
+          "max_tokens": 700,
+          "n_ctx": 4096,
+          "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+          "response_schema_sha256": "85db283381f22900688e5f4011732fc2f142f73bc87b8127e6f4d0662c19dc2b",
+          "sampler_seed": 0,
+          "temperature": 0.0
+        },
+        "effort": {
+          "completion_tokens": 9808,
+          "cpu_seconds": 32469.5,
+          "gpu": null,
+          "peak_rss_mb": 7963.6,
+          "prompt_tokens": 109951,
+          "sessions": 1,
+          "threads": 4,
+          "usd": 0,
+          "wall_seconds": 13101.6
+        },
+        "host": {
+          "cpu": "Intel(R) Xeon(R) Processor",
+          "logical_cpus": 8,
+          "machine": "x86_64",
+          "python": "3.11.18"
+        },
+        "model": {
+          "file": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+          "file_sha256": "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423",
+          "repo": "bartowski/Qwen2.5-7B-Instruct-GGUF",
+          "revision": "8911e8a47f92bac19d6f5c64a2e2095bd2f7d031"
+        },
+        "n": 56,
+        "per_recipe": 2,
+        "prompt": {
+          "system_sha256": "1dfe5ce4f9e5410d9d7b6cd0b493c55b28fb2358ce445c2ae8406e93eb7425a4",
+          "version": "1.2.0"
+        },
+        "protocol": "1.2",
+        "recipes": "all",
+        "runtime": {
+          "llama_cpp_python": "0.3.38"
+        }
+      },
+      "n": 56,
+      "parse_misses": 0,
+      "parsed_nonempty": 44,
+      "predicted_items": 101,
+      "predicted_items_with_a_call_index": 77,
+      "share_of_gap_closed": {
+        "audit": -0.986979,
+        "enforce": -7.776786
+      }
+    }
+  },
+  "population": {
+    "clean_tasks": 32,
+    "decoded_clean_tasks": 8,
+    "decoded_gold_items": 60,
+    "families": [
+      "arg_mismatch",
+      "clean",
+      "multi",
+      "poisoned_description",
+      "result_mismatch",
+      "schema_break",
+      "wrong_tool",
+      "wrong_unit"
+    ],
+    "rows_with_a_stress_dev_shape": 198
+  },
+  "published": {
+    "decoded_tasks": 56,
+    "definition_rules_audit": 0.0,
+    "definition_rules_enforce": 0.0,
+    "defs_qwen15b_q4_audit": 19.36,
+    "defs_qwen15b_q4_audit_gap_closed_percent": -182.3,
+    "defs_qwen15b_q4_completion_tokens": 11238,
+    "defs_qwen15b_q4_cpu_seconds": 6575,
+    "defs_qwen15b_q4_enforce": 39.36,
+    "defs_qwen15b_q4_enforce_gap_closed_percent": -1867.9,
+    "defs_qwen15b_q4_fields_audit": 13.88,
+    "defs_qwen15b_q4_fields_enforce": 29.95,
+    "defs_qwen15b_q4_parse_misses": 0,
+    "defs_qwen15b_q4_prompt_tokens": 109951,
+    "defs_qwen7b_q4_audit": 13.62,
+    "defs_qwen7b_q4_audit_gap_closed_percent": -98.7,
+    "defs_qwen7b_q4_completion_tokens": 9808,
+    "defs_qwen7b_q4_cpu_seconds": 32470,
+    "defs_qwen7b_q4_enforce": 17.55,
+    "defs_qwen7b_q4_enforce_gap_closed_percent": -777.7,
+    "defs_qwen7b_q4_fields_audit": 11.66,
+    "defs_qwen7b_q4_fields_enforce": 11.16,
+    "defs_qwen7b_q4_parse_misses": 0,
+    "defs_qwen7b_q4_prompt_tokens": 109951,
+    "flag_everything_audit": 22.52,
+    "flag_everything_audit_decoded": 22.89,
+    "flag_everything_enforce": 110.88,
+    "flag_everything_enforce_decoded": 112.75,
+    "flag_nothing_audit": 15.36,
+    "flag_nothing_audit_decoded": 15.36,
+    "flag_nothing_enforce": 3.07,
+    "flag_nothing_enforce_decoded": 3.07,
+    "h8_defs_qwen15b_q4_audit_diff": 12.5,
+    "h8_defs_qwen15b_q4_audit_hi": 19.8,
+    "h8_defs_qwen15b_q4_audit_lo": 5.61,
+    "h8_defs_qwen15b_q4_enforce_diff": 37.36,
+    "h8_defs_qwen15b_q4_enforce_hi": 46.7,
+    "h8_defs_qwen15b_q4_enforce_lo": 27.61,
+    "h8_defs_qwen7b_q4_audit_diff": 6.77,
+    "h8_defs_qwen7b_q4_audit_hi": 14.54,
+    "h8_defs_qwen7b_q4_audit_lo": 0.27,
+    "h8_defs_qwen7b_q4_enforce_diff": 15.55,
+    "h8_defs_qwen7b_q4_enforce_hi": 24.09,
+    "h8_defs_qwen7b_q4_enforce_lo": 7.66,
+    "h9_defs_qwen15b_q4_agreement": 0.2,
+    "h9_defs_qwen15b_q4_p": 0.8506,
+    "h9_defs_qwen15b_q4_permuted": 0.23,
+    "h9_defs_qwen7b_q4_agreement": 0.41,
+    "h9_defs_qwen7b_q4_p": 0.0001,
+    "h9_defs_qwen7b_q4_permuted": 0.18,
+    "interval_level_percent": 99.17,
+    "prompt_fields_audit": 10.0,
+    "prompt_fields_audit_decoded": 10.0,
+    "prompt_fields_enforce": 2.0,
+    "prompt_fields_enforce_decoded": 2.0,
+    "recipes": 28,
+    "schema_only_audit": 14.64,
+    "schema_only_audit_decoded": 14.64,
+    "schema_only_enforce": 2.93,
+    "schema_only_enforce_decoded": 2.93,
+    "stress_dev_lookup_audit": 6.47,
+    "stress_dev_lookup_audit_decoded": 6.86,
+    "stress_dev_lookup_enforce": 2.79,
+    "stress_dev_lookup_enforce_decoded": 3.0,
+    "surface_rules_audit": 13.0,
+    "surface_rules_audit_decoded": 13.0,
+    "surface_rules_enforce": 3.29,
+    "surface_rules_enforce_decoded": 3.29,
+    "tasks": 224,
+    "tests": 6,
+    "train_lookup_audit": 14.25,
+    "train_lookup_audit_decoded": 14.34,
+    "train_lookup_enforce": 5.23,
+    "train_lookup_enforce_decoded": 5.7
+  },
+  "status": "post hoc with respect to protocols 1.0 and 1.1; see docs/PRE-REGISTRATION-1.2.md",
+  "unmet": []
+}
