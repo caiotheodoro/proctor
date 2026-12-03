@@ -1,0 +1,47 @@
+{
+  "arm": "defs_qwen15b_q4",
+  "completions_sha256": "18b01c33e6732500e4bcc1afef25e5537f662357481f2475f2e7cbec49aeb7bd",
+  "data_seed": 6143,
+  "decoding": {
+    "max_tokens": 700,
+    "n_ctx": 4096,
+    "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+    "response_schema_sha256": "85db283381f22900688e5f4011732fc2f142f73bc87b8127e6f4d0662c19dc2b",
+    "sampler_seed": 0,
+    "temperature": 0.0
+  },
+  "effort": {
+    "completion_tokens": 11238,
+    "cpu_seconds": 6574.8,
+    "gpu": null,
+    "peak_rss_mb": 2002.6,
+    "prompt_tokens": 109951,
+    "sessions": 1,
+    "threads": 2,
+    "usd": 0,
+    "wall_seconds": 4723.8
+  },
+  "host": {
+    "cpu": "Intel(R) Xeon(R) Processor",
+    "logical_cpus": 8,
+    "machine": "x86_64",
+    "python": "3.11.18"
+  },
+  "model": {
+    "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "file_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9"
+  },
+  "n": 56,
+  "per_recipe": 2,
+  "prompt": {
+    "system_sha256": "1dfe5ce4f9e5410d9d7b6cd0b493c55b28fb2358ce445c2ae8406e93eb7425a4",
+    "version": "1.2.0"
+  },
+  "protocol": "1.2",
+  "recipes": "all",
+  "runtime": {
+    "llama_cpp_python": "0.3.38"
+  }
+}

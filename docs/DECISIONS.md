@@ -266,3 +266,11 @@ H6 audit, against `surface_rules`: 7.464286, interval 2.892857 to 13.714286. H6 
 **Alternatives rejected.** Amending 1.1: its file is frozen. New recipes: the question is whether a better-posed test changes the 1.1 answer, and new recipes would change two things at once. Letting code turn the model's evidence fields into the scored prediction: that is a different arm from a judge, so it is reported as a labelled second reading and no hypothesis reads it. A hosted model: no key is used in this repository's stress work.
 
 **Open:** H8 and H9. Trigger: both manifests landing under `evidence/stress12/seed-6143/`.
+
+## 2026-12-03 — Corrective: two of the four clean stress recipes are rule-flagged, not three
+
+**What was wrong.** `docs/PRE-REGISTRATION-1.1.md` says of the four clean recipes that three are rows a 1.0 surface rule flags, and names a Fahrenheit request, a balance that is not 100000, and a EUR request. `surface_rules` flags every task of `clean_fahrenheit` and `clean_balance` and no task of `clean_v1` or `clean_eur`: 16 of the 32 clean tasks at the development seed, 8 and 8 and 0 and 0. The 1.0 unit rule fires on `"unit": "F"` and no 1.0 rule reads a currency. An outside review found it.
+
+**Decision.** The frozen file is not edited. This entry is the correction, and the sentence in it reads two. No figure in `STRESS_CARD.json` depends on the sentence; the card's per-family means were computed from the code.
+
+**Also stale.** `AGENTS.md` still opens with `flag_everything` as the floor. The post hoc entry of 2026-12-01 and both stress cards show `flag_nothing` below it on both profiles. The line is left as the record of what 1.0 registered; the floor a reader should use is the best cheap arm in the card being read.
