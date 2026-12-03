@@ -35,6 +35,8 @@ def test_readme_states_the_transfer_limitation() -> None:
 
 STRESS_LEAD = "**Protocol 1.1, post hoc with respect to 1.0.**"
 STRESS_ROW = "| Protocol 1.1"
+STRESS12_LEAD = "**Protocol 1.2, post hoc with respect to 1.0 and 1.1.**"
+STRESS12_ROW = "| Protocol 1.2"
 
 
 def split_readme(readme: str) -> tuple[str, str]:
@@ -48,8 +50,18 @@ def split_readme(readme: str) -> tuple[str, str]:
         for line in readme.splitlines()
         if line.startswith(STRESS_LEAD) or line.startswith(STRESS_ROW)
     ]
-    rest = [line for line in readme.splitlines() if line not in stress]
+    later = split_readme_12(readme).splitlines()
+    rest = [line for line in readme.splitlines() if line not in stress and line not in later]
     return "\n".join(rest), "\n".join(stress)
+
+
+def split_readme_12(readme: str) -> str:
+    """The protocol 1.2 passages. They are gated against `STRESS12_CARD.json` and nothing else."""
+    return "\n".join(
+        line
+        for line in readme.splitlines()
+        if line.startswith(STRESS12_LEAD) or line.startswith(STRESS12_ROW)
+    )
 
 
 def test_readme_numbers_are_in_the_card() -> None:
@@ -428,3 +440,168 @@ def test_a_stress_figure_cannot_vouch_for_a_1_0_sentence() -> None:
     assert STRESS_LEAD not in rest and STRESS_ROW not in rest
     assert "Transfer to real agent logs is unmeasured." in rest
     assert all(line.startswith((STRESS_LEAD, STRESS_ROW)) for line in passages.splitlines())
+
+
+S12_ARMS = ("defs_qwen7b_q4", "defs_qwen15b_q4")
+S12_BINDINGS = [
+    (
+        rf"It is {NUM} tasks from {NUM} recipes at data seed {NUM}, and each model arm decodes "
+        rf"{NUM} of them",
+        [
+            STRESS_PUB + "tasks",
+            STRESS_PUB + "recipes",
+            "contract.data_seed",
+            STRESS_PUB + "decoded_tasks",
+        ],
+    ),
+    (
+        rf"`prompt_fields` scores {NUM} on audit and {NUM} on enforce, `stress_dev_lookup` "
+        rf"scores {NUM} and {NUM}, `surface_rules` scores {NUM} and {NUM}, and `flag_nothing` "
+        rf"scores {NUM} and {NUM}",
+        [
+            STRESS_PUB + f"{arm}_{profile}"
+            for arm in ("prompt_fields", "stress_dev_lookup", "surface_rules", "flag_nothing")
+            for profile in ("audit", "enforce")
+        ],
+    ),
+    (
+        rf"`definition_rules`, scores {NUM} and {NUM}",
+        [STRESS_PUB + "definition_rules_audit", STRESS_PUB + "definition_rules_enforce"],
+    ),
+    (
+        rf"one of {NUM} tests at family-wise alpha {NUM}, with intervals at {NUM}%",
+        [STRESS_PUB + "tests", "contract.alpha_familywise", STRESS_PUB + "interval_level_percent"],
+    ),
+]
+
+
+def _s12_arm_bindings(card: dict, arm: str) -> list:
+    best = {p: card["hypotheses"][f"h8_{arm}_{p}"]["comparator"] for p in ("audit", "enforce")}
+    return [
+        (
+            rf"`{arm}` scores {NUM} on audit and {NUM} on enforce with {NUM} parse misses; the "
+            rf"best cheap arm on the same tasks is `{best['audit']}` at {NUM} on audit and "
+            rf"`{best['enforce']}` at {NUM} on enforce",
+            [
+                STRESS_PUB + f"{arm}_audit",
+                STRESS_PUB + f"{arm}_enforce",
+                STRESS_PUB + f"{arm}_parse_misses",
+                STRESS_PUB + f"{best['audit']}_audit_decoded",
+                STRESS_PUB + f"{best['enforce']}_enforce_decoded",
+            ],
+        ),
+        (
+            rf"H8 for `{arm}` [a-z ]+: the difference is {NUM} on audit, interval {NUM} to "
+            rf"{NUM}, and {NUM} on enforce, interval {NUM} to {NUM}",
+            [
+                STRESS_PUB + f"h8_{arm}_{profile}_{key}"
+                for profile in ("audit", "enforce")
+                for key in ("diff", "lo", "hi")
+            ],
+        ),
+        (
+            rf"H9 for `{arm}` [a-z ]+: agreement {NUM} against {NUM} under permutation, p {NUM}",
+            [
+                STRESS_PUB + f"h9_{arm}_agreement",
+                STRESS_PUB + f"h9_{arm}_permuted",
+                STRESS_PUB + f"h9_{arm}_p",
+            ],
+        ),
+        (
+            rf"`{arm}`'s evidence fields read by rule score {NUM} and {NUM}",
+            [STRESS_PUB + f"{arm}_fields_audit", STRESS_PUB + f"{arm}_fields_enforce"],
+        ),
+        (
+            rf"`{arm}` cost {NUM} CPU-seconds, {NUM} prompt tokens and {NUM} completion tokens",
+            [
+                STRESS_PUB + f"{arm}_{key}"
+                for key in ("cpu_seconds", "prompt_tokens", "completion_tokens")
+            ],
+        ),
+    ]
+
+
+def _h8_wording(card: dict, arm: str) -> str:
+    tests = [card["hypotheses"][f"h8_{arm}_{p}"] for p in ("audit", "enforce")]
+    words = []
+    for test in tests:
+        if test["supported"]:
+            words.append("holds")
+        elif test["outcome"] == "above":
+            words.append("is reversed")
+        else:
+            words.append("is not supported")
+    if words[0] == words[1]:
+        return f"{words[0]} on both profiles"
+    return f"{words[0]} on audit and {words[1]} on enforce"
+
+
+def stress12_failures(passages: str, card: dict) -> list[str]:
+    failures = [
+        f"{number} is not in STRESS12_CARD.json"
+        for number in sorted(measurement_numbers(passages) - set(NUMBER.findall(json.dumps(card))))
+    ]
+    flat = " ".join(passages.split())
+    bindings = list(S12_BINDINGS)
+    for arm in S12_ARMS:
+        if card["model_arms"][arm] is None:
+            if f"**Open:** `{arm}`" not in flat:
+                failures.append(f"{arm} is absent and the README does not say Open")
+            continue
+        bindings += _s12_arm_bindings(card, arm)
+        control = "holds" if card["hypotheses"][f"h9_{arm}"]["supported"] else "is not supported"
+        for lead in (
+            f"H8 for `{arm}` {_h8_wording(card, arm)}",
+            f"H9 for `{arm}` {control}",
+        ):
+            if flat.count(lead) != 2:
+                failures.append(f"the README does not say twice: {lead}")
+    for pattern, keys in bindings:
+        match = re.search(pattern, flat)
+        if match is None:
+            failures.append(f"sentence not found: {pattern}")
+            continue
+        for text, key in zip(match.groups(), keys, strict=True):
+            if float(text) != _lookup(card, key):
+                failures.append(f"{text} is not {key}")
+    return failures
+
+
+def _passages_12() -> tuple[str, dict]:
+    passages = split_readme_12((ROOT / "README.md").read_text())
+    return passages, json.loads((ROOT / "STRESS12_CARD.json").read_text())
+
+
+def test_protocol_1_2_passages_are_bound_to_their_card() -> None:
+    passages, card = _passages_12()
+    assert passages.startswith(STRESS12_LEAD) and STRESS12_ROW in passages
+    assert "`STRESS12_CARD.json`" in passages and "`docs/PRE-REGISTRATION-1.2.md`" in passages
+    assert stress12_failures(passages, card) == []
+
+
+def test_a_flipped_1_2_verdict_or_a_moved_figure_fails_the_gate() -> None:
+    passages, card = _passages_12()
+    arm = S12_ARMS[0]
+    word = _h8_wording(card, arm)
+    flipped = "holds on both profiles" if "holds on both" not in word else "is reversed on both"
+    for old in (f"H8 for `{arm}` {word}",):
+        once = passages.replace(old, f"H8 for `{arm}` {flipped}", 1)
+        assert stress12_failures(once, card)
+        row = passages.replace(old, f"H8 for `{arm}` {flipped}")
+        assert stress12_failures(row, card)
+    control = "holds" if card["hypotheses"][f"h9_{arm}"]["supported"] else "is not supported"
+    other = "is not supported" if control == "holds" else "holds"
+    last = passages.rfind(f"H9 for `{arm}` {control}")
+    in_row = passages[:last] + passages[last:].replace(control, other, 1)
+    assert stress12_failures(in_row, card)
+    pub = card["published"]
+    old = f"`{arm}` scores {pub[arm + '_audit']} on audit"
+    new = f"`{arm}` scores {pub['flag_nothing_audit']} on audit"
+    assert old in passages and stress12_failures(passages.replace(old, new), card)
+
+
+def test_a_1_2_figure_cannot_vouch_for_an_earlier_sentence() -> None:
+    readme = (ROOT / "README.md").read_text()
+    rest, stress = split_readme(readme)
+    for text in (rest, stress):
+        assert STRESS12_LEAD not in text and STRESS12_ROW not in text

@@ -1,7 +1,8 @@
 # Targets are the table of contents. validate needs no key and no GPU.
 export PYTHONPATH := $(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)/eval:$(CURDIR)/baselines/schema_check:$(CURDIR)/baselines/judge:$(CURDIR)/model
 .PHONY: help install lint test validate privacy-gate check-no-tbd check-paths leak-probe \
-        baselines judge card posthoc mutants publish-dry stress stress-check
+        baselines judge card posthoc mutants publish-dry stress stress-check \
+        stress12 stress12-check stress12-decode
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -43,6 +44,7 @@ validate: ## Exit condition.
 	$(MAKE) check-no-tbd
 	$(MAKE) check-paths
 	$(MAKE) stress-check
+	$(MAKE) stress12-check
 
 baselines: ## Score the model-free arms. Check them against the committed card; write it only when no model-arm block would be lost.
 	uv run python -m proctor_eval.cli baselines
@@ -61,6 +63,19 @@ stress: ## Protocol 1.1. Rewrite STRESS_CARD.json from the tree and evidence/str
 
 stress-check: ## Protocol 1.1. Fail unless STRESS_CARD.json regenerates byte for byte.
 	uv run python -m proctor_eval.stress check
+
+stress12: ## Protocol 1.2. Rewrite STRESS12_CARD.json from the tree and evidence/stress12. Calls no model.
+	uv run python -m proctor_eval.stress12 card
+
+stress12-check: ## Protocol 1.2. Fail unless STRESS12_CARD.json regenerates byte for byte.
+	uv run python -m proctor_eval.stress12 check
+
+# ARM is a key of MODEL_PINS in eval/proctor_eval/stress12.py; GGUF is the pinned file on disk.
+# The runtime is pinned here and installed into uv's cache, not into the project environment.
+stress12-decode: ## Protocol 1.2. Decode one model arm on a CPU. Resumable. Needs ARM, GGUF, REPO, REVISION.
+	uv run --with llama-cpp-python==0.3.38 python scripts/stress12_decode.py \
+		--gguf $(GGUF) --repo $(REPO) --revision $(REVISION) --arm $(ARM) \
+		--seed 6143 --per-recipe 2 --out evidence/stress12
 
 mutants: ## Apply one-line mutations in a scratch copy and list the ones the tests let through. Slow.
 	uv run python scripts/mutation_check.py

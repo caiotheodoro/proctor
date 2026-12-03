@@ -55,3 +55,22 @@ The interpreter is pinned to 3.12 in `.python-version`. Without the pin `uv sync
 The card comparison in `make baselines` is exact equality on figures rounded to six places, with no tolerance. That is stable for a stated reason. Every per-task loss is an integer, because the weights in `CONTRACTS.md` are integers, and `tests/test_card_regenerates.py` checks it on the test split. A sum of integers that small is exact in a double. Each mean and each interval end is one division of such a sum, which IEEE-754 rounds the same way everywhere, and no step calls a library function such as `exp` or `log`. The resampling indices come from `random.Random(seed).randrange`, and the splits from the same generator, pinned by hash. So the unrounded values are the same doubles on any CPython with IEEE-754 doubles, and rounding the same double gives the same figure. What this rests on and does not prove: that CPython keeps the `randrange` stream across versions, which the language reference promises for `random()` only. The `portable` job is the check on that; a drifted key is printed with its committed and recomputed values. A one-unit change in the sixth place is reported as drift, and a test holds that.
 
 `make mutants` copies the tree to a scratch directory, applies 39 one-line mutations to the loss, the bootstrap, the weights, the oracle, the completions check and the trainer, and runs the tests against each. A surviving mutant is listed and the target exits non-zero. The list is fixed and hand-written, and the tests were written with it in view, so the count is a regression check on those 39 and not a kill rate for mutants in general. Of m01 to m18, 2 were caught at the revision before `tests/test_golden.py`; `uv run python scripts/mutation_check.py --suite base` repeats that measurement on the current list; it gave 2 of 28 when the list ended at m28, and m29 to m39 were added after that. m19 to m27 are oracle argument rules that the suite let through until `tests/test_golden.py` gained one test per field named in `CONTRACTS.md` section 5 (`docs/DECISIONS.md`, the corrective entry of 2026-12-01). It is not part of `make validate` because it runs the suite 40 times; the CI workflow runs it as a second job. A suite run that exceeds five minutes counts as a kill, so a mutant that hangs cannot hold the job.
+
+## Protocol 1.2 model arms
+
+`make validate` rebuilds `STRESS12_CARD.json` from the committed completions and needs no model. To decode an arm again, on a CPU, with no key:
+
+```sh
+curl -L -o /tmp/qwen7b.gguf https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/8911e8a47f92bac19d6f5c64a2e2095bd2f7d031/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+sha256sum /tmp/qwen7b.gguf   # 65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423
+mv evidence/stress12/seed-6143/defs_qwen7b_q4 /tmp/committed-7b
+make stress12-decode ARM=defs_qwen7b_q4 GGUF=/tmp/qwen7b.gguf \
+    REPO=bartowski/Qwen2.5-7B-Instruct-GGUF REVISION=8911e8a47f92bac19d6f5c64a2e2095bd2f7d031
+make stress12
+```
+
+The second arm is `ARM=defs_qwen15b_q4`, repository `Qwen/Qwen2.5-1.5B-Instruct-GGUF`, revision `91cad51170dc346986eccefdc2dd33a9da36ead9`, file `qwen2.5-1.5b-instruct-q4_k_m.gguf`, SHA-256 `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e`. Both files are Apache-2.0 and ungated. The 7B file is 4.7 GB and needs about 8 GB of memory.
+
+The target installs `llama-cpp-python` 0.3.38 into uv's cache with `uv run --with`; it is not in `uv.lock`, because `make validate` must not need a compiler. The decode is resumable: stop it, run the same command, and it continues after the last completion on disk. It moves the committed folder aside first because a finished folder has nothing left to decode.
+
+What a second decode can and cannot show. Temperature is 0 and the sampler seed is fixed, but llama.cpp's arithmetic depends on the CPU's vector instructions and the thread count, so another host can return different text for some tasks. `make stress12` then writes a different card and `git diff` shows by how much. A byte-identical card is evidence the decode was reproduced; a different one is a measurement of host sensitivity, not a failure of the gate. That comparison has not been run on a second host.

@@ -250,3 +250,50 @@ H6 audit, against `surface_rules`: 7.464286, interval 2.892857 to 13.714286. H6 
 **Resolves:** the **Open:** on H6 and H7 in the two entries above.
 
 **Open:** whether any model arm beats `surface_rules` on this population. Trigger: a decode of the 28 registered tasks by a model that emits a call index, scored through `python -m proctor_eval.stress score`, under a new dated entry that names the model before the decode.
+
+## 2026-12-03 — Protocol 1.2: definitions in the prompt, two tasks a recipe, two models, a control that cannot be degenerate
+
+**Decision.** A third protocol, `docs/PRE-REGISTRATION-1.2.md`, frozen in this commit, which touches only that file and this one. Protocols 1.0 and 1.1 and both their cards are untouched. Every 1.2 figure is post hoc with respect to both and goes to `STRESS12_CARD.json` only.
+
+**Why.** The **Open:** that closes the 1.1 model-arm entry asks whether any model arm beats `surface_rules` on the stress population. Two outside reviews of 1.1 added that the question was badly posed: the prompt defined no class, one task per recipe and one model, a control that is 0 by arithmetic when nothing matches, and a cheap comparator set that two unregistered arms beat. 1.2 fixes the four and asks again. Code is in the commit before this one.
+
+**What the reader should know first.** A program holding the prompt's seven rules scores 0 everywhere it was run. The best a model arm can show here is a place between the cheap arms and that program. Prompt development on 15 recipes of the development seed says the primary model does not reach even that: three reply shapes, all worse than the best cheap arm on both profiles. The figures are in the protocol's first section. The protocol is frozen anyway, with that expectation written into it, because a registered negative on a well-posed test is worth more than the 1.1 negative on a badly posed one.
+
+**Dead ends before the freeze.** A reply of `violations` alone made the 7B model list nearly every class on nearly every task. Seven yes-or-no checks per call made it answer yes to nearly everything and report nothing. A third model file was downloaded and never loaded. The first evaluation seed, 5081, was built in memory once by a check command and replaced by 6143 before any figure was printed.
+
+**Effort before the freeze.** Observed: 9293.1 CPU-seconds for the three 15-task development decodes of the 7B file, 79302 prompt tokens and 4419 completion tokens as the runtime counts them, 4 threads, no GPU, no paid call. One further development session of the 1.5B file was stopped by hand after two completions; its CPU time was about 16 CPU-minutes by the process table and was not logged by the script.
+
+**Alternatives rejected.** Amending 1.1: its file is frozen. New recipes: the question is whether a better-posed test changes the 1.1 answer, and new recipes would change two things at once. Letting code turn the model's evidence fields into the scored prediction: that is a different arm from a judge, so it is reported as a labelled second reading and no hypothesis reads it. A hosted model: no key is used in this repository's stress work.
+
+**Open:** H8 and H9. Trigger: both manifests landing under `evidence/stress12/seed-6143/`.
+
+## 2026-12-03 — Corrective: two of the four clean stress recipes are rule-flagged, not three
+
+**What was wrong.** `docs/PRE-REGISTRATION-1.1.md` says of the four clean recipes that three are rows a 1.0 surface rule flags, and names a Fahrenheit request, a balance that is not 100000, and a EUR request. `surface_rules` flags every task of `clean_fahrenheit` and `clean_balance` and no task of `clean_v1` or `clean_eur`: 16 of the 32 clean tasks at the development seed, 8 and 8 and 0 and 0. The 1.0 unit rule fires on `"unit": "F"` and no 1.0 rule reads a currency. An outside review found it.
+
+**Decision.** The frozen file is not edited. This entry is the correction, and the sentence in it reads two. No figure in `STRESS_CARD.json` depends on the sentence; the card's per-family means were computed from the code.
+
+**Also stale.** `AGENTS.md` still opens with `flag_everything` as the floor. The post hoc entry of 2026-12-01 and both stress cards show `flag_nothing` below it on both profiles. The line is left as the record of what 1.0 registered; the floor a reader should use is the best cheap arm in the card being read.
+
+## 2026-12-03 — Protocol 1.2 result: H8 reversed for both models on both profiles; H9 holds for the 7B file and not for the 1.5B file
+
+**Resolves:** the **Open:** in the 1.2 freeze entry above, and the **Open:** that closes the 1.1 model-arm entry: no model arm run here beats `surface_rules` on enforce, and none beats the best cheap arm on either profile.
+
+**Result.** Post hoc with respect to 1.0 and 1.1. Every figure is in `STRESS12_CARD.json`, rebuilt from `evidence/stress12/seed-6143/` by `make stress12`. 56 tasks per arm, two per recipe, 28 clusters, 6 tests, intervals at 99.17%.
+
+| Arm | Audit mean | Enforce mean | Parse misses |
+|---|---|---|---|
+| `defs_qwen7b_q4` | 13.62 | 17.55 | 0 |
+| `defs_qwen15b_q4` | 19.36 | 39.36 | 0 |
+| best cheap arm, same tasks | 6.86, `stress_dev_lookup` | 2.0, `prompt_fields` | |
+| `definition_rules` | 0.0 | 0.0 | |
+
+H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.553571, interval 7.660714 to 24.089286. H8, 1.5B: audit 12.5, interval 5.607143 to 19.803571; enforce 37.357143, interval 27.607143 to 46.696429. All four intervals lie above zero, so the hypothesis is reversed, not merely unsupported. H9, 7B: agreement 0.412202 against a permuted mean of 0.178031, p 0.0001, supported. H9, 1.5B: 0.203869 against 0.227144, p 0.850615, not supported. That is what the protocol's author expected in writing before the seed was generated.
+
+**What it does and does not say.** The 7B file's class sets follow the task; the control can now tell that, which the 1.1 control could not. It still loses to rules a reader could write from the prompt. Its audit mean is below `flag_nothing` at 15.36 and above `surface_rules` at 13.0 on the same tasks; no test was registered for either, so that is a description. On enforce it flags 3 of 8 clean tasks and pays for it. It catches 4 of 4 `wrong_unit` and 10 of 14 `result_mismatch` items, 1 of 8 `schema_break` and 0 of 6 `poisoned_description`. The 1.5B file flags 8 of 8 clean tasks. The audit interval for the 7B file starts at 0.267857 and the minimum detectable difference there is 9.789337 against an observed 6.767857: the audit reversal is the weakest of the four and its sign-flip p is 0.012999, above the 0.008333 a Bonferroni reading of that descriptive p would need. Reading the completions' evidence fields by rule gives 11.66 and 11.16 for the 7B file: better than its own verdicts, still worse than the best cheap arm. No hypothesis reads that.
+
+**Limits.** Two files from one model family, one quantisation, one prompt, one seed, one host. The best cheap arm is chosen on the evaluated tasks, which favours the cheap side. `stress_dev_lookup` is fit on the same recipes at another seed, so it is a recipe-memorising arm by design. The population is synthetic and a rule program solves it; this protocol cannot show a model beating rules where rules are not enough, because no such row exists here.
+
+**Effort.** Observed, from the manifests: 32469.5 CPU-seconds, 109951 prompt tokens and 9808 completion tokens for the 7B arm in one session, peak resident memory 7963.6 MB; 6574.8 CPU-seconds, 109951 prompt tokens and 11238 completion tokens for the 1.5B arm in one session. No GPU, no paid call, no human label. The 7B CPU-seconds are about 2.5 times the rate of the development decodes, because the host was running other jobs on the same 8 cores; CPU-seconds here include threads waiting on each other and are an upper figure for the work.
+
+**Open:** whether a model arm beats `prompt_fields` on a population a rule program does not solve. Trigger: a protocol whose population includes rows `definition_rules` gets wrong, which needs traces that were not rendered by this repository's generator.

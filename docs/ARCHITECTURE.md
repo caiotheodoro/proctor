@@ -46,3 +46,28 @@ uv run python -m proctor_eval.stress score --predictions mine.jsonl
 `score` prints the arm's exact total and mean loss per profile, per-family means, per-class recall counts, false alarms on clean tasks, parse misses, and the file's SHA-256. Text that does not parse is an empty prediction. Read the result beside `arms.surface_rules`, `arms.train_lookup` and `arms.flag_nothing` in `STRESS_CARD.json`: an arm that does not beat the best of those has not detected anything a rule could not. The oracle labels are computable from the tree, so a score from this entry point is self-reported; nothing here stops an arm from calling `evaluate`.
 
 To add a recipe, add a function to `RECIPES` in `forge/proctor_forge/stress.py` that returns a task, a trace, and the class set it intends. The self-check discards a draw whose intended set is not the oracle's and aborts after 20. A new recipe changes the population, so it is a dated `docs/DECISIONS.md` entry and a new card, not an edit to this one.
+
+## Protocol 1.2
+
+Three more files. No 1.0 or 1.1 module imports them, and they change neither earlier card.
+
+| Path | Owns | May import |
+|---|---|---|
+| `baselines/judge/proctor_judge/prompt12.py` | the system text with the class definitions and the severity rule, the user message, the reply schema | `schema` |
+| `eval/proctor_eval/stress12.py` | `prompt_fields`, `stress_dev_lookup`, `definition_rules`, `fields_reading`, the recipe-block permutation control, the sign-flip p, H8 and H9, `STRESS12_CARD.json` | `schema`, `forge`, `eval` including the 1.1 module, `baselines/judge` |
+| `scripts/stress12_decode.py` | one resumable CPU decode into `evidence/stress12/`; scores nothing | `forge`, `baselines/judge`; needs `llama-cpp-python`, which `make stress12-decode` pins and which is not a dependency of this repository |
+
+`definition_rules` does not import the oracle or `expected_result`; a test reads its syntax tree for those names and another holds it equal to the oracle on every 1.0 split and the stress development seed. It is in the card as a ceiling.
+
+`evidence/stress12/seed-6143/<arm>/` holds `completions.jsonl`, `sessions.jsonl` with one line per decode session, and `manifest.json`. The card builder reads an arm only when the manifest names the arm's folder, the pinned file and revision, the seed, two tasks per recipe, every recipe, temperature 0, and the SHA-256 of the committed system text and reply schema. `make stress12` rebuilds the card and `make stress12-check` fails when the rebuild differs.
+
+### Scoring another model or prompt on the 1.2 tasks
+
+```sh
+uv run python -m proctor_eval.stress12 dump > prompts12.jsonl
+# one line per task: {"task_id": ..., "messages": [...]}, under the 1.2 prompt. Any subset will do.
+# Write {"task_id": ..., "completion": "<text>"} for the tasks you ran.
+uv run python -m proctor_eval.stress12 score --predictions mine.jsonl
+```
+
+`score` accepts any subset of the 224 tasks, each at most once, and prints the arm beside all seven comparators and `definition_rules` on the same tasks. It is self-reported for the reason given above. To add a local model as a registered arm, add its pin to `MODEL_PINS` and its name to `MODEL_ARMS`; that changes the number of tests, so it is a dated decision entry and a new card.
