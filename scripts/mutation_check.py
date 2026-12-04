@@ -14,6 +14,10 @@ before it had one test per contract field; m28 guards the licensed-call conditio
 model-arm number to its saved completions, and two in the trainer (docs/DECISIONS.md, 2026-12-02).
 m36 to m39 are the checks that tie a manifest to its seed, the pinned model and the pinned
 revision (docs/DECISIONS.md, the corrective entry of 2026-12-02).
+m40 to m48 are protocol 1.3 and the second readings: the split rule, the two-part verdict,
+the checks that tie an arm to its completions, the family size, the matched pair, the t
+interval, the email drop, and the flag that says a protocol 1.2 verdict survives its second
+readings (docs/DECISIONS.md, 2026-12-04).
 """
 
 from __future__ import annotations
@@ -32,6 +36,10 @@ ORACLE = "oracle/proctor_oracle/evaluate.py"
 COMPLETIONS = "baselines/judge/proctor_judge/completions.py"
 CARD_CLI = "eval/proctor_eval/cli.py"
 TRAIN = "model/proctor_model/train.py"
+EXTERNAL = "forge/proctor_forge/external.py"
+EXT13 = "eval/proctor_eval/external13.py"
+ROBUST = "eval/proctor_eval/robust.py"
+SENS12 = "eval/proctor_eval/sensitivity12.py"
 # Seconds one suite run may take. The full suite takes a few seconds; a mutant that loops
 # forever would otherwise hold the CI job until the job limit with nothing printed.
 TIMEOUT = 300
@@ -347,6 +355,69 @@ MUTANTS = [
         "a seed written as a float, a string or a boolean counts",
         "return type(value) is int and value == seed",
         "return value == seed",
+    ),
+    (
+        "m40",
+        EXTERNAL,
+        "an evaluation question is filed under the development split",
+        'digest()[0] < DEV_BYTE else "eval"',
+        'digest()[0] < DEV_BYTE else "dev"',
+    ),
+    (
+        "m41",
+        EXT13,
+        "an interval below zero is enough for `supported`, whatever the sign-flip p",
+        'if p < ALPHA / TESTS and interval["outcome"] == "below":',
+        'if interval["outcome"] == "below":',
+    ),
+    (
+        "m42",
+        EXT13,
+        "a 1.3 manifest that does not match its completions, model, prompt or tasks still loads",
+        "if not all(checks):",
+        "if False:",
+    ),
+    (
+        "m43",
+        EXT13,
+        "the pair control holds on the sign alone",
+        '"supported": plus > minus and p < ALPHA / TESTS,',
+        '"supported": plus > minus,',
+    ),
+    (
+        "m44",
+        EXT13,
+        "the 1.3 family is one test, so nothing is corrected",
+        "TESTS = 2 + 3 * len(MODEL_ARMS)",
+        "TESTS = 1",
+    ),
+    (
+        "m45",
+        EXT13,
+        "the matched pair holds two passed calls",
+        'failed = next(row for row in group if row[1]["label"] != "clean")',
+        'failed = next(row for row in group if row[1]["label"] == "clean")',
+    ),
+    (
+        "m46",
+        ROBUST,
+        "the t interval is one-sided at the stated level",
+        "t_quantile(1 - (1 - level) / 2, n - 1)",
+        "t_quantile(1 - (1 - level), n - 1)",
+    ),
+    (
+        "m47",
+        EXTERNAL,
+        "a row with an email-shaped string enters the frame",
+        "if EMAIL.search(blob):",
+        "if False:",
+    ),
+    (
+        "m48",
+        SENS12,
+        "the t interval is recorded as agreeing with the registered verdict whatever it says",
+        '"t_interval": readings["t_interval"]["outcome"] == want,',
+        '"t_interval": True,',
     ),
 ]
 

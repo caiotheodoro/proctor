@@ -21,6 +21,7 @@ TOP_DIRS = (
     "cloud",
     "tests",
     "artifacts",
+    "evidence",
 )
 TOP_FILES = {
     "README.md",
@@ -34,6 +35,11 @@ TOP_FILES = {
     ".gitignore",
     "MEASUREMENT_CARD.json",
     "uv.lock",
+    "STRESS_CARD.json",
+    "STRESS12_CARD.json",
+    "STRESS12_SENSITIVITY.json",
+    "EXTERNAL13_CARD.json",
+    "NOTICE",
 }
 PATH_RE = re.compile(r"`([^`\n]+)`")
 

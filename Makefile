@@ -2,7 +2,9 @@
 export PYTHONPATH := $(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)/eval:$(CURDIR)/baselines/schema_check:$(CURDIR)/baselines/judge:$(CURDIR)/model
 .PHONY: help install lint test validate privacy-gate check-no-tbd check-paths leak-probe \
         baselines judge card posthoc mutants publish-dry stress stress-check \
-        stress12 stress12-check stress12-decode
+        stress12 stress12-check stress12-decode stress12-sensitivity \
+        stress12-sensitivity-check external13 external13-check external13-fetch \
+        external13-frame external13-decode
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -45,6 +47,8 @@ validate: ## Exit condition.
 	$(MAKE) check-paths
 	$(MAKE) stress-check
 	$(MAKE) stress12-check
+	$(MAKE) stress12-sensitivity-check
+	$(MAKE) external13-check
 
 baselines: ## Score the model-free arms. Check them against the committed card; write it only when no model-arm block would be lost.
 	uv run python -m proctor_eval.cli baselines
@@ -76,6 +80,30 @@ stress12-decode: ## Protocol 1.2. Decode one model arm on a CPU. Resumable. Need
 	uv run --with llama-cpp-python==0.3.38 python scripts/stress12_decode.py \
 		--gguf $(GGUF) --repo $(REPO) --revision $(REVISION) --arm $(ARM) \
 		--seed 6143 --per-recipe 2 --out evidence/stress12
+
+stress12-sensitivity: ## Post hoc. Rewrite STRESS12_SENSITIVITY.json: other readings of the four 1.2 H8 tests.
+	uv run python -m proctor_eval.sensitivity12 write
+
+stress12-sensitivity-check: ## Post hoc. Fail unless STRESS12_SENSITIVITY.json regenerates byte for byte.
+	uv run python -m proctor_eval.sensitivity12 check
+
+external13: ## Protocol 1.3. Rewrite EXTERNAL13_CARD.json from evidence/external13. Calls no model.
+	uv run python -m proctor_eval.external13 card
+
+external13-check: ## Protocol 1.3. Fail unless EXTERNAL13_CARD.json regenerates byte for byte.
+	uv run python -m proctor_eval.external13 check
+
+# SRC is a scratch folder outside the tree. The fetch is the one step that opens a socket.
+external13-fetch: ## Protocol 1.3. Download the pinned third-party files to SRC and check every hash.
+	uv run python scripts/external13_fetch.py --out $(SRC)
+
+external13-frame: ## Protocol 1.3. Rebuild evidence/external13/{dev,eval} from SRC and fail on any difference.
+	uv run python -m proctor_forge.external --source $(SRC) --check
+
+# ARM is a key of MODEL_PINS in eval/proctor_eval/external13.py; GGUF is the pinned file on disk.
+external13-decode: ## Protocol 1.3. Decode one model arm on a CPU. Resumable. Needs ARM and GGUF.
+	uv run --with llama-cpp-python==0.3.38 python scripts/external13_decode.py \
+		--gguf $(GGUF) --arm $(ARM) --split eval --out evidence/external13
 
 mutants: ## Apply one-line mutations in a scratch copy and list the ones the tests let through. Slow.
 	uv run python scripts/mutation_check.py

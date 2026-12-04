@@ -1,0 +1,72 @@
+{
+  "arm": "ext_qwen7b_q4",
+  "completions_sha256": "6ec955c0748b0f7a8eb83d7996a2760a9099adc1db6f46ceb182c7db2ed78e67",
+  "decoding": {
+    "max_tokens": 200,
+    "n_ctx": 4096,
+    "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+    "response_schema_sha256": "df780280de30cebabd2343f0442fc25dda1c99d3517817a5f6b7a402a26fc39e",
+    "sampler_seed": 0,
+    "temperature": 0.0
+  },
+  "effort": {
+    "completion_tokens": 1146,
+    "cpu_seconds": 8000.0,
+    "gpu": null,
+    "peak_rss_mb": 7911.8,
+    "prompt_tokens": 17103,
+    "sessions": 1,
+    "usd": 0,
+    "wall_seconds": 4570.2
+  },
+  "frame_sha256": {
+    "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+    "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+  },
+  "model": {
+    "file": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+    "file_sha256": "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423",
+    "repo": "bartowski/Qwen2.5-7B-Instruct-GGUF",
+    "revision": "8911e8a47f92bac19d6f5c64a2e2095bd2f7d031"
+  },
+  "n": 30,
+  "prompt": {
+    "system_sha256": "ba36d5ce9d6055d5c8b20cb541d0d3333830a2313e640df8606a98cf0ec8067b",
+    "version": "1.3.0"
+  },
+  "protocol": "1.3",
+  "run": {
+    "github_repository": null,
+    "github_run_attempt": null,
+    "github_run_id": null,
+    "github_sha": null,
+    "github_workflow": null,
+    "imageos": null,
+    "imageversion": null,
+    "runner_arch": null,
+    "runner_os": null
+  },
+  "runtime": {
+    "llama_cpp_python": "0.3.38"
+  },
+  "sessions": [
+    {
+      "ended_utc": "2026-12-04T02:55:07Z",
+      "git_head": "7af715dd60e25de06a23eb19c0cc6d399c38d011",
+      "git_tree_dirty": true,
+      "host": {
+        "cpu": "Intel(R) Xeon(R) Processor",
+        "logical_cpus": 8,
+        "machine": "x86_64",
+        "node_sha256_12": "7a9acb691b87",
+        "python": "3.12.16",
+        "system": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35"
+      },
+      "started_utc": "2026-12-04T01:38:36Z",
+      "tasks": 30,
+      "threads": 4
+    }
+  ],
+  "split": "eval",
+  "task_list_sha256": "32560aa827e8cd8d15b2fa9611ffc86cab01703e0718e3f936a1d68effa8e923"
+}

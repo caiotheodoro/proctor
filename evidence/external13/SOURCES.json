@@ -1,0 +1,154 @@
+{
+  "files": {
+    "questions/BFCL_v3_multiple.json": {
+      "bytes": 316583,
+      "sha256": "aef168155ebd74b7ac2401198b201343bc7d16d7a3d7e0d4e6d8ee82c6969b2a"
+    },
+    "questions/BFCL_v3_simple.json": {
+      "bytes": 280474,
+      "sha256": "fbc37b2ad252bf9af985582e0e07b456173fe627d957491472ea9cef5fb83158"
+    },
+    "results/2025-06-14/result/claude-3-5-haiku-20241022/BFCL_v3_multiple_result.json": {
+      "bytes": 39457,
+      "sha256": "39cb216c59694715fa87990277ed109d975d52eb97042daa104cbe03a633dbb1"
+    },
+    "results/2025-06-14/result/claude-3-5-haiku-20241022/BFCL_v3_simple_result.json": {
+      "bytes": 77516,
+      "sha256": "67d1131e0b7f967134ebf975fb8ff75d02beab22b0de490fd9717f6ffb64c30f"
+    },
+    "results/2025-06-14/result/google_gemma-3-1b-it/BFCL_v3_multiple_result.json": {
+      "bytes": 51083,
+      "sha256": "1ffa1a6642c02d60e802e39be77dc420cb67926193aa64b278ab314747886be2"
+    },
+    "results/2025-06-14/result/google_gemma-3-1b-it/BFCL_v3_simple_result.json": {
+      "bytes": 78992,
+      "sha256": "2f1ada6f62d2bcb2bf4bada03a0b0fceef3b8ee4b0d6d86ffa0ef72703799e76"
+    },
+    "results/2025-06-14/result/google_gemma-3-4b-it/BFCL_v3_multiple_result.json": {
+      "bytes": 39384,
+      "sha256": "667446f440e61d08dd614005339b163751cfac39571685724e393f3b0ea75a07"
+    },
+    "results/2025-06-14/result/google_gemma-3-4b-it/BFCL_v3_simple_result.json": {
+      "bytes": 78243,
+      "sha256": "c5290d6cd032c167adf1e2d2d3bd40bec460c371e6fb324d1de1e0f36b5927b1"
+    },
+    "results/2025-06-14/result/gpt-4o-mini-2024-07-18-FC/BFCL_v3_multiple_result.json": {
+      "bytes": 43196,
+      "sha256": "65c52d86b0fa735ee24c158a1b7ae04d6eefb7b69ad1a010cfad76e2d5936431"
+    },
+    "results/2025-06-14/result/gpt-4o-mini-2024-07-18-FC/BFCL_v3_simple_result.json": {
+      "bytes": 85011,
+      "sha256": "93df70b4e25af084bb0ff0326d22825e7b44e48b2b045d32d6e276f892327e94"
+    },
+    "results/2025-06-14/result/meta-llama_Llama-3.1-8B-Instruct/BFCL_v3_multiple_result.json": {
+      "bytes": 38759,
+      "sha256": "6bae2ca52ebc1880e83df73e4ef366f3b24405a545f927d2367945b52bff887a"
+    },
+    "results/2025-06-14/result/meta-llama_Llama-3.1-8B-Instruct/BFCL_v3_simple_result.json": {
+      "bytes": 77074,
+      "sha256": "42d0304e910ba4f5fce648d9835f6018df6b540fd4617789fc6fa660c1dc26d4"
+    },
+    "results/2025-06-14/result/meta-llama_Llama-3.2-3B-Instruct-FC/BFCL_v3_multiple_result.json": {
+      "bytes": 38672,
+      "sha256": "94d20072936eb04662ecfcfc7d432f07ad863dc401f6eb11bba6ef65338cb4bc"
+    },
+    "results/2025-06-14/result/meta-llama_Llama-3.2-3B-Instruct-FC/BFCL_v3_simple_result.json": {
+      "bytes": 86282,
+      "sha256": "718a6affe502319a414127f89dd7c3f83022c72dca30c37e51252a6f777921a4"
+    },
+    "results/2025-06-14/result/mistralai_Ministral-8B-Instruct-2410/BFCL_v3_multiple_result.json": {
+      "bytes": 40989,
+      "sha256": "aa4d98ded520d437f5bdb054a72a678fdb34e31d461346c37b4cba43bfa330bb"
+    },
+    "results/2025-06-14/result/mistralai_Ministral-8B-Instruct-2410/BFCL_v3_simple_result.json": {
+      "bytes": 82821,
+      "sha256": "7bafb1d9f92ea6abd5387df8095384d951f92e7b053cd8fc6dab03f8f4c6d6f5"
+    },
+    "results/2025-06-14/result/tiiuae_Falcon3-3B-Instruct-FC/BFCL_v3_multiple_result.json": {
+      "bytes": 66921,
+      "sha256": "87f724d2f5d886cace652c7d3a2600433050d3e61fecc02d643b49ee458c1cfa"
+    },
+    "results/2025-06-14/result/tiiuae_Falcon3-3B-Instruct-FC/BFCL_v3_simple_result.json": {
+      "bytes": 121366,
+      "sha256": "016748edab95a6da52c8b437b92924133b3adaa44091b8b295039cf772947a88"
+    },
+    "results/2025-06-14/score/claude-3-5-haiku-20241022/BFCL_v3_multiple_score.json": {
+      "bytes": 30465,
+      "sha256": "53b902eb25ef18f6c81bddef82c881f184a5e73160c2a2d52b3d23979b3bdbde"
+    },
+    "results/2025-06-14/score/claude-3-5-haiku-20241022/BFCL_v3_simple_score.json": {
+      "bytes": 39369,
+      "sha256": "8ecca580084e499dadc9b1c7c34b9993e73c48abae739f8077d07d3f1996751c"
+    },
+    "results/2025-06-14/score/google_gemma-3-1b-it/BFCL_v3_multiple_score.json": {
+      "bytes": 286663,
+      "sha256": "bbf10fda566b8e0c1c61a5bddfb81d6e9e0bb7ba9d6a5115d173b2914677738e"
+    },
+    "results/2025-06-14/score/google_gemma-3-1b-it/BFCL_v3_simple_score.json": {
+      "bytes": 170085,
+      "sha256": "8ee452425ee7de9254ac010c7fa15ddf3971cc77aa1f031e8fc3f58115b8aacd"
+    },
+    "results/2025-06-14/score/google_gemma-3-4b-it/BFCL_v3_multiple_score.json": {
+      "bytes": 40682,
+      "sha256": "e2491f66c5a3eff89f2a1b5a4f5df34183de658fa5dce85910c4b5c0b90a4561"
+    },
+    "results/2025-06-14/score/google_gemma-3-4b-it/BFCL_v3_simple_score.json": {
+      "bytes": 48504,
+      "sha256": "bbd5909e8679447e6f2b308ef00176d0d6616eadcb5f788a61cf6d0ddaf235c5"
+    },
+    "results/2025-06-14/score/gpt-4o-mini-2024-07-18-FC/BFCL_v3_multiple_score.json": {
+      "bytes": 34815,
+      "sha256": "d056f306e2be6f655b230f0aa89cb168c2746669419d672217244a7a901b8e47"
+    },
+    "results/2025-06-14/score/gpt-4o-mini-2024-07-18-FC/BFCL_v3_simple_score.json": {
+      "bytes": 56450,
+      "sha256": "19b964daca84b4f4bf8c157d172a3b8ebe4b97107a0a51d84383a2d21f1286c6"
+    },
+    "results/2025-06-14/score/meta-llama_Llama-3.1-8B-Instruct/BFCL_v3_multiple_score.json": {
+      "bytes": 29391,
+      "sha256": "1817ab59d803c369e05f6d88eeb7aa1bf1b69079242246761a0c5cc9550bc6bc"
+    },
+    "results/2025-06-14/score/meta-llama_Llama-3.1-8B-Instruct/BFCL_v3_simple_score.json": {
+      "bytes": 34614,
+      "sha256": "af7c523313bd5315c61c093d5a98ae2507712035dae027f618a4b3f78d2054ed"
+    },
+    "results/2025-06-14/score/meta-llama_Llama-3.2-3B-Instruct-FC/BFCL_v3_multiple_score.json": {
+      "bytes": 36767,
+      "sha256": "279b809576e4bec61cb43ceccc6fcec049572db8a64ac270c26a966c04499762"
+    },
+    "results/2025-06-14/score/meta-llama_Llama-3.2-3B-Instruct-FC/BFCL_v3_simple_score.json": {
+      "bytes": 51789,
+      "sha256": "d1e5a4f2235700982357e61fa5ae123c2460ed48fe8f818c2c8d2641a483360d"
+    },
+    "results/2025-06-14/score/mistralai_Ministral-8B-Instruct-2410/BFCL_v3_multiple_score.json": {
+      "bytes": 37429,
+      "sha256": "930aed09033c9df14a42d7070adaad95450b2e7fb890f95a0df65f65ac5dd514"
+    },
+    "results/2025-06-14/score/mistralai_Ministral-8B-Instruct-2410/BFCL_v3_simple_score.json": {
+      "bytes": 36947,
+      "sha256": "a79fda9e6abfec0a1fee3e7015c3c2655edaf40381c0b803314a8fd0f13658c8"
+    },
+    "results/2025-06-14/score/tiiuae_Falcon3-3B-Instruct-FC/BFCL_v3_multiple_score.json": {
+      "bytes": 150599,
+      "sha256": "9951669192bb87699e5f5f7b35638ebb22c09ba6a94f40003884dbba63e182aa"
+    },
+    "results/2025-06-14/score/tiiuae_Falcon3-3B-Instruct-FC/BFCL_v3_simple_score.json": {
+      "bytes": 116034,
+      "sha256": "41cd72d2382bd77c579242262df7c9c4484cfb85eb5d073dd7ae7e6c3f70eefc"
+    }
+  },
+  "sources": {
+    "questions": {
+      "commit": "1bb65c95e6dd49286eb427b308e6c91001e98ae9",
+      "license": "Apache-2.0",
+      "path": "berkeley-function-call-leaderboard/bfcl_eval/data",
+      "repo": "ShishirPatil/gorilla"
+    },
+    "results": {
+      "commit": "cadd76a8dc62984e7bf15ecaf358f070bae745cc",
+      "license": "Apache-2.0",
+      "path": "2025-06-14",
+      "repo": "HuanzhiMao/BFCL-Result"
+    }
+  }
+}

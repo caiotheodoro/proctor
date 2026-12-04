@@ -297,3 +297,77 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 **Effort.** Observed, from the manifests: 32469.5 CPU-seconds, 109951 prompt tokens and 9808 completion tokens for the 7B arm in one session, peak resident memory 7963.6 MB; 6574.8 CPU-seconds, 109951 prompt tokens and 11238 completion tokens for the 1.5B arm in one session. No GPU, no paid call, no human label. The 7B CPU-seconds are about 2.5 times the rate of the development decodes, because the host was running other jobs on the same 8 cores; CPU-seconds here include threads waiting on each other and are an upper figure for the work.
 
 **Open:** whether a model arm beats `prompt_fields` on a population a rule program does not solve. Trigger: a protocol whose population includes rows `definition_rules` gets wrong, which needs traces that were not rendered by this repository's generator.
+
+## 2026-12-04 — Corrective: the 7B audit verdict of protocol 1.2 does not survive a second method
+
+**Corrects:** how the README and the result entry of 2026-12-03 read one of the four H8 tests. No registered verdict, card or frozen file is changed. `STRESS12_CARD.json` still says `reversed` for `h8_defs_qwen7b_q4_audit`, because that is what the registered rule returns.
+
+**Decision.** `eval/proctor_eval/sensitivity12.py` re-reads the four H8 tests from the committed completions and writes `STRESS12_SENSITIVITY.json`. `make validate` regenerates it. The README carries a paragraph directly under the 1.2 paragraph and a Status row directly under the 1.2 row, both bound to that file by `tests/test_claims.py`. Everything in it is post hoc with respect to 1.2.
+
+**What the second readings are.** Three, in `eval/proctor_eval/robust.py`, standard library only: a Student t interval on the 28 recipe means at the registered 99.17% level; the same t interval with each recipe left out in turn; the registered percentile bootstrap at 20 resampling seeds other than the registered one. Two more come from the card itself: the sign-flip p against the corrected alpha, and the observed difference against the card's minimum detectable difference.
+
+**What they say.** For `defs_qwen7b_q4` on audit, difference 6.767857: the t interval runs from -1.240826 to 14.77654 and includes zero; all 28 leave-one-out t intervals include zero; the bootstrap is above zero at 19 of 20 other seeds and includes zero at 1; the sign-flip p is 0.012999 against 0.008333; the difference is below the minimum detectable difference of 9.789337. None of the five agrees with `reversed`. For the other three tests (7B on enforce, 1.5B on both profiles) all five agree at every seed and every left-out recipe.
+
+**Why.** The registered rule was one bootstrap interval at one seed, and its lower end was 0.267857 on a difference with 28 clusters. The result entry printed the p and the minimum detectable difference next to it and still wrote "all four intervals lie above zero, so the hypothesis is reversed". An outside review reproduced the t interval and found it crossed zero. A verdict that depends on which of two standard intervals is used is not separated. The honest reading of that test is: the 7B file is worse than the best cheap arm on the point estimate on audit, and the evidence does not separate it at the family-wise level.
+
+**What does not change.** Neither model beats the best cheap arm on either profile. H8 is not supported anywhere. The 1.2 summary sentence in the README ("both are worse than it by more than the interval allows on both profiles") is bound to the card and is left as registered; the paragraph under it says which of the four that sentence overstates.
+
+**Carried forward.** Protocol 1.3 does not repeat the fault: its verdict rule needs the bootstrap interval and the sign-flip p to agree, and the card prints the three second readings beside every test.
+
+**Limits.** Three more readings are three more looks at the same 56 completions. They can withdraw confidence and cannot add any. The t interval assumes recipe means are roughly normal, which 28 skewed loss differences only approximate.
+
+**Effort.** Observed: no model call. The file rebuilds in about 6 CPU-seconds from committed completions. No GPU, no paid call, no human label.
+
+## 2026-12-04 — Protocol 1.3 frozen: third-party calls, labelled by a published checker
+
+**Decision.** `docs/PRE-REGISTRATION-1.3.md` is frozen by the commit that adds this entry. That commit touches these two files and nothing else. Protocols 1.0, 1.1 and 1.2 are not amended.
+
+**What it answers.** The **Open:** of 2026-12-03: whether a model arm beats the cheap arms on a population a rule program does not solve. The population is single-call rows of the Berkeley Function-Calling Leaderboard, v3 `simple` and `multiple`, made by eight models that are not the reading models and labelled by the leaderboard's own checker (`evidence/external13/SOURCES.json` pins every file; `NOTICE` carries the attribution). On the development split the best cheap arm is wrong on 110 of 1357 rows.
+
+**Order of events, and what can be checked from outside.** Code, tests, the development split and two development pilots are in commits before this one. The evaluation split is built by the next commit. The registered decode runs on a GitHub-hosted runner from a commit that contains the frozen file; the run record carries that commit and its start time. The pre-registration lists what was known at the freeze, including that both models lost to the best cheap arm on the 24 development tasks of the hosted pilot (run 47243043005).
+
+**What would reverse this.** Nothing edits the frozen file. A fault found in the frame builder or the analysis after the evaluation split exists is a dated entry here, and every figure it touches is then post hoc.
+
+**Effort up to the freeze.** Observed, hosted pilot, from the session logs: 1531.9 CPU-seconds, 13262 prompt tokens, 897 completion tokens, peak resident memory 7985.7 MB for the 7B file; 907.0 CPU-seconds, 13084 prompt tokens, 996 completion tokens, 4380.9 MB for the Phi file. Observed, campaign VM, first prompt layout: 1449.7 CPU-seconds in the one 7B session that closed its log. The VM decodes under the frozen layout were stopped before a session log was written, so their CPU-seconds were not recorded. No GPU, no paid call, no human label.
+
+## 2026-12-04 — Result: protocol 1.3. Rules are wrong on third-party calls, and both models are worse than the rules
+
+**What ran.** After the freeze (`6b4b988`, committed 01:38:10 UTC) the evaluation split was built (`a05b926` contains it and the decode request). GitHub-hosted run 47245187600 checked out `a05b926`, started at 01:38:37 UTC, and decoded 200 tasks per arm; both session logs give that commit, a clean tree, and sessions from 01:42:12 UTC. Its two artifacts were unzipped into `evidence/external13/eval` unchanged. One attempt per arm; no evaluation run failed or was repeated. `EXTERNAL13_CARD.json` is built from those files and `make validate` rebuilds it.
+
+**H10, supported on both profiles.** On all 2664 evaluation calls (396 questions), `dev_frame_lookup` has expected loss 0.651276 on audit, interval 0.473921 to 0.860807, and 0.229354 on enforce, interval 0.117029 to 0.378884. No schema arm finds any of the 150 `arg_mismatch` rows; `rules_literal` finds 79 of them and flags 805 of 2434 clean calls. The population is one where every rule program in the card is wrong.
+
+**H11, reversed for both models on both profiles.** Sample: 100 questions, 200 tasks. Totals, audit then enforce: `ext_qwen7b_q4` 655 and 323; `ext_phi4mini_q4` 813 and 345; best cheap arm 436 (`rules_overlap`) and 172 (`schema_only`). Differences per task, model minus best cheap arm: 7B audit 1.095, interval 0.33 to 1.835, p 0.0003; 7B enforce 0.755, interval 0.255 to 1.3, p 0.0003; Phi audit 1.885, interval 1.11 to 2.585, p 0.0001; Phi enforce 0.865, interval 0.38 to 1.37, p 0.0001. The t interval, all 100 leave-one-out runs and all 20 other resampling seeds agree in each of the four. The 7B file is wrong on 80 of 200 rows and the Phi file on 101; `schema_only` is wrong on 76. The 7B file finds 14 of 66 `arg_mismatch` and flags 14 of 100 clean calls; the Phi file finds 1 of 66 and flags 15.
+
+**H12, supported for the 7B file only.** `ext_qwen7b_q4` flags the failed call alone in 40 of 100 pairs and the passed call alone in 3. `ext_phi4mini_q4`: 22 and 9, p 0.029449, above the corrected 0.00625.
+
+**Second host.** The campaign VM (Intel Xeon, 8 virtual cores, shared) decoded the first 30 tasks of each arm again. Identical strings: 13 of 30 for each arm. Same prediction: 26 of 30 for the 7B file, 30 of 30 for the Phi file. So four of thirty 7B predictions depend on the host. No hypothesis reads the second host and the hosted completions stay the registered ones, as frozen; the 7B totals above are one host's. The second-host session logs record `git_tree_dirty` true and a head of `7af715d`: the VM's working tree held uncommitted documentation while it decoded, and the log reads the head when the session closes. The code and frame it ran were those of `a05b926`.
+
+**What it says.** This is the population the **Open:** of 2026-12-03 asked for, and the answer for these two files under this prompt is the same as before: worse than a rule program, by more than the interval, on both profiles. The author's expectation written into the frozen file was H10 supported, H11 not supported, H12 for the 7B file only. H11 came out worse than that: reversed, not merely unseparated.
+
+**Limits.** The label is the leaderboard checker's verdict against one answer key; nobody audited it and no human label was bought, so H11 measures agreement with that checker at a price. Half of the sample is failed calls by construction, where the frame is 8.6% failed; the totals do not transfer to the frame's base rate. The comparator is the best of seven on the evaluated tasks, which favours it; against the arm chosen on the development sample the enforce difference includes zero for both models (`against_dev_chosen_arm` in the card, descriptive). One prompt, tuned on 24 development tasks at most; one quantisation per model; one leaderboard snapshot; eight generators, one of which contributes no row. Either model may have seen the benchmark in training. The freeze-before-decode order is checkable from the run record; that no evaluation row was looked at before the freeze is still the author's statement.
+
+**Dead ends, kept.** The first prompt layout (one JSON object) was dropped on development rows before the freeze. Three hosted development runs failed before loading a model (47241495992, 47241622058, 47242247004). The commit before the freeze added two `planned:` lines to `docs/HANDOFF.md` that fail the test in `tests/test_gates.py` which holds the planned list to one entry; the lines are removed by the commit that adds the card, so the commits from `7810d1e` through `7af715d` do not pass the full suite and the head does.
+
+**Effort.** Observed, from the manifests. Hosted: 8902.0 CPU-seconds, 113332 prompt tokens, 7200 completion tokens, peak resident memory 8017.2 MB for the 7B file; 5663.0 CPU-seconds, 111980 and 8794 tokens, 4418.1 MB for the Phi file. Second host: 8000.0 CPU-seconds, 17103 and 1146 tokens for the 7B file; 7665.2 CPU-seconds, 16928 and 1385 tokens for the Phi file, on a machine under other load. No GPU, no paid call, no human label.
+
+**Open:** whether a stronger reader beats `rules_overlap` and `schema_only` here. Trigger: a decision entry that registers a new arm on these rows, with a human audit of a sample of the checker's labels, so that a disagreement with the key can be told from an error.
+
+
+## 2026-12-04 — Corrective: protocol 1.3 dev-chosen readings and split-text overlap are explicit
+
+**Corrects:** independent verification finding F1/F2/F3 on the first 1.3 result branch. No registered verdict, frozen file, completion, frame row or decode is changed; this is a disclosure and documentation correction only.
+
+**Decision.** The README's 1.3 paragraph now states, in the same passage as the H11 verdict, that the descriptive dev-chosen-arm reading on enforce includes zero for both model files even though the registered verdict is `reversed`. `EXTERNAL13_CARD.json` carries `registered_verdict_disagreement` beside each descriptive reading, and `tests/test_claims.py` binds the sentence to the card. The same paragraph discloses exact question-text overlap: 41 evaluation questions repeat a development-question text, 7 of them are in the matched sample, 44 texts repeat inside the evaluation frame, and the sample has 92 distinct texts. Those counts are computed in the card under `question_text_duplicates`; the split remains by item id as frozen, so they are a limitation, not a relabelling. `docs/ARCHITECTURE.md` now exports the same `PYTHONPATH` the Makefile exports before its outside-arm commands, because the documented commands otherwise fail with `ModuleNotFoundError`. Two tests now pin the split byte `0x55` and the `missing_optional` label mapping, closing the two validation-only mutation gaps the verifier demonstrated.
+
+**Why.** The 1.2 corrective entry says a method-dependent `reversed` verdict cannot be printed bare. The 1.3 card carried the dev-chosen reading but the README omitted it, repeating the fault. The overlap counts do not change a registered outcome; the verifier's post hoc clustering by text left all four H11 tests reversed, and that clustering is not added as a new analysis here.
+
+**Effort.** Observed: no model call, no paid call, no human label. One card regeneration and test run only.
+
+
+## 2026-12-04 — Corrective: the 1.3 disagreement is in the verdict sentence and Status row
+
+**Corrects:** second-pass independent verification finding B1/N1/N2 on `4c2e51a`. No registered verdict, frozen file, completion, frame row or decode is changed.
+
+**Decision.** The dev-chosen-arm disagreement is now part of the same README sentence as the H11 verdict, as the frozen protocol requires, and the 1.3 Status row repeats the caveat rather than printing the verdict bare. `tests/test_claims.py` requires that caveat in both places and checks it against `registered_verdict_disagreement` in the card. The split rule is pinned at the boundary item `multiple_3`, not only through the constant, and the whole checker-error-to-class table is pinned.
+
+**Effort.** Observed: no model call, no paid call, no human label. Documentation and tests only.
