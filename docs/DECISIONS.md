@@ -297,3 +297,23 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 **Effort.** Observed, from the manifests: 32469.5 CPU-seconds, 109951 prompt tokens and 9808 completion tokens for the 7B arm in one session, peak resident memory 7963.6 MB; 6574.8 CPU-seconds, 109951 prompt tokens and 11238 completion tokens for the 1.5B arm in one session. No GPU, no paid call, no human label. The 7B CPU-seconds are about 2.5 times the rate of the development decodes, because the host was running other jobs on the same 8 cores; CPU-seconds here include threads waiting on each other and are an upper figure for the work.
 
 **Open:** whether a model arm beats `prompt_fields` on a population a rule program does not solve. Trigger: a protocol whose population includes rows `definition_rules` gets wrong, which needs traces that were not rendered by this repository's generator.
+
+## 2026-12-04 — Corrective: the 7B audit verdict of protocol 1.2 does not survive a second method
+
+**Corrects:** how the README and the result entry of 2026-12-03 read one of the four H8 tests. No registered verdict, card or frozen file is changed. `STRESS12_CARD.json` still says `reversed` for `h8_defs_qwen7b_q4_audit`, because that is what the registered rule returns.
+
+**Decision.** `eval/proctor_eval/sensitivity12.py` re-reads the four H8 tests from the committed completions and writes `STRESS12_SENSITIVITY.json`. `make validate` regenerates it. The README carries a paragraph directly under the 1.2 paragraph and a Status row directly under the 1.2 row, both bound to that file by `tests/test_claims.py`. Everything in it is post hoc with respect to 1.2.
+
+**What the second readings are.** Three, in `eval/proctor_eval/robust.py`, standard library only: a Student t interval on the 28 recipe means at the registered 99.17% level; the same t interval with each recipe left out in turn; the registered percentile bootstrap at 20 resampling seeds other than the registered one. Two more come from the card itself: the sign-flip p against the corrected alpha, and the observed difference against the card's minimum detectable difference.
+
+**What they say.** For `defs_qwen7b_q4` on audit, difference 6.767857: the t interval runs from -1.240826 to 14.77654 and includes zero; all 28 leave-one-out t intervals include zero; the bootstrap is above zero at 19 of 20 other seeds and includes zero at 1; the sign-flip p is 0.012999 against 0.008333; the difference is below the minimum detectable difference of 9.789337. None of the five agrees with `reversed`. For the other three tests (7B on enforce, 1.5B on both profiles) all five agree at every seed and every left-out recipe.
+
+**Why.** The registered rule was one bootstrap interval at one seed, and its lower end was 0.267857 on a difference with 28 clusters. The result entry printed the p and the minimum detectable difference next to it and still wrote "all four intervals lie above zero, so the hypothesis is reversed". An outside review reproduced the t interval and found it crossed zero. A verdict that depends on which of two standard intervals is used is not separated. The honest reading of that test is: the 7B file is worse than the best cheap arm on the point estimate on audit, and the evidence does not separate it at the family-wise level.
+
+**What does not change.** Neither model beats the best cheap arm on either profile. H8 is not supported anywhere. The 1.2 summary sentence in the README ("both are worse than it by more than the interval allows on both profiles") is bound to the card and is left as registered; the paragraph under it says which of the four that sentence overstates.
+
+**Carried forward.** Protocol 1.3 does not repeat the fault: its verdict rule needs the bootstrap interval and the sign-flip p to agree, and the card prints the three second readings beside every test.
+
+**Limits.** Three more readings are three more looks at the same 56 completions. They can withdraw confidence and cannot add any. The t interval assumes recipe means are roughly normal, which 28 skewed loss differences only approximate.
+
+**Effort.** Observed: no model call. The file rebuilds in about 6 CPU-seconds from committed completions. No GPU, no paid call, no human label.

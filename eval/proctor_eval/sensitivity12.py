@@ -88,6 +88,7 @@ def build() -> dict[str, Any]:
                 "second_readings": readings,
             }
     return {
+        "published": published(tests),
         "corrected_alpha": round(ALPHA / TESTS, 6),
         "interval_level": round(LEVEL, 6),
         "status": (
@@ -96,6 +97,34 @@ def build() -> dict[str, Any]:
         ),
         "tests": tests,
     }
+
+
+def published(tests: dict[str, Any]) -> dict[str, Any]:
+    """The figures the README quotes, rounded from the blocks they come from."""
+    out: dict[str, Any] = {
+        "corrected_alpha": round(ALPHA / TESTS, 4),
+        "tests": len(tests),
+        "robust": sum(1 for test in tests.values() if test["robust"]),
+    }
+    for key, test in tests.items():
+        readings = test["second_readings"]
+        want = test["registered"]["outcome"]
+        out[key] = {
+            "bootstrap_seeds": readings["bootstrap_other_seeds"]["seeds"],
+            "bootstrap_seeds_agreeing": readings["bootstrap_other_seeds"]["outcomes"].get(want, 0),
+            "diff": round(test["registered"]["diff"], 2),
+            "leave_one_out_runs": readings["leave_one_cluster_out"]["runs"],
+            "leave_one_out_runs_agreeing": readings["leave_one_cluster_out"]["outcomes"].get(
+                want, 0
+            ),
+            "minimum_detectable_difference": round(
+                test["registered"]["minimum_detectable_difference"], 2
+            ),
+            "sign_flip_p": round(test["registered"]["sign_flip_p"], 4),
+            "t_hi": round(readings["t_interval"]["hi"], 2),
+            "t_lo": round(readings["t_interval"]["lo"], 2),
+        }
+    return out
 
 
 def render(doc: dict[str, Any]) -> str:

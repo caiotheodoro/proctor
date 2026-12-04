@@ -1,0 +1,24 @@
+proctor
+Apache-2.0. See LICENSE.
+
+Third-party material in this tree
+---------------------------------
+
+evidence/external13/dev and evidence/external13/eval hold rows derived from the Berkeley
+Function Calling Leaderboard (BFCL) v3:
+
+  questions, tool schemas    ShishirPatil/gorilla, Apache-2.0
+                             commit 1bb65c95e6dd49286eb427b308e6c91001e98ae9
+  model results and scores   HuanzhiMao/BFCL-Result, Apache-2.0
+                             commit cadd76a8dc62984e7bf15ecaf358f070bae745cc, folder 2025-06-14
+
+The rows are a selection and a re-encoding: one user request, the offered tools, one call a
+published model made, and the published checker's verdict mapped to this repository's class
+names. forge/proctor_forge/external.py is the whole transformation, and
+evidence/external13/SOURCES.json has the size and SHA-256 of every source file it reads.
+The requests, the tool schemas, the calls and the verdicts are the work of the BFCL authors
+and of the model vendors named in each row; the selection, the mapping and every figure
+computed from them are this repository's and are not endorsed by those authors.
+
+Citation for the source: Patil et al., "The Berkeley Function Calling Leaderboard (BFCL):
+From Tool Use to Agentic Evaluation of Large Language Models", ICML 2025.

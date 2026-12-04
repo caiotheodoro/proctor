@@ -8,6 +8,7 @@ density, so no figure here depends on a numerical package's version.
 
 from __future__ import annotations
 
+import functools
 import math
 import statistics
 from typing import Any
@@ -43,6 +44,7 @@ def _t_cdf(x: float, df: int, steps: int = 4000) -> float:
     return 0.5 + area if x > 0 else 0.5 - area
 
 
+@functools.cache
 def t_quantile(p: float, df: int) -> float:
     lo, hi = 0.0, 1000.0
     for _ in range(200):

@@ -1,7 +1,56 @@
 {
   "corrected_alpha": 0.008333,
   "interval_level": 0.991667,
-  "status": "post hoc with respect to protocol 1.2; no registered verdict is changed. docs/DECISIONS.md 2027-01-12",
+  "published": {
+    "corrected_alpha": 0.0083,
+    "h8_defs_qwen15b_q4_audit": {
+      "bootstrap_seeds": 20,
+      "bootstrap_seeds_agreeing": 20,
+      "diff": 12.5,
+      "leave_one_out_runs": 28,
+      "leave_one_out_runs_agreeing": 28,
+      "minimum_detectable_difference": 9.43,
+      "sign_flip_p": 0.0001,
+      "t_hi": 20.22,
+      "t_lo": 4.78
+    },
+    "h8_defs_qwen15b_q4_enforce": {
+      "bootstrap_seeds": 20,
+      "bootstrap_seeds_agreeing": 20,
+      "diff": 37.36,
+      "leave_one_out_runs": 28,
+      "leave_one_out_runs_agreeing": 28,
+      "minimum_detectable_difference": 12.72,
+      "sign_flip_p": 0.0001,
+      "t_hi": 47.76,
+      "t_lo": 26.95
+    },
+    "h8_defs_qwen7b_q4_audit": {
+      "bootstrap_seeds": 20,
+      "bootstrap_seeds_agreeing": 19,
+      "diff": 6.77,
+      "leave_one_out_runs": 28,
+      "leave_one_out_runs_agreeing": 0,
+      "minimum_detectable_difference": 9.79,
+      "sign_flip_p": 0.013,
+      "t_hi": 14.78,
+      "t_lo": -1.24
+    },
+    "h8_defs_qwen7b_q4_enforce": {
+      "bootstrap_seeds": 20,
+      "bootstrap_seeds_agreeing": 20,
+      "diff": 15.55,
+      "leave_one_out_runs": 28,
+      "leave_one_out_runs_agreeing": 28,
+      "minimum_detectable_difference": 11.18,
+      "sign_flip_p": 0.0001,
+      "t_hi": 24.7,
+      "t_lo": 6.41
+    },
+    "robust": 3,
+    "tests": 4
+  },
+  "status": "post hoc with respect to protocol 1.2; no registered verdict is changed. docs/DECISIONS.md 2026-12-04",
   "tests": {
     "h8_defs_qwen15b_q4_audit": {
       "agree_with_registered": {
