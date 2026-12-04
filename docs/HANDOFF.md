@@ -48,4 +48,9 @@ Every package directory is in the tree, so those prefixes are gone and `make che
 
 planned: `artifacts/`
 
+Protocol 1.3 names two things its pre-registration promises and its freeze commit may not contain: the evaluation split, built only after the freeze, and the card, built only after the decode. Delete these two once both are in the tree.
+
+planned: `evidence/external13/eval`
+planned: `EXTERNAL13_CARD.json`
+
 **Open:** nothing in the protocol. H4 and the judge loss are in `MEASUREMENT_CARD.json`. The frozen pre-registration still names the triggers; it is not edited.
