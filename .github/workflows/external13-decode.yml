@@ -1,0 +1,63 @@
+name: external13-decode
+
+# Protocol 1.3 model arms on a GitHub-hosted runner. docs/PRE-REGISTRATION-1.3.md.
+#
+# What it does is fixed by one committed file, evidence/external13/DECODE_REQUEST.json:
+# the split and, for a development pilot only, how many questions. The run is tied by GitHub
+# to the commit it checked out, so the run record says which protocol text, prompt and frame
+# were in the tree when the model was called, and when. Nothing here scores a completion.
+on:
+  push:
+    branches: ["devin/q940-r7-proctor"]
+    paths: ["evidence/external13/DECODE_REQUEST.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  decode:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [ext_qwen7b_q4, ext_phi4mini_q4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          enable-cache: true
+      - run: uv sync --group dev --locked
+      - name: Host
+        run: |
+          lscpu | sed -n '1,20p'
+          free -g
+          uv run python -c "import sys, platform; print(sys.version); print(platform.platform())"
+      - name: The third-party files match their pins, and the committed frames rebuild from them
+        run: |
+          make external13-fetch SRC="$RUNNER_TEMP/bfcl"
+          for split in dev eval; do
+            if [ -d "evidence/external13/$split" ]; then
+              uv run python -m proctor_forge.external --source "$RUNNER_TEMP/bfcl" --split "$split" --check
+            fi
+          done
+      - name: The pinned model file
+        run: |
+          set -- $(uv run python -m proctor_eval.external13 pin ${{ matrix.arm }})
+          curl -sSL --fail --retry 5 -o "$RUNNER_TEMP/model.gguf" "$1"
+          echo "$2  $RUNNER_TEMP/model.gguf" | sha256sum --check
+      - name: Decode
+        run: |
+          split=$(uv run python -c "import json; print(json.load(open('evidence/external13/DECODE_REQUEST.json'))['split'])")
+          limit=$(uv run python -c "import json; print(json.load(open('evidence/external13/DECODE_REQUEST.json')).get('limit_items', 0))")
+          uv run --with llama-cpp-python==0.3.38 python scripts/external13_decode.py \
+            --gguf "$RUNNER_TEMP/model.gguf" --arm ${{ matrix.arm }} --split "$split" \
+            --limit-items "$limit" --threads 4 --out "$RUNNER_TEMP/out"
+          cp evidence/external13/DECODE_REQUEST.json "$RUNNER_TEMP/out/"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: external13-${{ matrix.arm }}
+          path: ${{ runner.temp }}/out
+          retention-days: 90

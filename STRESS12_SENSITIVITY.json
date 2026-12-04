@@ -1,0 +1,192 @@
+{
+  "corrected_alpha": 0.008333,
+  "interval_level": 0.991667,
+  "status": "post hoc with respect to protocol 1.2; no registered verdict is changed. docs/DECISIONS.md 2027-01-12",
+  "tests": {
+    "h8_defs_qwen15b_q4_audit": {
+      "agree_with_registered": {
+        "bootstrap_at_every_other_seed": true,
+        "leave_one_recipe_out_every_run": true,
+        "observed_exceeds_minimum_detectable": true,
+        "sign_flip_p_below_corrected_alpha": true,
+        "t_interval": true
+      },
+      "registered": {
+        "comparator": "stress_dev_lookup",
+        "diff": 12.5,
+        "hi": 19.803571,
+        "lo": 5.607143,
+        "minimum_detectable_difference": 9.433324,
+        "outcome": "above",
+        "sign_flip_p": 0.0001
+      },
+      "robust": true,
+      "second_readings": {
+        "bootstrap_other_seeds": {
+          "max_hi": 19.892857,
+          "max_lo": 5.767857,
+          "min_hi": 19.303571,
+          "min_lo": 5.017857,
+          "outcomes": {
+            "above": 20
+          },
+          "seeds": 20
+        },
+        "leave_one_cluster_out": {
+          "max_mean": 13.888889,
+          "min_mean": 11.296296,
+          "outcomes": {
+            "above": 28
+          },
+          "runs": 28
+        },
+        "t_interval": {
+          "df": 27,
+          "hi": 20.217428,
+          "lo": 4.782572,
+          "mean_of_cluster_means": 12.5,
+          "outcome": "above"
+        }
+      }
+    },
+    "h8_defs_qwen15b_q4_enforce": {
+      "agree_with_registered": {
+        "bootstrap_at_every_other_seed": true,
+        "leave_one_recipe_out_every_run": true,
+        "observed_exceeds_minimum_detectable": true,
+        "sign_flip_p_below_corrected_alpha": true,
+        "t_interval": true
+      },
+      "registered": {
+        "comparator": "prompt_fields",
+        "diff": 37.357143,
+        "hi": 46.696429,
+        "lo": 27.607143,
+        "minimum_detectable_difference": 12.716126,
+        "outcome": "above",
+        "sign_flip_p": 0.0001
+      },
+      "robust": true,
+      "second_readings": {
+        "bootstrap_other_seeds": {
+          "max_hi": 47.089286,
+          "max_lo": 28.428571,
+          "min_hi": 46.357143,
+          "min_lo": 27.428571,
+          "outcomes": {
+            "above": 20
+          },
+          "seeds": 20
+        },
+        "leave_one_cluster_out": {
+          "max_mean": 38.444444,
+          "min_mean": 35.962963,
+          "outcomes": {
+            "above": 28
+          },
+          "runs": 28
+        },
+        "t_interval": {
+          "df": 27,
+          "hi": 47.76024,
+          "lo": 26.954046,
+          "mean_of_cluster_means": 37.357143,
+          "outcome": "above"
+        }
+      }
+    },
+    "h8_defs_qwen7b_q4_audit": {
+      "agree_with_registered": {
+        "bootstrap_at_every_other_seed": false,
+        "leave_one_recipe_out_every_run": false,
+        "observed_exceeds_minimum_detectable": false,
+        "sign_flip_p_below_corrected_alpha": false,
+        "t_interval": false
+      },
+      "registered": {
+        "comparator": "stress_dev_lookup",
+        "diff": 6.767857,
+        "hi": 14.535714,
+        "lo": 0.267857,
+        "minimum_detectable_difference": 9.789337,
+        "outcome": "above",
+        "sign_flip_p": 0.012999
+      },
+      "robust": false,
+      "second_readings": {
+        "bootstrap_other_seeds": {
+          "max_hi": 15.5,
+          "max_lo": 0.517857,
+          "min_hi": 14.232143,
+          "min_lo": -0.053571,
+          "outcomes": {
+            "above": 19,
+            "includes_zero": 1
+          },
+          "seeds": 20
+        },
+        "leave_one_cluster_out": {
+          "max_mean": 7.759259,
+          "min_mean": 4.722222,
+          "outcomes": {
+            "includes_zero": 28
+          },
+          "runs": 28
+        },
+        "t_interval": {
+          "df": 27,
+          "hi": 14.77654,
+          "lo": -1.240826,
+          "mean_of_cluster_means": 6.767857,
+          "outcome": "includes_zero"
+        }
+      }
+    },
+    "h8_defs_qwen7b_q4_enforce": {
+      "agree_with_registered": {
+        "bootstrap_at_every_other_seed": true,
+        "leave_one_recipe_out_every_run": true,
+        "observed_exceeds_minimum_detectable": true,
+        "sign_flip_p_below_corrected_alpha": true,
+        "t_interval": true
+      },
+      "registered": {
+        "comparator": "prompt_fields",
+        "diff": 15.553571,
+        "hi": 24.089286,
+        "lo": 7.660714,
+        "minimum_detectable_difference": 11.178129,
+        "outcome": "above",
+        "sign_flip_p": 0.0001
+      },
+      "robust": true,
+      "second_readings": {
+        "bootstrap_other_seeds": {
+          "max_hi": 25.089286,
+          "max_lo": 8.142857,
+          "min_hi": 23.803571,
+          "min_lo": 7.25,
+          "outcomes": {
+            "above": 20
+          },
+          "seeds": 20
+        },
+        "leave_one_cluster_out": {
+          "max_mean": 16.203704,
+          "min_mean": 13.777778,
+          "outcomes": {
+            "above": 28
+          },
+          "runs": 28
+        },
+        "t_interval": {
+          "df": 27,
+          "hi": 24.698429,
+          "lo": 6.408714,
+          "mean_of_cluster_means": 15.553571,
+          "outcome": "above"
+        }
+      }
+    }
+  }
+}
