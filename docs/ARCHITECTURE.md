@@ -71,3 +71,31 @@ uv run python -m proctor_eval.stress12 score --predictions mine.jsonl
 ```
 
 `score` accepts any subset of the 224 tasks, each at most once, and prints the arm beside all seven comparators and `definition_rules` on the same tasks. It is self-reported for the reason given above. To add a local model as a registered arm, add its pin to `MODEL_PINS` and its name to `MODEL_ARMS`; that changes the number of tests, so it is a dated decision entry and a new card.
+
+## Protocol 1.3
+
+The first population this repository did not write. No earlier module imports these files, and they change no earlier card.
+
+| Path | Owns | May import |
+|---|---|---|
+| `forge/proctor_forge/external.py` | the frame builder: pinned leaderboard files in, `evidence/external13/dev` and `evidence/external13/eval` out; the split rule, the label map, the drop counts | standard library only |
+| `scripts/external13_fetch.py` | downloads the files `evidence/external13/SOURCES.json` pins and checks each SHA-256 | `forge`, `eval` |
+| `baselines/judge/proctor_judge/prompt13.py` | the system text, the user message, the reply schema of prompt `1.3.0` | nothing |
+| `eval/proctor_eval/external13.py` | the seven cheap arms, the matched sample, H10 to H12, the second-host comparison, `EXTERNAL13_CARD.json` | `schema`, `forge`, `eval`, `baselines/judge` |
+| `eval/proctor_eval/robust.py` | second readings of a paired difference: t interval, leave-one-out, other bootstrap seeds | `eval` |
+| `eval/proctor_eval/sensitivity12.py` | `STRESS12_SENSITIVITY.json`, post hoc to protocol 1.2 | `forge`, `eval`, `baselines/judge` |
+| `scripts/external13_decode.py` | one resumable CPU decode; scores nothing | `eval`, `baselines/judge`; needs `llama-cpp-python`, which is not a dependency of this repository |
+| `.github/workflows/external13-decode.yml` | the registered decode on a hosted runner, started by a commit that changes `evidence/external13/DECODE_REQUEST.json` | |
+
+`evidence/external13/` has one writer per folder. The frame builder writes `dev` and `eval` (`items.jsonl`, `traces.jsonl`, `dropped.json`). The hosted workflow's artifact is committed as one folder per model arm under `eval`. The second host's decode is the same folder name with `_host2` appended. The rows are derived from Apache-2.0 files; `NOTICE` names them.
+
+### Scoring another arm on the 1.3 rows
+
+```sh
+uv run python -m proctor_eval.external13 dump --sample > prompts13.jsonl   # the registered sample: request, tool list and call per task
+uv run python -m proctor_eval.external13 dump > all13.jsonl                # every evaluation row
+# Write {"task_id": ..., "violations": [{"class": ..., "severity": ..., "call_index": 0}]} per row you ran.
+uv run python -m proctor_eval.external13 score mine.jsonl
+```
+
+`score` takes any subset of the evaluation rows and prints the arm beside all seven cheap arms on the same rows. It is self-reported: nothing checks which model wrote the file. A new registered arm changes the number of tests, so it is a dated decision entry and a new card.

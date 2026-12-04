@@ -74,3 +74,15 @@ The second arm is `ARM=defs_qwen15b_q4`, repository `Qwen/Qwen2.5-1.5B-Instruct-
 The target installs `llama-cpp-python` 0.3.38 into uv's cache with `uv run --with`; it is not in `uv.lock`, because `make validate` must not need a compiler. The decode is resumable: stop it, run the same command, and it continues after the last completion on disk. It moves the committed folder aside first because a finished folder has nothing left to decode.
 
 What a second decode can and cannot show. Temperature is 0 and the sampler seed is fixed, but llama.cpp's arithmetic depends on the CPU's vector instructions and the thread count, so another host can return different text for some tasks. `make stress12` then writes a different card and `git diff` shows by how much. A byte-identical card is evidence the decode was reproduced; a different one is a measurement of host sensitivity, not a failure of the gate. That comparison has not been run on a second host.
+
+## Protocol 1.3
+
+`make validate` rebuilds `EXTERNAL13_CARD.json` from the committed frame and completions and needs no model and no network. To rebuild the frame from the third-party files, and to decode an arm again:
+
+```sh
+make external13-fetch SRC=/tmp/bfcl      # 34 files from two pinned commits, each checked against SOURCES.json
+make external13-frame SRC=/tmp/bfcl      # fails unless both splits rebuild byte for byte
+make external13-decode ARM=ext_qwen7b_q4 GGUF=/tmp/qwen7b.gguf   # after moving the committed folder aside
+```
+
+The model file's address and SHA-256 are printed by `uv run python -m proctor_eval.external13 pin ext_qwen7b_q4`, run with the `PYTHONPATH` the `Makefile` exports. The second arm is `ext_phi4mini_q4`. The registered completions came from a GitHub-hosted runner; the run id is in each `manifest.json` under `run` and in the result entry of `docs/DECISIONS.md`. A decode elsewhere is expected to differ in some strings: the committed second-host folders show by how much on the first 15 questions.

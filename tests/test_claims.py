@@ -39,7 +39,9 @@ STRESS12_LEAD = "**Protocol 1.2, post hoc with respect to 1.0 and 1.1.**"
 STRESS12_ROW = "| Protocol 1.2"
 SENS12_LEAD = "**Second readings of protocol 1.2, post hoc.**"
 SENS12_ROW = "| Second readings of protocol 1.2"
-LATER_LEADS = (SENS12_LEAD, SENS12_ROW)
+EXT13_LEAD = "**Protocol 1.3, post hoc with respect to 1.0, 1.1 and 1.2.**"
+EXT13_ROW = "| Protocol 1.3, post hoc to 1.0, 1.1 and 1.2"
+LATER_LEADS = (SENS12_LEAD, SENS12_ROW, EXT13_LEAD, EXT13_ROW)
 
 
 def split_readme(readme: str) -> tuple[str, str]:
@@ -718,3 +720,158 @@ def test_a_second_reading_cannot_vouch_for_another_protocol() -> None:
     rest, stress = split_readme(readme)
     for text in (rest, stress, split_readme_12(readme)):
         assert SENS12_LEAD not in text and SENS12_ROW not in text
+
+
+# Protocol 1.3. Its passages are gated against `EXTERNAL13_CARD.json` and nothing else.
+_Q7, _PHI = "ext_qwen7b_q4", "ext_phi4mini_q4"
+EXT13_BINDINGS = [
+    (
+        rf"evaluation frame is {NUM} calls on {NUM} questions",
+        ("frame.eval.traces", "frame.eval.items"),
+    ),
+    (
+        rf"expected loss {NUM} on audit and {NUM} on enforce, both intervals above 0",
+        ("tests.h10_audit.diff", "tests.h10_enforce.diff"),
+    ),
+    (
+        rf"`schema_only` finds {NUM} of the {NUM} `arg_mismatch` rows",
+        (
+            "cheap_arms_on_eval_frame.schema_only.recall.arg_mismatch.caught",
+            "cheap_arms_on_eval_frame.schema_only.recall.arg_mismatch.gold",
+        ),
+    ),
+    (rf"matched sample of {NUM} tasks", ("sample.eval.tasks",)),
+    (
+        rf"`{_Q7}` totals {NUM} on audit and {NUM} on enforce",
+        (f"models.{_Q7}.block.audit.total", f"models.{_Q7}.block.enforce.total"),
+    ),
+    (
+        rf"`{_PHI}` totals {NUM} and {NUM}\.",
+        (f"models.{_PHI}.block.audit.total", f"models.{_PHI}.block.enforce.total"),
+    ),
+    (
+        rf"totals {NUM} on audit \(`rules_overlap`\) and {NUM} on enforce \(`schema_only`\)",
+        (
+            "cheap_arms_on_eval_sample.rules_overlap.audit.total",
+            "cheap_arms_on_eval_sample.schema_only.enforce.total",
+        ),
+    ),
+    (
+        rf"failed call alone in {NUM} of {NUM} pairs and the passed call alone in {NUM}",
+        (
+            f"tests.h12_{_Q7}.failed_only_flagged",
+            f"tests.h12_{_Q7}.pairs",
+            f"tests.h12_{_Q7}.passed_only_flagged",
+        ),
+    ),
+    (
+        rf"`{_PHI}`, at {NUM} and {NUM}\.",
+        (f"tests.h12_{_PHI}.failed_only_flagged", f"tests.h12_{_PHI}.passed_only_flagged"),
+    ),
+    (
+        rf"first {NUM} tasks of each arm .*? {NUM} of the `{_Q7}` completions and {NUM} of the "
+        rf"`{_PHI}` completions are the same string, and {NUM} and {NUM} parse to the same",
+        (
+            f"models.{_Q7}.second_host.tasks",
+            f"models.{_Q7}.second_host.identical_completions",
+            f"models.{_PHI}.second_host.identical_completions",
+            f"models.{_Q7}.second_host.same_prediction",
+            f"models.{_PHI}.second_host.same_prediction",
+        ),
+    ),
+]
+# Protocol names, the date, hypothesis names, "7B", and the counts the wording check holds.
+EXT13_PLAIN = {"1.0", "1.1", "1.2", "1.3", "2026", "12", "04", "10", "11", "7", "0", "4", "20"}
+
+
+def split_readme_13(readme: str) -> str:
+    return "\n".join(
+        line for line in readme.splitlines() if line.startswith((EXT13_LEAD, EXT13_ROW))
+    )
+
+
+def ext13_failures(passages: str, card: dict) -> list[str]:
+    flat = " ".join(passages.split())
+    failures, bound = [], set()
+    for pattern, keys in EXT13_BINDINGS:
+        match = re.search(pattern, flat)
+        if match is None:
+            failures.append(f"sentence not found: {pattern}")
+            continue
+        for text, key in zip(match.groups(), keys, strict=True):
+            bound.add(text.lstrip("-"))
+            if float(text) != round(_lookup(card, key), 2):
+                failures.append(f"{text} is not {key}")
+    failures += [
+        f"{number} is bound to no key of EXTERNAL13_CARD.json"
+        for number in sorted(measurement_numbers(passages) - bound - EXT13_PLAIN)
+    ]
+    tests = card["tests"]
+    h11 = [key for key in tests if key.startswith("h11_")]
+    words = {
+        "H10 is supported on both profiles": all(
+            tests[f"h10_{profile}"]["supported"] and tests[f"h10_{profile}"]["lo"] > 0
+            for profile in ("audit", "enforce")
+        ),
+        "H11 is reversed for both models on both profiles": len(h11) == 4
+        and all(tests[key]["verdict"] == "reversed" for key in h11),
+        f"H11 is reversed for `{_Q7}` and for `{_PHI}` on both profiles": len(h11) == 4
+        and all(tests[key]["verdict"] == "reversed" for key in h11),
+        "20 other resampling seeds agree in all 4 tests": all(
+            tests[key]["second_readings"]["bootstrap_other_seeds"]["outcomes"] == {"above": 20}
+            and tests[key]["second_readings"]["t_interval"]["outcome"] == "above"
+            and set(tests[key]["second_readings"]["leave_one_cluster_out"]["outcomes"]) == {"above"}
+            for key in h11
+        ),
+        f"H12 is supported for `{_Q7}`": tests[f"h12_{_Q7}"]["supported"],
+        f"not supported for `{_PHI}`": not tests[f"h12_{_PHI}"]["supported"],
+    }
+    for phrase, holds in words.items():
+        if phrase not in flat or not holds:
+            failures.append(f"the card does not say: {phrase}")
+    # A verdict stated twice, in the paragraph and in the row, must be right both times.
+    for arm in (_Q7, _PHI):
+        said = len(re.findall(rf"(?<!not )supported for `{arm}`", flat))
+        denied = len(re.findall(rf"not supported for `{arm}`", flat))
+        if (denied if tests[f"h12_{arm}"]["supported"] else said) != 0:
+            failures.append(f"H12 for {arm} is stated against the card")
+    if card["unmet"]:
+        failures.append("the card has unmet conditions")
+    return failures
+
+
+def _passages_13() -> tuple[str, dict]:
+    passages = split_readme_13((ROOT / "README.md").read_text())
+    return passages, json.loads((ROOT / "EXTERNAL13_CARD.json").read_text())
+
+
+def test_protocol_1_3_passages_are_bound_to_their_card() -> None:
+    passages, card = _passages_13()
+    assert passages.startswith(EXT13_LEAD) and EXT13_ROW in passages
+    assert "`EXTERNAL13_CARD.json`" in passages and "post hoc" in passages
+    assert "checker's verdict against one answer key" in passages
+    assert ext13_failures(passages, card) == []
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("H11 is reversed for both models", "H11 is supported for both models"),
+        ("totals 655 on audit", "totals 436 on audit"),
+        ("loss 0.65 on audit", "loss 0.0 on audit"),
+        ("in 40 of 100 pairs", "in 60 of 100 pairs"),
+        ("finds 0 of the 150", "finds 150 of the 150"),
+        ("is not supported for `ext_phi4mini_q4`, at", "is supported for `ext_phi4mini_q4`, at"),
+    ],
+)
+def test_a_moved_1_3_figure_or_verdict_fails_the_gate(old, new) -> None:
+    passages, card = _passages_13()
+    assert old in passages
+    assert ext13_failures(passages.replace(old, new), card)
+
+
+def test_a_1_3_figure_cannot_vouch_for_an_earlier_sentence() -> None:
+    readme = (ROOT / "README.md").read_text()
+    rest, stress = split_readme(readme)
+    for text in (rest, stress, split_readme_12(readme), split_readme_sens12(readme)):
+        assert EXT13_LEAD not in text and EXT13_ROW not in text

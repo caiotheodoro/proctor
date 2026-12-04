@@ -19,6 +19,8 @@ Resume point for a fresh session. Update the state table at the end of a session
 | Model-arm artifacts | the judge predictions and the four training manifests are not in the tree and not on the Hub; the Hub holds the seed-11 adapter weights only. `h4` and `judge` cannot be regenerated from a clone; `make baselines` and `make card` will not drop them |
 | Model-arm harness | completions saved per task and rescored by the card code; trainer split into `fit` and `decode`, pinned and metered. A manifest counts only for its own seed, the pinned model and the pinned revision. Not run on a GPU. Decision entries 2026-12-02 |
 | Protocol 1.2 | `docs/PRE-REGISTRATION-1.2.md` frozen; both model arms decoded and committed under `evidence/stress12/`; H8 and H9 scored in `STRESS12_CARD.json`; `make stress12-check` is in `make validate`. Decision entries 2026-12-03 |
+| Second readings of 1.2 | `STRESS12_SENSITIVITY.json`, post hoc; the 7B audit verdict reads as not separated. Decision entry 2026-12-04 |
+| Protocol 1.3 | `docs/PRE-REGISTRATION-1.3.md` frozen at `6b4b988`; evaluation split built after it; both arms decoded by hosted run 47245187600 and committed under `evidence/external13/eval`; second-host folders beside them; H10 to H12 scored in `EXTERNAL13_CARD.json`; `make external13-check` is in `make validate`. Decision entries 2026-12-04 |
 
 ## Next
 
@@ -47,10 +49,5 @@ A backticked path under one of these prefixes may appear in the docs before the 
 Every package directory is in the tree, so those prefixes are gone and `make check-paths` checks them. `artifacts/` stays: it is gitignored run output, never committed, and the docs name files under it.
 
 planned: `artifacts/`
-
-Protocol 1.3 names two things its pre-registration promises and its freeze commit may not contain: the evaluation split, built only after the freeze, and the card, built only after the decode. Delete these two once both are in the tree.
-
-planned: `evidence/external13/eval`
-planned: `EXTERNAL13_CARD.json`
 
 **Open:** nothing in the protocol. H4 and the judge loss are in `MEASUREMENT_CARD.json`. The frozen pre-registration still names the triggers; it is not edited.
