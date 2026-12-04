@@ -317,3 +317,15 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 **Limits.** Three more readings are three more looks at the same 56 completions. They can withdraw confidence and cannot add any. The t interval assumes recipe means are roughly normal, which 28 skewed loss differences only approximate.
 
 **Effort.** Observed: no model call. The file rebuilds in about 6 CPU-seconds from committed completions. No GPU, no paid call, no human label.
+
+## 2026-12-04 — Protocol 1.3 frozen: third-party calls, labelled by a published checker
+
+**Decision.** `docs/PRE-REGISTRATION-1.3.md` is frozen by the commit that adds this entry. That commit touches these two files and nothing else. Protocols 1.0, 1.1 and 1.2 are not amended.
+
+**What it answers.** The **Open:** of 2026-12-03: whether a model arm beats the cheap arms on a population a rule program does not solve. The population is single-call rows of the Berkeley Function-Calling Leaderboard, v3 `simple` and `multiple`, made by eight models that are not the reading models and labelled by the leaderboard's own checker (`evidence/external13/SOURCES.json` pins every file; `NOTICE` carries the attribution). On the development split the best cheap arm is wrong on 110 of 1357 rows.
+
+**Order of events, and what can be checked from outside.** Code, tests, the development split and two development pilots are in commits before this one. The evaluation split is built by the next commit. The registered decode runs on a GitHub-hosted runner from a commit that contains the frozen file; the run record carries that commit and its start time. The pre-registration lists what was known at the freeze, including that both models lost to the best cheap arm on the 24 development tasks of the hosted pilot (run 47243043005).
+
+**What would reverse this.** Nothing edits the frozen file. A fault found in the frame builder or the analysis after the evaluation split exists is a dated entry here, and every figure it touches is then post hoc.
+
+**Effort up to the freeze.** Observed, hosted pilot, from the session logs: 1531.9 CPU-seconds, 13262 prompt tokens, 897 completion tokens, peak resident memory 7985.7 MB for the 7B file; 907.0 CPU-seconds, 13084 prompt tokens, 996 completion tokens, 4380.9 MB for the Phi file. Observed, campaign VM, first prompt layout: 1449.7 CPU-seconds in the one 7B session that closed its log. The VM decodes under the frozen layout were stopped before a session log was written, so their CPU-seconds were not recorded. No GPU, no paid call, no human label.
