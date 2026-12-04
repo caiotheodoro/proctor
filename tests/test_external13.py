@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -320,6 +321,8 @@ def test_pair_control_is_zero_for_an_arm_blind_to_the_call() -> None:
     perfect = x.predictions(sample, x.rules_literal)
     got = x.pair_control(sample, perfect)
     assert got["failed_only_flagged"] == 6 and got["p"] == 0.03125
+    # Six pairs in the right direction are not enough at the corrected level.
+    assert got["p"] > x.ALPHA / x.TESTS and not got["supported"]
     inverted = [[] if pred else [x._v("arg_mismatch")] for pred in perfect]
     assert x.pair_control(sample, inverted)["passed_only_flagged"] == 6
     assert not x.pair_control(sample, inverted)["supported"]
@@ -491,8 +494,10 @@ def _many(prefix: int, count: int) -> list:
     return rows
 
 
-def _write_arm(evidence: Path, name: str, sample: list, replies: list[str]) -> Path:
-    folder = evidence / "eval" / name
+def _write_arm(
+    evidence: Path, name: str, sample: list, replies: list[str], label: str = ""
+) -> Path:
+    folder = evidence / "eval" / (name + label)
     folder.mkdir(parents=True)
     path = folder / "completions.jsonl"
     path.write_text(
@@ -511,6 +516,7 @@ def _write_arm(evidence: Path, name: str, sample: list, replies: list[str]) -> P
             "system_sha256": hashlib.sha256(SYSTEM_13.encode()).hexdigest(),
             "version": "1.3.0",
         },
+        "sessions": [{"host": {"cpu": "a test"}}],
         "task_list_sha256": x.task_list_sha256(sample),
     }
     (folder / "manifest.json").write_text(json.dumps(manifest))
@@ -547,7 +553,11 @@ def test_a_model_arm_that_matches_the_checker_is_supported_on_every_test(evidenc
     name = x.MODEL_ARMS[0]
     _write_arm(evidence, name, sample, [_reply(trace["label"]) for _, trace in sample])
     card = x.build(evidence)
-    assert card["unmet"] == [f"model arm {x.MODEL_ARMS[1]}: no finished, pinned completions file"]
+    assert card["unmet"] == [
+        f"model arm {name}: no second-host decode of the first questions",
+        f"model arm {x.MODEL_ARMS[1]}: no finished, pinned completions file",
+    ]
+    assert card["models"][name]["second_host"] is None
     assert card["models"][name]["block"]["audit"]["total"] == 0
     for profile in x.PROFILES:
         test = card["tests"][f"h11_{name}_{profile}"]
@@ -569,6 +579,27 @@ def test_a_model_arm_that_flags_everything_is_reversed_and_fails_the_control(evi
     assert card["tests"][f"h11_{name}_enforce"]["verdict"] == "reversed"
     assert card["tests"][f"h12_{name}"]["supported"] is False
     assert card["tests"][f"h12_{name}"]["ties"] == 30
+
+
+def test_the_second_host_is_compared_string_for_string_and_by_prediction(evidence) -> None:
+    sample = x.matched_sample(x.load_frame("eval", evidence), x.EVAL_SAMPLE_SEED, x.EVAL_ITEMS)
+    name = x.MODEL_ARMS[0]
+    replies = [_reply(trace["label"]) for _, trace in sample]
+    _write_arm(evidence, name, sample, replies)
+    head = sample[: 2 * x.REDECODE_ITEMS]
+    again = replies[: len(head)]
+    # One reply reworded with the same prediction, one with another prediction.
+    again[0] = again[0].replace('"x"', '"y"')
+    again[1] = _reply("clean" if head[1][1]["label"] != "clean" else "wrong_tool")
+    _write_arm(evidence, name, head, again, x.SECOND_HOST)
+    got = x.second_host(evidence, name, sample, replies)
+    assert got["tasks"] == 2 * x.REDECODE_ITEMS == 30
+    assert got["identical_completions"] == 28 and got["same_prediction"] == 29
+    assert got["hosts"] == ["a test"]
+    # A second-host folder that holds the whole sample, or another prefix, does not count.
+    shutil.rmtree(evidence / "eval" / (name + x.SECOND_HOST))
+    _write_arm(evidence, name, sample[:10], replies[:10], x.SECOND_HOST)
+    assert x.second_host(evidence, name, sample, replies) is None
 
 
 @pytest.mark.parametrize(

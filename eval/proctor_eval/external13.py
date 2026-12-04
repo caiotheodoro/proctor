@@ -41,7 +41,10 @@ EVIDENCE = ROOT / "evidence" / "external13"
 CARD = ROOT / "EXTERNAL13_CARD.json"
 DEV_SAMPLE_SEED = 1301
 EVAL_SAMPLE_SEED = 7301
-EVAL_ITEMS = 60
+EVAL_ITEMS = 100
+# Questions each arm decodes a second time on another host. Read by no hypothesis.
+REDECODE_ITEMS = 15
+SECOND_HOST = "_host2"
 CLASSES = ("wrong_tool", "schema_break", "arg_mismatch")
 MODEL_PINS = {
     "ext_qwen7b_q4": {
@@ -368,6 +371,28 @@ def load_arm(folder: Path, name: str, sample: list[Row]) -> tuple[dict, list[str
     return manifest, [line["completion"] for line in lines]
 
 
+def second_host(evidence: Path, name: str, sample: list[Row], raws: list[str]) -> dict | None:
+    """The first `REDECODE_ITEMS` questions decoded again elsewhere, compared with the
+    registered completions string for string and prediction for prediction."""
+    head = sample[: 2 * REDECODE_ITEMS]
+    loaded = load_arm(evidence / "eval" / (name + SECOND_HOST), name, head)
+    if loaded is None:
+        return None
+    manifest, again = loaded
+    first = raws[: len(head)]
+    same_text = sum(1 for a, b in zip(first, again, strict=True) if a == b)
+    same_pred = sum(
+        1 for a, b in zip(first, again, strict=True) if parse_completion(a) == parse_completion(b)
+    )
+    return {
+        "hosts": sorted({session["host"]["cpu"] for session in manifest["sessions"]}),
+        "identical_completions": same_text,
+        "manifest": manifest,
+        "same_prediction": same_pred,
+        "tasks": len(head),
+    }
+
+
 def verdict(interval: dict[str, Any], p: float) -> str:
     """Both readings must agree: the percentile interval excludes 0 and the sign-flip p clears
     the corrected level. Anything else is `not_separated`."""
@@ -493,6 +518,9 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
             unmet.append(f"model arm {name}: no finished, pinned completions file")
             continue
         models[name], model_tests = model_block(name, *loaded, sample, cheap, dev_choice)
+        models[name]["second_host"] = second_host(evidence, name, sample, loaded[1])
+        if models[name]["second_host"] is None:
+            unmet.append(f"model arm {name}: no second-host decode of the first questions")
         tests.update(model_tests)
     return {
         "alpha": ALPHA,

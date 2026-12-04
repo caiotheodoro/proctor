@@ -37,6 +37,8 @@ from proctor_eval.external13 import (
     EVAL_SAMPLE_SEED,
     EVIDENCE,
     MODEL_PINS,
+    REDECODE_ITEMS,
+    SECOND_HOST,
     load_frame,
     matched_sample,
     task_list_sha256,
@@ -102,12 +104,17 @@ def main() -> None:
     args = parser.parse_args()
     if args.split == "eval" and args.limit_items:
         raise SystemExit("the evaluation sample is decoded whole")
+    if args.label and (args.split, args.label) != ("eval", SECOND_HOST):
+        raise SystemExit(f"the only labelled decode is the second host's, --label {SECOND_HOST}")
 
     import llama_cpp
 
     rows = load_frame(args.split, args.frame)
     if args.split == "eval":
-        sample = matched_sample(rows, EVAL_SAMPLE_SEED, EVAL_ITEMS)
+        # The second host decodes the first questions of the same list and nothing else.
+        sample = matched_sample(
+            rows, EVAL_SAMPLE_SEED, REDECODE_ITEMS if args.label else EVAL_ITEMS
+        )
     else:
         sample = matched_sample(rows, DEV_SAMPLE_SEED, args.limit_items or None)
     want = [trace["trace_id"] for _, trace in sample]

@@ -415,9 +415,9 @@ MUTANTS = [
     (
         "m48",
         SENS12,
-        "a 1.2 verdict counts as surviving when any one second reading agrees",
-        "and all(agree.values()),",
-        "and any(agree.values()),",
+        "the t interval is recorded as agreeing with the registered verdict whatever it says",
+        '"t_interval": readings["t_interval"]["outcome"] == want,',
+        '"t_interval": True,',
     ),
 ]
 
