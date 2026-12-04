@@ -23,6 +23,9 @@ jobs:
         arm: [ext_qwen7b_q4, ext_phi4mini_q4]
     runs-on: ubuntu-latest
     timeout-minutes: 330
+    env:
+      # The Makefile's path, for the steps that are not make targets.
+      PYTHONPATH: "${{ github.workspace }}/schema:${{ github.workspace }}/forge:${{ github.workspace }}/oracle:${{ github.workspace }}/eval:${{ github.workspace }}/baselines/schema_check:${{ github.workspace }}/baselines/judge:${{ github.workspace }}/model"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
