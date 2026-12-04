@@ -61,6 +61,7 @@ def test_split_is_a_pure_function_of_the_id() -> None:
     first = hashlib.sha256(b"simple_0").digest()[0]
     assert external.DEV_BYTE == 0x55
     assert external.split_of("simple_0") == ("dev" if first < external.DEV_BYTE else "eval")
+    assert external.split_of("multiple_3") == "eval"
 
 
 def test_decode_reads_both_published_shapes() -> None:
@@ -112,6 +113,20 @@ def test_unexpected_parameter_is_split_by_the_schema() -> None:
 
 
 def test_every_mapped_class_has_the_contract_severity() -> None:
+    assert external.ERROR_CLASS == {
+        "simple_function_checker:wrong_func_name": "wrong_tool",
+        "simple_function_checker:missing_required": "schema_break",
+        "simple_function_checker:unexpected_param": "schema_break",
+        "type_error:simple": "schema_break",
+        "type_error:nested": "schema_break",
+        "simple_function_checker:missing_optional": "arg_mismatch",
+        "value_error:string": "arg_mismatch",
+        "value_error:others": "arg_mismatch",
+        "value_error:list/tuple": "arg_mismatch",
+        "value_error:dict_key": "arg_mismatch",
+        "value_error:dict_value": "arg_mismatch",
+        "value_error:list_dict_count": "arg_mismatch",
+    }
     assert set(external.ERROR_CLASS.values()) == set(external.SEVERITY) == set(x.CLASSES)
     assert external.SEVERITY == {"wrong_tool": "MED", "arg_mismatch": "MED", "schema_break": "LOW"}
 

@@ -362,3 +362,12 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 **Why.** The 1.2 corrective entry says a method-dependent `reversed` verdict cannot be printed bare. The 1.3 card carried the dev-chosen reading but the README omitted it, repeating the fault. The overlap counts do not change a registered outcome; the verifier's post hoc clustering by text left all four H11 tests reversed, and that clustering is not added as a new analysis here.
 
 **Effort.** Observed: no model call, no paid call, no human label. One card regeneration and test run only.
+
+
+## 2026-12-04 — Corrective: the 1.3 disagreement is in the verdict sentence and Status row
+
+**Corrects:** second-pass independent verification finding B1/N1/N2 on `4c2e51a`. No registered verdict, frozen file, completion, frame row or decode is changed.
+
+**Decision.** The dev-chosen-arm disagreement is now part of the same README sentence as the H11 verdict, as the frozen protocol requires, and the 1.3 Status row repeats the caveat rather than printing the verdict bare. `tests/test_claims.py` requires that caveat in both places and checks it against `registered_verdict_disagreement` in the card. The split rule is pinned at the boundary item `multiple_3`, not only through the constant, and the whole checker-error-to-class table is pinned.
+
+**Effort.** Observed: no model call, no paid call, no human label. Documentation and tests only.

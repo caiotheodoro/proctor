@@ -852,6 +852,18 @@ def ext13_failures(passages: str, card: dict) -> list[str]:
     for phrase, holds in words.items():
         if phrase not in flat or not holds:
             failures.append(f"the card does not say: {phrase}")
+    caveat = (
+        "the registered dev-chosen-arm reading disagrees with the reversed verdict "
+        "on enforce for both files"
+    )
+    caveat_holds = all(
+        card["models"][arm]["against_dev_chosen_arm"]["enforce"]["registered_verdict_disagreement"]
+        for arm in (_Q7, _PHI)
+    )
+    if flat.count(caveat) < 2 or not caveat_holds:
+        failures.append(
+            "the enforce dev-chosen-arm caveat is missing, unpaired, or against the card"
+        )
     # A verdict stated twice, in the paragraph and in the row, must be right both times.
     for arm in (_Q7, _PHI):
         said = len(re.findall(rf"(?<!not )supported for `{arm}`", flat))
@@ -885,6 +897,7 @@ def test_protocol_1_3_passages_are_bound_to_their_card() -> None:
         ("in 40 of 100 pairs", "in 60 of 100 pairs"),
         ("finds 0 of the 150", "finds 150 of the 150"),
         ("is 0.51 [-0.21, 1.19]", "is 0.0 [-0.21, 1.19]"),
+        ("reading disagrees with the reversed verdict", "reading agrees with the reversed verdict"),
         ("41 evaluation questions", "0 evaluation questions"),
         ("is not supported for `ext_phi4mini_q4`, at", "is supported for `ext_phi4mini_q4`, at"),
     ],
