@@ -1,0 +1,72 @@
+{
+  "arm": "ext_phi4mini_q4",
+  "completions_sha256": "9328d6ef2f1b1537202d5d59a2c39be9c02cf6a341d4e1594e883151a9130eba",
+  "decoding": {
+    "max_tokens": 200,
+    "n_ctx": 4096,
+    "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+    "response_schema_sha256": "df780280de30cebabd2343f0442fc25dda1c99d3517817a5f6b7a402a26fc39e",
+    "sampler_seed": 0,
+    "temperature": 0.0
+  },
+  "effort": {
+    "completion_tokens": 8794,
+    "cpu_seconds": 5663.0,
+    "gpu": null,
+    "peak_rss_mb": 4418.1,
+    "prompt_tokens": 111980,
+    "sessions": 1,
+    "usd": 0,
+    "wall_seconds": 1575.5
+  },
+  "frame_sha256": {
+    "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+    "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+  },
+  "model": {
+    "file": "microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
+    "file_sha256": "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2",
+    "repo": "bartowski/microsoft_Phi-4-mini-instruct-GGUF",
+    "revision": "7ff82c2aaa4dde30121698a973765f39be5288c0"
+  },
+  "n": 200,
+  "prompt": {
+    "system_sha256": "ba36d5ce9d6055d5c8b20cb541d0d3333830a2313e640df8606a98cf0ec8067b",
+    "version": "1.3.0"
+  },
+  "protocol": "1.3",
+  "run": {
+    "github_repository": "caiotheodoro/proctor",
+    "github_run_attempt": "1",
+    "github_run_id": "47245187600",
+    "github_sha": "a05b9261083f2bef079a1bcd143ea0a0e19ed59d",
+    "github_workflow": "external13-decode",
+    "imageos": "ubuntu26",
+    "imageversion": "20261122.9.1",
+    "runner_arch": "X64",
+    "runner_os": "Linux"
+  },
+  "runtime": {
+    "llama_cpp_python": "0.3.38"
+  },
+  "sessions": [
+    {
+      "ended_utc": "2026-12-04T02:08:29Z",
+      "git_head": "a05b9261083f2bef079a1bcd143ea0a0e19ed59d",
+      "git_tree_dirty": false,
+      "host": {
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "logical_cpus": 4,
+        "machine": "x86_64",
+        "node_sha256_12": "689512023aad",
+        "python": "3.12.16",
+        "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43"
+      },
+      "started_utc": "2026-12-04T01:42:12Z",
+      "tasks": 200,
+      "threads": 4
+    }
+  ],
+  "split": "eval",
+  "task_list_sha256": "4e7108dc19219e8eb76247ebdef5d91fdc8fbbd8c5c91cb46e716302dc05fba5"
+}
