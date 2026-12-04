@@ -757,6 +757,29 @@ EXT13_BINDINGS = [
         ),
     ),
     (
+        rf"model minus `dev_frame_lookup` is {NUM} \[{NUM}, {NUM}\] for `{_Q7}` and {NUM} "
+        rf"\[{NUM}, {NUM}\] for `{_PHI}`",
+        (
+            f"models.{_Q7}.against_dev_chosen_arm.enforce.diff",
+            f"models.{_Q7}.against_dev_chosen_arm.enforce.lo",
+            f"models.{_Q7}.against_dev_chosen_arm.enforce.hi",
+            f"models.{_PHI}.against_dev_chosen_arm.enforce.diff",
+            f"models.{_PHI}.against_dev_chosen_arm.enforce.lo",
+            f"models.{_PHI}.against_dev_chosen_arm.enforce.hi",
+        ),
+    ),
+    (
+        rf"{NUM} evaluation questions have text identical to a development question, {NUM} of them "
+        rf"are in the matched sample, {NUM} texts repeat inside the evaluation frame, "
+        rf"and the sample has {NUM} distinct texts",
+        (
+            "question_text_duplicates.eval_items_matching_dev",
+            "question_text_duplicates.eval_items_matching_dev_in_sample",
+            "question_text_duplicates.eval_repeated_texts",
+            "question_text_duplicates.eval_sample_distinct_texts",
+        ),
+    ),
+    (
         rf"failed call alone in {NUM} of {NUM} pairs and the passed call alone in {NUM}",
         (
             f"tests.h12_{_Q7}.failed_only_flagged",
@@ -861,6 +884,8 @@ def test_protocol_1_3_passages_are_bound_to_their_card() -> None:
         ("loss 0.65 on audit", "loss 0.0 on audit"),
         ("in 40 of 100 pairs", "in 60 of 100 pairs"),
         ("finds 0 of the 150", "finds 150 of the 150"),
+        ("is 0.51 [-0.21, 1.19]", "is 0.0 [-0.21, 1.19]"),
+        ("41 evaluation questions", "0 evaluation questions"),
         ("is not supported for `ext_phi4mini_q4`, at", "is supported for `ext_phi4mini_q4`, at"),
     ],
 )

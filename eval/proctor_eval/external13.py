@@ -21,6 +21,7 @@ import hashlib
 import json
 import re
 import sys
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -474,9 +475,32 @@ def model_block(
         )
         descriptive["comparator"] = chosen
         descriptive["status"] = "descriptive; the comparator was picked on the development sample"
+        descriptive["registered_verdict_disagreement"] = (
+            test["verdict"] == "reversed" and descriptive["outcome"] != "above"
+        )
         block["against_dev_chosen_arm"][profile] = descriptive
     tests[f"h12_{name}"] = pair_control(sample, preds)
     return block, tests
+
+
+def question_text_duplicates(
+    dev_rows: list[Row], eval_rows: list[Row], sample: list[Row]
+) -> dict[str, int]:
+    """Post hoc split audit: exact question-text repetition across and inside the splits."""
+    dev_items = {item["item_id"]: item for item, _ in dev_rows}
+    eval_items = {item["item_id"]: item for item, _ in eval_rows}
+    dev_texts = {item["question"] for item in dev_items.values()}
+    matching_ids = {
+        item_id for item_id, item in eval_items.items() if item["question"] in dev_texts
+    }
+    sample_ids = {item["item_id"] for item, _ in sample}
+    eval_counts = Counter(item["question"] for item in eval_items.values())
+    return {
+        "eval_items_matching_dev": len(matching_ids),
+        "eval_items_matching_dev_in_sample": len(matching_ids & sample_ids),
+        "eval_repeated_texts": sum(1 for count in eval_counts.values() if count > 1),
+        "eval_sample_distinct_texts": len({item["question"] for item, _ in sample}),
+    }
 
 
 def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
@@ -542,6 +566,7 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
         "models": models,
         "post_hoc_to": ["1.0.0", "1.1.0", "1.2.0"],
         "protocol": PROTOCOL,
+        "question_text_duplicates": question_text_duplicates(dev_rows, eval_rows, sample),
         "dev_chosen_arm": {"frame": registered_frame, "sample": dev_choice},
         "sample": {
             "dev": {

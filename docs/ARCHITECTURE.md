@@ -92,6 +92,7 @@ The first population this repository did not write. No earlier module imports th
 ### Scoring another arm on the 1.3 rows
 
 ```sh
+export PYTHONPATH="$PWD/schema:$PWD/forge:$PWD/oracle:$PWD/eval:$PWD/baselines/schema_check:$PWD/baselines/judge:$PWD/model"
 uv run python -m proctor_eval.external13 dump --sample > prompts13.jsonl   # the registered sample: request, tool list and call per task
 uv run python -m proctor_eval.external13 dump > all13.jsonl                # every evaluation row
 # Write {"task_id": ..., "violations": [{"class": ..., "severity": ..., "call_index": 0}]} per row you ran.

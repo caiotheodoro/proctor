@@ -59,7 +59,8 @@ def test_split_is_a_pure_function_of_the_id() -> None:
     dev = sum(1 for i in ids if external.split_of(i) == "dev")
     assert 90 < dev < 180
     first = hashlib.sha256(b"simple_0").digest()[0]
-    assert external.split_of("simple_0") == ("dev" if first < 0x55 else "eval")
+    assert external.DEV_BYTE == 0x55
+    assert external.split_of("simple_0") == ("dev" if first < external.DEV_BYTE else "eval")
 
 
 def test_decode_reads_both_published_shapes() -> None:
@@ -94,6 +95,8 @@ def test_checker_verdict_maps_to_a_class_or_an_exclusion() -> None:
     assert external.label_of(row, c, TOOLS) == "wrong_tool"
     assert external.label_of({"error_type": "type_error:simple"}, c, TOOLS) == "schema_break"
     assert external.label_of({"error_type": "value_error:string"}, c, TOOLS) == "arg_mismatch"
+    missing = {"error_type": "simple_function_checker:missing_optional"}
+    assert external.label_of(missing, c, TOOLS) == "arg_mismatch"
     wrong_count = {"error_type": "simple_function_checker:wrong_count"}
     assert external.label_of(wrong_count, c, TOOLS).startswith("excluded:")
     assert external.label_of({"error_type": "new_kind"}, c, TOOLS) == "excluded:new_kind"

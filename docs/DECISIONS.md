@@ -351,3 +351,14 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 **Effort.** Observed, from the manifests. Hosted: 8902.0 CPU-seconds, 113332 prompt tokens, 7200 completion tokens, peak resident memory 8017.2 MB for the 7B file; 5663.0 CPU-seconds, 111980 and 8794 tokens, 4418.1 MB for the Phi file. Second host: 8000.0 CPU-seconds, 17103 and 1146 tokens for the 7B file; 7665.2 CPU-seconds, 16928 and 1385 tokens for the Phi file, on a machine under other load. No GPU, no paid call, no human label.
 
 **Open:** whether a stronger reader beats `rules_overlap` and `schema_only` here. Trigger: a decision entry that registers a new arm on these rows, with a human audit of a sample of the checker's labels, so that a disagreement with the key can be told from an error.
+
+
+## 2026-12-04 — Corrective: protocol 1.3 dev-chosen readings and split-text overlap are explicit
+
+**Corrects:** independent verification finding F1/F2/F3 on the first 1.3 result branch. No registered verdict, frozen file, completion, frame row or decode is changed; this is a disclosure and documentation correction only.
+
+**Decision.** The README's 1.3 paragraph now states, in the same passage as the H11 verdict, that the descriptive dev-chosen-arm reading on enforce includes zero for both model files even though the registered verdict is `reversed`. `EXTERNAL13_CARD.json` carries `registered_verdict_disagreement` beside each descriptive reading, and `tests/test_claims.py` binds the sentence to the card. The same paragraph discloses exact question-text overlap: 41 evaluation questions repeat a development-question text, 7 of them are in the matched sample, 44 texts repeat inside the evaluation frame, and the sample has 92 distinct texts. Those counts are computed in the card under `question_text_duplicates`; the split remains by item id as frozen, so they are a limitation, not a relabelling. `docs/ARCHITECTURE.md` now exports the same `PYTHONPATH` the Makefile exports before its outside-arm commands, because the documented commands otherwise fail with `ModuleNotFoundError`. Two tests now pin the split byte `0x55` and the `missing_optional` label mapping, closing the two validation-only mutation gaps the verifier demonstrated.
+
+**Why.** The 1.2 corrective entry says a method-dependent `reversed` verdict cannot be printed bare. The 1.3 card carried the dev-chosen reading but the README omitted it, repeating the fault. The overlap counts do not change a registered outcome; the verifier's post hoc clustering by text left all four H11 tests reversed, and that clustering is not added as a new analysis here.
+
+**Effort.** Observed: no model call, no paid call, no human label. One card regeneration and test run only.
