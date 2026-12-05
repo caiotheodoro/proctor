@@ -383,3 +383,13 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 **Alternatives rejected.** Drawing new BFCL tasks: that would make the result incomparable with the 1.3 loss without answering whether a stronger reader changes it. Picking the best cheap arm after the fact again. Treating the matched 50% failure rate as a natural prevalence. Editing protocol 1.3. Waiting for a second human reader and doing no audit at all: the one-reader limit is registered instead of hidden. Downloading a second large model: the design deliberately fixes one strong reader and two prompts rather than starting an unbounded sweep.
 
 **Open:** every model-arm and audit claim of protocol 1.4. Trigger: the two full pinned completions files and the 50 hand labels exist, and `EXTERNAL14_CARD.json` is rebuilt.
+
+## 2026-12-05 — Protocol 1.4 audit deviation: the reader is an agent, not a human
+
+**Decision.** The 50-row audit is performed manually row by row by the implementation agent, not by a human reader. This is a deviation from `docs/PRE-REGISTRATION-1.4.md`, which registers one human reader. The registered human-audit claim stays unmet. The agent audit is post hoc descriptive evidence only: it does not replace checker gold labels, does not satisfy the registered audit requirement, and must be described as agent-generated wherever reported. The blinding, deterministic sample, label schema, agreement statistics and audited-subset rescore are unchanged. Audit labels are still written before any protocol 1.4 completion is inspected or scored.
+
+**Rationale.** The round is cloud-only and no human reader is available to the implementation agent. Fabricating a human label would be worse than narrowing the evidence. An agent row-by-row audit still checks whether checker labels are obviously implausible, but it is not independent human validation and may share the implementer's interpretation errors.
+
+**Evidence.** This entry is dated before `evidence/external14/audit/labels.jsonl` exists and before any 14B completion has been read. `docs/PRE-REGISTRATION-1.4.md` is not edited.
+
+**Alternatives rejected.** Calling the agent a human reader. Dropping the audit entirely. Using a model as a second reader and calling it independent human evidence.
