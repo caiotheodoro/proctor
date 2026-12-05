@@ -167,7 +167,10 @@ def test_agreement_counts_exact_binary_confusion_and_kappa() -> None:
     ]
     got = audit14.agreement_block(joined)
     assert got["rows"] == 5 and got["unclear"] == 1
-    assert got["agreement_exact"] == {"agree": 2, "clear": 4, "rate": 0.5}
+    assert got["agreement_exact"]["agree"] == 2
+    assert got["agreement_exact"]["clear"] == 4
+    assert got["agreement_exact"]["rate"] == 0.5
+    assert got["agreement_exact"]["wilson95"]["lo"] < 0.5 < got["agreement_exact"]["wilson95"]["hi"]
     assert got["agreement_failed_vs_clean"]["agree"] == 2
     assert got["confusion_checker_then_audit"]["schema_break"] == {"clean": 1}
     assert got["kappa_exact"] is not None

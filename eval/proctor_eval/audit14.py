@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import statistics
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -131,6 +132,17 @@ def _kappa(labels_left: list[str], labels_right: list[str]) -> float | None:
     return round((observed - expected) / (1 - expected), 6)
 
 
+def wilson_interval(k: int, n: int, level: float = 0.95) -> dict[str, float] | None:
+    """Wilson score interval for a binomial proportion, None for an empty denominator."""
+    if n == 0:
+        return None
+    z = statistics.NormalDist().inv_cdf((1 + level) / 2)
+    p = k / n
+    center = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / (1 + z * z / n)
+    return {"hi": round(center + half, 6), "lo": round(center - half, 6), "n": n}
+
+
 def agreement_block(joined: list[dict[str, Any]]) -> dict[str, Any]:
     """Checker-versus-human agreement. `unclear` is counted and excluded from agreement rates."""
     clear = [row for row in joined if row["audit_label"] != "unclear"]
@@ -156,6 +168,7 @@ def agreement_block(joined: list[dict[str, Any]]) -> dict[str, Any]:
             "agree": sum(exact),
             "clear": len(clear),
             "rate": round(sum(exact) / len(clear), 6) if clear else None,
+            "wilson95": wilson_interval(sum(exact), len(clear)),
         },
         "agreement_failed_vs_clean": {
             "agree": sum(binary),

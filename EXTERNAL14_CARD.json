@@ -4,7 +4,12 @@
     "agreement_exact": {
       "agree": 39,
       "clear": 47,
-      "rate": 0.829787
+      "rate": 0.829787,
+      "wilson95": {
+        "hi": 0.911136,
+        "lo": 0.698602,
+        "n": 47
+      }
     },
     "agreement_failed_vs_clean": {
       "agree": 41,
