@@ -408,6 +408,18 @@ def published(card: dict[str, Any]) -> dict[str, Any]:
             out[f"{name}_{profile}_balanced"] = round(block["balanced_sample"][profile]["mean"], 4)
     for name, block in card["models"].items():
         out[f"{name}_parse_misses"] = block["parse_misses"]
+        effort = block["manifest"].get("effort", {})
+        for key in (
+            "completion_tokens",
+            "cpu_seconds",
+            "gpu",
+            "peak_rss_mb",
+            "prompt_tokens",
+            "usd",
+            "wall_seconds",
+        ):
+            if key in effort:
+                out[f"{name}_{key}"] = effort[key]
         for profile in PROFILES:
             out[f"{name}_{profile}_weighted"] = round(
                 block["prevalence_weighted"][profile]["mean"], 4
