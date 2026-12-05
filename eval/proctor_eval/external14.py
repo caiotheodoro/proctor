@@ -289,6 +289,33 @@ def model_block(
     return block, tests, preds
 
 
+def hosted_reproduction(
+    evidence: Path, name: str, rows: list[Row], raws: list[str]
+) -> dict[str, Any] | None:
+    """Compare a descriptive hosted artifact with the registered VM completions.
+
+    The hosted folder is `<arm>_hosted`; its internal manifest still names `<arm>`. No
+    hypothesis reads this block.
+    """
+    loaded = load_arm(evidence / "eval" / (name + "_hosted"), name, rows)
+    if loaded is None:
+        return None
+    manifest, again = loaded
+    return {
+        "identical_completions": sum(
+            1 for left, right in zip(raws, again, strict=True) if left == right
+        ),
+        "manifest": manifest,
+        "same_prediction": sum(
+            1
+            for left, right in zip(raws, again, strict=True)
+            if parse_completion(left) == parse_completion(right)
+        ),
+        "status": "descriptive hosted reproduction; not the registered VM evidence",
+        "tasks": len(rows),
+    }
+
+
 def prompt_comparison(
     rows: list[Row], preds_by_arm: dict[str, list[list[Violation]]], frame: dict[str, Any]
 ) -> dict[str, Any] | None:
@@ -371,6 +398,7 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
         models[name], model_tests, preds_by_arm[name] = model_block(
             name, loaded[0], loaded[1], rows, comparator_preds, frame
         )
+        models[name]["hosted_reproduction"] = hosted_reproduction(evidence, name, rows, loaded[1])
         tests.update(model_tests)
     audit, joined, audit_unmet = read_audit(evidence, rows)
     if audit_unmet:

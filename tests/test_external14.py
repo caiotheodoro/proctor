@@ -267,6 +267,35 @@ def test_a_perfect_prompt_arm_is_supported_against_both_fixed_comparators(
     assert control["supported"] is True
 
 
+def test_hosted_reproduction_counts_text_and_prediction_agreement(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(z, "RESAMPLES", 400)
+    monkeypatch.setattr(robust, "RESAMPLES", 400)
+    rows = z.sample()
+    name = "ext14_qwen14b_q4_p14"
+    perfect = [_reply(trace["label"]) for _, trace in rows]
+    _write_arm(tmp_path, name, rows, perfect)
+    hosted = list(perfect)
+    hosted[0] = '{"violations": []}' if hosted[0] != '{"violations": []}' else _reply("wrong_tool")
+    moved = tmp_path / "eval" / name
+    target = tmp_path / "eval" / (name + "_hosted")
+    target.mkdir(parents=True)
+    for file in moved.iterdir():
+        (target / file.name).write_text(file.read_text())
+    lines = [json.loads(line) for line in (target / "completions.jsonl").read_text().splitlines()]
+    lines[0]["completion"] = hosted[0]
+    (target / "completions.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+    manifest = json.loads((target / "manifest.json").read_text())
+    manifest["completions_sha256"] = hashlib.sha256(
+        (target / "completions.jsonl").read_bytes()
+    ).hexdigest()
+    (target / "manifest.json").write_text(json.dumps(manifest))
+    card = z.build(tmp_path)
+    got = card["models"][name]["hosted_reproduction"]
+    assert got["identical_completions"] == len(rows) - 1
+    assert got["tasks"] == len(rows)
+    assert "not the registered" in got["status"]
+
+
 def test_prompt_comparison_is_descriptive_signed_and_uncorrected(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(z, "RESAMPLES", 400)
     monkeypatch.setattr(robust, "RESAMPLES", 400)
