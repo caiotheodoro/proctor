@@ -1007,10 +1007,6 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
             bound.add(text.lstrip("-"))
             if float(text) != round(_lookup(card, key), 6):
                 failures.append(f"{text} is not {key}")
-    failures += [
-        f"{number} is bound to no key of EXTERNAL14_CARD.json"
-        for number in sorted(measurement_numbers(passages) - bound - EXT14_PLAIN)
-    ]
     required_phrases = (
         "post hoc",
         "`EXTERNAL14_CARD.json`",
@@ -1068,6 +1064,10 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
             bound.add(str(control["passed_only_flagged"]))
     if not any("registered human audit" in item for item in card["unmet"]):
         failures.append("the card no longer records the human-audit deviation as unmet")
+    failures += [
+        f"{number} is bound to no key of EXTERNAL14_CARD.json"
+        for number in sorted(measurement_numbers(passages) - bound - EXT14_PLAIN)
+    ]
     return failures
 
 

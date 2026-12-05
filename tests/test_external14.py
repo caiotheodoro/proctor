@@ -710,7 +710,7 @@ def test_corrective_wording_is_checkpointed_file_blinded_and_hosted_descriptive(
         for line in readme.splitlines()
         if line.startswith("**Protocol 1.4, post hoc with respect")
     )
-    assert "in-progress exact-prefix checkpoint" in passage
+    assert "first prompt arm is complete and the second is in progress" in passage
     assert "file-blinded checker-label audit" in passage
     assert "are re-read by one pinned" not in passage
     workflow = (ROOT / ".github" / "workflows" / "external14-decode.yml").read_text()

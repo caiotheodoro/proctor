@@ -1,0 +1,134 @@
+{
+  "arm": "ext14_qwen14b_q4_p13",
+  "completions_sha256": "f23bd3de04371f828db6c2fc934af9709c8df44f5f924d29cca0c6339141cd74",
+  "decoding": {
+    "max_tokens": 200,
+    "n_ctx": 4096,
+    "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+    "response_schema_sha256": "df780280de30cebabd2343f0442fc25dda1c99d3517817a5f6b7a402a26fc39e",
+    "sampler_seed": 0,
+    "temperature": 0.0,
+    "threads": 3
+  },
+  "effort": {
+    "completion_tokens": 8139,
+    "cpu_seconds": 33814.9,
+    "gpu": null,
+    "peak_rss_mb": 15708.9,
+    "prompt_tokens": 111400,
+    "sessions": 2,
+    "unlogged_rows": 4,
+    "usd": 0,
+    "wall_seconds": 8281.7
+  },
+  "effort_reconciliation": {
+    "completion_rows": 200,
+    "out_of_range_session_indices": [],
+    "overlapping_session_indices": [],
+    "session_tasks_logged": 196,
+    "sessions": 2,
+    "status": "explicit; listed completion rows are outside closed sessions and excluded from effort sums",
+    "unknown_session_start_indices": [],
+    "unlogged_positions": [
+      37,
+      38,
+      39,
+      40
+    ],
+    "unlogged_rows": 4,
+    "unlogged_task_ids": [
+      "simple_392|meta-llama_Llama-3.2-3B-Instruct-FC",
+      "simple_392|google_gemma-3-1b-it",
+      "simple_69|google_gemma-3-4b-it",
+      "simple_69|claude-3-5-haiku-20241022"
+    ]
+  },
+  "evidence_role": "registered_vm",
+  "frame_sha256": {
+    "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+    "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+  },
+  "model": {
+    "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+    "file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+    "repo": "bartowski/Qwen2.5-14B-Instruct-GGUF",
+    "revision": "05244aa5d871c661c80082a15d3bce44714d068d"
+  },
+  "model_file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+  "n": 200,
+  "prompt": {
+    "id": "p13_rationale",
+    "system_sha256": "ba36d5ce9d6055d5c8b20cb541d0d3333830a2313e640df8606a98cf0ec8067b",
+    "version": "1.3.0"
+  },
+  "protocol": "1.4",
+  "run": {
+    "github_repository": null,
+    "github_run_attempt": null,
+    "github_run_id": null,
+    "github_sha": null,
+    "github_workflow": null,
+    "imageos": null,
+    "imageversion": null,
+    "runner_arch": null,
+    "runner_os": null
+  },
+  "runtime": {
+    "llama_cpp_python": "0.3.38"
+  },
+  "sessions": [
+    {
+      "completion_tokens": 1444,
+      "cpu_seconds": 6084.7,
+      "ended_utc": "2026-12-05T16:27:46Z",
+      "frame_sha256": {
+        "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+        "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+      },
+      "git_head": "70be587ba11e6a6fb2e55098c46eba5b71d6171a",
+      "git_tree_dirty": false,
+      "host": {
+        "cpu": "Intel(R) Xeon(R) Processor",
+        "logical_cpus": 8,
+        "machine": "x86_64",
+        "node_sha256_12": "7a9acb691b87",
+        "python": "3.12.16",
+        "system": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35"
+      },
+      "peak_rss_mb": 15708.9,
+      "prompt_tokens": 20883,
+      "started_utc": "2026-12-05T16:02:31Z",
+      "tasks": 36,
+      "threads": 3,
+      "wall_seconds": 1505.0
+    },
+    {
+      "completion_tokens": 6695,
+      "cpu_seconds": 27730.2,
+      "ended_utc": "2026-12-05T18:35:30Z",
+      "frame_sha256": {
+        "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+        "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+      },
+      "git_head": "2eb5727522367579bd62cf907eab37523e7d0e80",
+      "git_tree_dirty": true,
+      "host": {
+        "cpu": "Intel(R) Xeon(R) Processor",
+        "logical_cpus": 8,
+        "machine": "x86_64",
+        "node_sha256_12": "7a9acb691b87",
+        "python": "3.12.16",
+        "system": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35"
+      },
+      "niceness": 19,
+      "peak_rss_mb": 15674.3,
+      "prompt_tokens": 90517,
+      "started_utc": "2026-12-05T16:42:25Z",
+      "tasks": 160,
+      "threads": 3,
+      "wall_seconds": 6776.7
+    }
+  ],
+  "split": "eval",
+  "task_list_sha256": "4e7108dc19219e8eb76247ebdef5d91fdc8fbbd8c5c91cb46e716302dc05fba5"
+}
