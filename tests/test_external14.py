@@ -267,6 +267,38 @@ def test_a_perfect_prompt_arm_is_supported_against_both_fixed_comparators(
     assert control["supported"] is True
 
 
+def test_card_surfaces_an_exact_partial_checkpoint_without_scoring_it(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr(z, "RESAMPLES", 400)
+    monkeypatch.setattr(robust, "RESAMPLES", 400)
+    rows = z.sample()
+    name = "ext14_qwen14b_q4_p14"
+    folder = _write_arm(tmp_path, name, rows, [_reply(trace["label"]) for _, trace in rows])
+    (folder / "manifest.json").unlink()
+    (folder / "sessions.jsonl").write_text(
+        json.dumps(
+            {
+                "completion_tokens": 7,
+                "cpu_seconds": 11.5,
+                "peak_rss_mb": 100.0,
+                "prompt_tokens": 70,
+                "tasks": 199,
+            }
+        )
+        + "\n"
+    )
+    card = z.build(tmp_path)
+    got = card["checkpoints"][name]
+    assert got["rows"] == 200 and got["exact_prefix"] is True
+    assert got["rows_not_in_closed_sessions"] == 1
+    assert got["cpu_seconds_logged"] == 11.5
+    assert name not in card["models"] and not any(
+        key.startswith(f"h13_{name}") for key in card["tests"]
+    )
+    assert "not a result" in got["status"]
+
+
 def test_hosted_reproduction_counts_text_and_prediction_agreement(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(z, "RESAMPLES", 400)
     monkeypatch.setattr(robust, "RESAMPLES", 400)

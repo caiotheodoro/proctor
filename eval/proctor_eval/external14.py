@@ -289,6 +289,45 @@ def model_block(
     return block, tests, preds
 
 
+def checkpoint_block(folder: Path, rows: list[Row]) -> dict[str, Any] | None:
+    """A partial exact-prefix checkpoint, surfaced so it cannot be mistaken for a result."""
+    completions = folder / "completions.jsonl"
+    manifest = folder / "manifest.json"
+    if manifest.is_file() or not completions.is_file():
+        return None
+    try:
+        lines = [json.loads(line) for line in completions.read_text().splitlines() if line.strip()]
+    except ValueError:
+        return {"status": "invalid checkpoint: malformed JSONL; not a result and not scored"}
+    ids = [line.get("task_id") for line in lines]
+    want = [trace["trace_id"] for _, trace in rows]
+    sessions_path = folder / "sessions.jsonl"
+    sessions = []
+    if sessions_path.is_file():
+        sessions = [
+            json.loads(line) for line in sessions_path.read_text().splitlines() if line.strip()
+        ]
+    closed_tasks = sum(int(item.get("tasks", 0)) for item in sessions)
+    exact = ids == want[: len(ids)]
+    return {
+        "all_completion_strings": all(isinstance(line.get("completion"), str) for line in lines),
+        "completions_sha256": sha256_of(completions),
+        "cpu_seconds_logged": round(sum(float(item.get("cpu_seconds", 0)) for item in sessions), 1),
+        "exact_prefix": exact,
+        "peak_rss_mb_logged": max(
+            (float(item.get("peak_rss_mb", 0)) for item in sessions), default=None
+        ),
+        "prompt_tokens_logged": sum(int(item.get("prompt_tokens", 0)) for item in sessions),
+        "completion_tokens_logged": sum(int(item.get("completion_tokens", 0)) for item in sessions),
+        "registered_rows": len(rows),
+        "rows": len(lines),
+        "rows_not_in_closed_sessions": len(lines) - closed_tasks,
+        "sessions": len(sessions),
+        "status": "checkpoint only; not a result and not scored",
+        "unique_task_ids": len(set(ids)) == len(ids),
+    }
+
+
 def hosted_reproduction(
     evidence: Path, name: str, rows: list[Row], raws: list[str]
 ) -> dict[str, Any] | None:
@@ -386,6 +425,7 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
                 for profile in PROFILES
             },
         }
+    checkpoints: dict[str, Any] = {}
     models: dict[str, Any] = {}
     preds_by_arm: dict[str, list[list[Violation]]] = {}
     tests: dict[str, Any] = {}
@@ -394,6 +434,9 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
         loaded = load_arm(evidence / "eval" / name, name, rows)
         if loaded is None:
             unmet.append(f"model arm {name}: no finished, pinned completions file")
+            partial = checkpoint_block(evidence / "eval" / name, rows)
+            if partial is not None:
+                checkpoints[name] = partial
             continue
         models[name], model_tests, preds_by_arm[name] = model_block(
             name, loaded[0], loaded[1], rows, comparator_preds, frame
@@ -409,6 +452,7 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
     card: dict[str, Any] = {
         "alpha": ALPHA,
         "audit": audit,
+        "checkpoints": checkpoints,
         "audit_scoring": audit_scoring,
         "comparators": comparator_blocks,
         "frame": {

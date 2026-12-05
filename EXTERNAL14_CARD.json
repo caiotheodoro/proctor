@@ -93,6 +93,23 @@
     },
     "status": "descriptive; no hypothesis reads it and unclear rows are excluded"
   },
+  "checkpoints": {
+    "ext14_qwen14b_q4_p13": {
+      "all_completion_strings": true,
+      "completion_tokens_logged": 1444,
+      "completions_sha256": "536a6dbeaf21d3c7310528b484e916debf805b8497dae457be9f6204cb08d985",
+      "cpu_seconds_logged": 6084.7,
+      "exact_prefix": true,
+      "peak_rss_mb_logged": 15708.9,
+      "prompt_tokens_logged": 20883,
+      "registered_rows": 200,
+      "rows": 40,
+      "rows_not_in_closed_sessions": 4,
+      "sessions": 1,
+      "status": "checkpoint only; not a result and not scored",
+      "unique_task_ids": true
+    }
+  },
   "comparators": {
     "flag_nothing": {
       "balanced_sample": {
