@@ -1025,7 +1025,47 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
         if "**Open:** H13 and H14" not in flat:
             failures.append("the model arms are absent and the README does not say Open")
     else:
-        failures.append("model-arm wording is not implemented yet")
+        h13 = [key for key in card["tests"] if key.startswith("h13_")]
+        counts = {
+            verdict: sum(card["tests"][key]["verdict"] == verdict for key in h13)
+            for verdict in ("supported", "reversed", "not_separated")
+        }
+        phrase = (
+            f"H13 is supported in {counts['supported']} of {len(h13)} comparisons, "
+            f"reversed in {counts['reversed']}, and not separated in {counts['not_separated']}"
+        )
+        if phrase not in flat:
+            failures.append(f"missing card-bound H13 summary: {phrase}")
+        bound.update(str(len(h13)))
+        bound.update(str(counts[key]) for key in counts)
+        for arm in card["models"]:
+            loss_pattern = (
+                rf"`{arm}` weighted mean {NUM} on audit and {NUM} on enforce with {NUM} "
+                rf"parse misses"
+            )
+            match = re.search(loss_pattern, flat)
+            if match is None:
+                failures.append(f"sentence not found: {loss_pattern}")
+            else:
+                keys = (
+                    f"models.{arm}.prevalence_weighted.audit.mean",
+                    f"models.{arm}.prevalence_weighted.enforce.mean",
+                    f"models.{arm}.parse_misses",
+                )
+                for text, key in zip(match.groups(), keys, strict=True):
+                    bound.add(text.lstrip("-"))
+                    if float(text) != round(_lookup(card, key), 6):
+                        failures.append(f"{text} is not {key}")
+            control = card["tests"][f"h14_{arm}"]
+            wording = "supported" if control["supported"] else "not supported"
+            h14_phrase = (
+                f"H14 is {wording} for `{arm}` at {control['failed_only_flagged']} "
+                f"failed-only and {control['passed_only_flagged']} passed-only"
+            )
+            if h14_phrase not in flat:
+                failures.append(f"missing card-bound H14 sentence: {h14_phrase}")
+            bound.add(str(control["failed_only_flagged"]))
+            bound.add(str(control["passed_only_flagged"]))
     if not any("registered human audit" in item for item in card["unmet"]):
         failures.append("the card no longer records the human-audit deviation as unmet")
     return failures
