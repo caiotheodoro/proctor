@@ -200,12 +200,15 @@ def comparison_test(
     return test
 
 
-def reconcile_sessions(task_ids: list[str], logs: list[dict[str, Any]], arm: str) -> dict[str, Any]:
+def reconcile_sessions(
+    task_ids: list[str], logs: list[dict[str, Any]], arm: str, allow_legacy: bool = True
+) -> dict[str, Any]:
     """Mechanical coverage of completion rows by closed session records.
 
     Sessions written before the corrective enforcement did not carry their start row. The two
-    p13 legacy starts above are the already-disclosed checkpoint facts; any other session
-    without a start index makes the accounting incomplete rather than being guessed.
+    p13 legacy starts above are the already-disclosed checkpoint facts for registered VM
+    evidence only; hosted evidence never inherits them. Any other session without a start
+    index makes the accounting incomplete rather than being guessed.
     """
     covered: set[int] = set()
     unknown: list[int] = []
@@ -219,7 +222,7 @@ def reconcile_sessions(task_ids: list[str], logs: list[dict[str, Any]], arm: str
             count = 0
         logged_tasks += count
         start = log.get("start_task_index")
-        if start is None:
+        if start is None and allow_legacy:
             start = LEGACY_SESSION_STARTS.get(arm, {}).get(index)
         try:
             start = int(start) if start is not None else None
@@ -296,10 +299,14 @@ def _effort_bound(
 
 
 def _session_provenance_bound(
-    sessions: list[dict[str, Any]], arm: str, threads: int, task_ids: list[str]
+    sessions: list[dict[str, Any]],
+    arm: str,
+    threads: int,
+    task_ids: list[str],
+    allow_legacy: bool = True,
 ) -> bool:
-    """Session metadata binding; only the two disclosed legacy p13 sessions may predate it."""
-    legacy_missing = 2 if arm == "ext14_qwen14b_q4_p13" else 0
+    """Session metadata binding; only registered VM p13 may use the two legacy waivers."""
+    legacy_missing = 2 if allow_legacy and arm == "ext14_qwen14b_q4_p13" else 0
     required = (
         "decoding",
         "end_task_index_exclusive",
@@ -370,9 +377,10 @@ def _load_bound_arm(
     ids = [line.get("task_id") for line in lines]
     sessions = manifest.get("sessions")
     recon = manifest.get("effort_reconciliation")
+    allow_legacy = role == REGISTERED_EVIDENCE_ROLE
     recon_ok = False
     if isinstance(sessions, list) and isinstance(recon, dict):
-        expected = reconcile_sessions(ids, sessions, name)
+        expected = reconcile_sessions(ids, sessions, name, allow_legacy=allow_legacy)
         recon_ok = (
             bool(sessions)
             and reconciliation_is_explicit(expected)
@@ -390,7 +398,8 @@ def _load_bound_arm(
         manifest.get("prompt", {}).get("system_sha256") == system_sha(prompt["system"]),
         manifest.get("decoding", {}).get("response_schema_sha256") == schema_sha(prompt["schema"]),
         _decoding_bound(manifest.get("decoding", {}), threads),
-        isinstance(sessions, list) and _session_provenance_bound(sessions, name, threads, ids),
+        isinstance(sessions, list)
+        and _session_provenance_bound(sessions, name, threads, ids, allow_legacy=allow_legacy),
         _effort_bound(
             manifest.get("effort", {}), sessions, recon if isinstance(recon, dict) else {}
         ),
@@ -699,10 +708,10 @@ def hosted_archive_accounting(evidence: Path) -> dict[str, Any] | None:
         "artifacts": artifacts,
         "binding_correction_commit": HOSTED_BINDING_CORRECTION_COMMIT,
         "status": (
-            "legacy hosted artifacts archived but unadmitted: the workflow finished before "
-            "corrective provenance enforcement, so they are not strict hosted reproductions, "
-            "are not registered VM evidence, are not scored, and the p14 artifact does not "
-            "complete the registered VM p14 arm"
+            "legacy hosted artifacts archived but unadmitted: they were produced from a "
+            "checkout that predates corrective provenance enforcement, so they are not strict "
+            "hosted reproductions, are not registered VM evidence, are not scored, and the "
+            "p14 artifact does not complete the registered VM p14 arm"
         ),
         "trigger_commit": HOSTED_ARCHIVE_TRIGGER_COMMIT,
         "workflow_run_id": HOSTED_ARCHIVE_RUN_ID,

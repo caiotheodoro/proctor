@@ -80,6 +80,17 @@
       },
       "exact_label_rows": 33
     },
+    "ext14_qwen14b_q4_p14": {
+      "audit": {
+        "mean": 2.319149,
+        "total": 109.0
+      },
+      "enforce": {
+        "mean": 1.893617,
+        "total": 89.0
+      },
+      "exact_label_rows": 32
+    },
     "flag_nothing": {
       "audit": {
         "mean": 4.255319,
@@ -279,7 +290,7 @@
       }
     },
     "binding_correction_commit": "2eb5727522367579bd62cf907eab37523e7d0e80",
-    "status": "legacy hosted artifacts archived but unadmitted: the workflow finished before corrective provenance enforcement, so they are not strict hosted reproductions, are not registered VM evidence, are not scored, and the p14 artifact does not complete the registered VM p14 arm",
+    "status": "legacy hosted artifacts archived but unadmitted: they were produced from a checkout that predates corrective provenance enforcement, so they are not strict hosted reproductions, are not registered VM evidence, are not scored, and the p14 artifact does not complete the registered VM p14 arm",
     "trigger_commit": "f5130bc5d9902ec9dae2cc4c18369efccc20aeab",
     "workflow_run_id": 47540116665,
     "workflow_url": "https://github.com/caiotheodoro/proctor/actions/runs/47540116665"
@@ -322,8 +333,128 @@
       },
       "distinct_completions": 178,
       "effort_scope": "closed-session effort only; excludes rows outside closed sessions and any unlogged duplicate/abortive writer work; not total inference effort",
-      "hosted_reproduction": null,
-      "hosted_reproduction_status": "no strict hosted artifact admitted; null does not mean no hosted measurement occurred, and hosted_run_accounting records any archived legacy artifacts",
+      "hosted_reproduction": {
+        "identical_completions": 118,
+        "manifest": {
+          "arm": "ext14_qwen14b_q4_p13",
+          "completions_sha256": "1c6c9ecc10b2c32c58b651a3e893f9b8e08cf9b964b028e81ff812a34d8def04",
+          "decoding": {
+            "max_tokens": 200,
+            "n_ctx": 4096,
+            "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+            "response_schema_sha256": "df780280de30cebabd2343f0442fc25dda1c99d3517817a5f6b7a402a26fc39e",
+            "sampler_seed": 0,
+            "temperature": 0.0,
+            "threads": 4
+          },
+          "effort": {
+            "completion_tokens": 8202,
+            "cpu_seconds": 19689.0,
+            "gpu": null,
+            "peak_rss_mb": 14514.5,
+            "prompt_tokens": 113332,
+            "sessions": 1,
+            "unlogged_rows": 0,
+            "usd": 0,
+            "wall_seconds": 5270.4
+          },
+          "effort_reconciliation": {
+            "completion_rows": 200,
+            "out_of_range_session_indices": [],
+            "overlapping_session_indices": [],
+            "session_tasks_logged": 200,
+            "sessions": 1,
+            "status": "closed; every completion row is in a logged session",
+            "unknown_session_start_indices": [],
+            "unlogged_positions": [],
+            "unlogged_rows": 0,
+            "unlogged_task_ids": []
+          },
+          "evidence_role": "descriptive_hosted_reproduction",
+          "frame_sha256": {
+            "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+            "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+          },
+          "model": {
+            "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+            "file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+            "repo": "bartowski/Qwen2.5-14B-Instruct-GGUF",
+            "revision": "05244aa5d871c661c80082a15d3bce44714d068d"
+          },
+          "model_file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+          "n": 200,
+          "prompt": {
+            "id": "p13_rationale",
+            "system_sha256": "ba36d5ce9d6055d5c8b20cb541d0d3333830a2313e640df8606a98cf0ec8067b",
+            "version": "1.3.0"
+          },
+          "protocol": "1.4",
+          "run": {
+            "github_repository": "caiotheodoro/proctor",
+            "github_run_attempt": "1",
+            "github_run_id": "47560403738",
+            "github_sha": "2eb5727522367579bd62cf907eab37523e7d0e80",
+            "github_workflow": "external14-decode",
+            "imageos": "ubuntu26",
+            "imageversion": "20261129.15.1",
+            "runner_arch": "X64",
+            "runner_os": "Linux"
+          },
+          "runtime": {
+            "llama_cpp_python": "0.3.38"
+          },
+          "sessions": [
+            {
+              "completion_tokens": 8202,
+              "cpu_seconds": 19689.0,
+              "decoding": {
+                "max_tokens": 200,
+                "n_ctx": 4096,
+                "sampler_seed": 0,
+                "temperature": 0.0,
+                "threads": 4
+              },
+              "end_task_index_exclusive": 200,
+              "ended_utc": "2026-12-05T21:06:56Z",
+              "first_task_id": "simple_255|meta-llama_Llama-3.2-3B-Instruct-FC",
+              "frame_sha256": {
+                "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+                "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+              },
+              "git_head": "2eb5727522367579bd62cf907eab37523e7d0e80",
+              "git_head_end": "2eb5727522367579bd62cf907eab37523e7d0e80",
+              "git_head_start": "2eb5727522367579bd62cf907eab37523e7d0e80",
+              "git_tree_dirty": false,
+              "git_tree_dirty_end": false,
+              "git_tree_dirty_start": false,
+              "host": {
+                "cpu": "AMD EPYC 9V74 80-Core Processor",
+                "logical_cpus": 4,
+                "machine": "x86_64",
+                "node_sha256_12": "103dcc4d7efa",
+                "python": "3.12.16",
+                "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43"
+              },
+              "last_task_id": "simple_370|claude-3-5-haiku-20241022",
+              "model_file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+              "niceness": 0,
+              "peak_rss_mb": 14514.5,
+              "prompt_tokens": 113332,
+              "start_task_index": 0,
+              "started_utc": "2026-12-05T19:38:59Z",
+              "tasks": 200,
+              "threads": 4,
+              "wall_seconds": 5270.4
+            }
+          ],
+          "split": "eval",
+          "task_list_sha256": "4e7108dc19219e8eb76247ebdef5d91fdc8fbbd8c5c91cb46e716302dc05fba5"
+        },
+        "same_prediction": 184,
+        "status": "descriptive hosted reproduction; not the registered VM evidence",
+        "tasks": 200
+      },
+      "hosted_reproduction_status": "strict descriptive hosted reproduction admitted",
       "manifest": {
         "arm": "ext14_qwen14b_q4_p13",
         "completions_sha256": "f23bd3de04371f828db6c2fc934af9709c8df44f5f924d29cca0c6339141cd74",
@@ -472,6 +603,292 @@
         }
       },
       "prompt_id": "p13_rationale"
+    },
+    "ext14_qwen14b_q4_p14": {
+      "block_on_balanced_sample": {
+        "audit": {
+          "mean": 2.475,
+          "n": 200,
+          "total": 495
+        },
+        "clean_rows_flagged": {
+          "clean": 100,
+          "flagged": 9
+        },
+        "enforce": {
+          "mean": 1.335,
+          "n": 200,
+          "total": 267
+        },
+        "recall": {
+          "arg_mismatch": {
+            "caught": 28,
+            "gold": 66
+          },
+          "schema_break": {
+            "caught": 12,
+            "gold": 24
+          },
+          "wrong_tool": {
+            "caught": 8,
+            "gold": 10
+          }
+        },
+        "rows_wrong": 61
+      },
+      "distinct_completions": 4,
+      "effort_scope": "closed-session effort only; excludes rows outside closed sessions and any unlogged duplicate/abortive writer work; not total inference effort",
+      "hosted_reproduction": {
+        "identical_completions": 192,
+        "manifest": {
+          "arm": "ext14_qwen14b_q4_p14",
+          "completions_sha256": "55bdf02e3574991fa8be25a2b147d7eaf5227a685d4ba5f49f7f042806b3811b",
+          "decoding": {
+            "max_tokens": 200,
+            "n_ctx": 4096,
+            "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+            "response_schema_sha256": "755b1cf3777b3ad5bfc2cfc57f4e0d5164f237bf38f95ddbc7e7662f9c0d2d47",
+            "sampler_seed": 0,
+            "temperature": 0.0,
+            "threads": 4
+          },
+          "effort": {
+            "completion_tokens": 2633,
+            "cpu_seconds": 19343.0,
+            "gpu": null,
+            "peak_rss_mb": 14586.4,
+            "prompt_tokens": 95732,
+            "sessions": 1,
+            "unlogged_rows": 0,
+            "usd": 0,
+            "wall_seconds": 5217.2
+          },
+          "effort_reconciliation": {
+            "completion_rows": 200,
+            "out_of_range_session_indices": [],
+            "overlapping_session_indices": [],
+            "session_tasks_logged": 200,
+            "sessions": 1,
+            "status": "closed; every completion row is in a logged session",
+            "unknown_session_start_indices": [],
+            "unlogged_positions": [],
+            "unlogged_rows": 0,
+            "unlogged_task_ids": []
+          },
+          "evidence_role": "descriptive_hosted_reproduction",
+          "frame_sha256": {
+            "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+            "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+          },
+          "model": {
+            "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+            "file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+            "repo": "bartowski/Qwen2.5-14B-Instruct-GGUF",
+            "revision": "05244aa5d871c661c80082a15d3bce44714d068d"
+          },
+          "model_file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+          "n": 200,
+          "prompt": {
+            "id": "p14_direct",
+            "system_sha256": "d18c489e95b2f82a95bf5ebf0cec595d04b9406970353ea9de73c7266cda6c9e",
+            "version": "1.4.0-direct"
+          },
+          "protocol": "1.4",
+          "run": {
+            "github_repository": "caiotheodoro/proctor",
+            "github_run_attempt": "1",
+            "github_run_id": "47560403738",
+            "github_sha": "2eb5727522367579bd62cf907eab37523e7d0e80",
+            "github_workflow": "external14-decode",
+            "imageos": "ubuntu26",
+            "imageversion": "20261129.15.1",
+            "runner_arch": "X64",
+            "runner_os": "Linux"
+          },
+          "runtime": {
+            "llama_cpp_python": "0.3.38"
+          },
+          "sessions": [
+            {
+              "completion_tokens": 2633,
+              "cpu_seconds": 19343.0,
+              "decoding": {
+                "max_tokens": 200,
+                "n_ctx": 4096,
+                "sampler_seed": 0,
+                "temperature": 0.0,
+                "threads": 4
+              },
+              "end_task_index_exclusive": 200,
+              "ended_utc": "2026-12-05T21:07:08Z",
+              "first_task_id": "simple_255|meta-llama_Llama-3.2-3B-Instruct-FC",
+              "frame_sha256": {
+                "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+                "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+              },
+              "git_head": "2eb5727522367579bd62cf907eab37523e7d0e80",
+              "git_head_end": "2eb5727522367579bd62cf907eab37523e7d0e80",
+              "git_head_start": "2eb5727522367579bd62cf907eab37523e7d0e80",
+              "git_tree_dirty": false,
+              "git_tree_dirty_end": false,
+              "git_tree_dirty_start": false,
+              "host": {
+                "cpu": "AMD EPYC 7763 64-Core Processor",
+                "logical_cpus": 4,
+                "machine": "x86_64",
+                "node_sha256_12": "103dcc4d7efa",
+                "python": "3.12.16",
+                "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43"
+              },
+              "last_task_id": "simple_370|claude-3-5-haiku-20241022",
+              "model_file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+              "niceness": 0,
+              "peak_rss_mb": 14586.4,
+              "prompt_tokens": 95732,
+              "start_task_index": 0,
+              "started_utc": "2026-12-05T19:40:03Z",
+              "tasks": 200,
+              "threads": 4,
+              "wall_seconds": 5217.2
+            }
+          ],
+          "split": "eval",
+          "task_list_sha256": "4e7108dc19219e8eb76247ebdef5d91fdc8fbbd8c5c91cb46e716302dc05fba5"
+        },
+        "same_prediction": 192,
+        "status": "descriptive hosted reproduction; not the registered VM evidence",
+        "tasks": 200
+      },
+      "hosted_reproduction_status": "strict descriptive hosted reproduction admitted",
+      "manifest": {
+        "arm": "ext14_qwen14b_q4_p14",
+        "completions_sha256": "e8e743d81bdbdf44dcad7f15c2ab88e52b4188271016b7aaeb542e3705074756",
+        "decoding": {
+          "max_tokens": 200,
+          "n_ctx": 4096,
+          "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+          "response_schema_sha256": "755b1cf3777b3ad5bfc2cfc57f4e0d5164f237bf38f95ddbc7e7662f9c0d2d47",
+          "sampler_seed": 0,
+          "temperature": 0.0,
+          "threads": 3
+        },
+        "effort": {
+          "completion_tokens": 2553,
+          "cpu_seconds": 27260.7,
+          "gpu": null,
+          "peak_rss_mb": 15653.4,
+          "prompt_tokens": 95732,
+          "sessions": 1,
+          "unlogged_rows": 0,
+          "usd": 0,
+          "wall_seconds": 5830.9
+        },
+        "effort_reconciliation": {
+          "completion_rows": 200,
+          "out_of_range_session_indices": [],
+          "overlapping_session_indices": [],
+          "session_tasks_logged": 200,
+          "sessions": 1,
+          "status": "closed; every completion row is in a logged session",
+          "unknown_session_start_indices": [],
+          "unlogged_positions": [],
+          "unlogged_rows": 0,
+          "unlogged_task_ids": []
+        },
+        "evidence_role": "registered_vm",
+        "frame_sha256": {
+          "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+          "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+        },
+        "model": {
+          "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+          "file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+          "repo": "bartowski/Qwen2.5-14B-Instruct-GGUF",
+          "revision": "05244aa5d871c661c80082a15d3bce44714d068d"
+        },
+        "model_file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+        "n": 200,
+        "prompt": {
+          "id": "p14_direct",
+          "system_sha256": "d18c489e95b2f82a95bf5ebf0cec595d04b9406970353ea9de73c7266cda6c9e",
+          "version": "1.4.0-direct"
+        },
+        "protocol": "1.4",
+        "run": {
+          "github_repository": null,
+          "github_run_attempt": null,
+          "github_run_id": null,
+          "github_sha": null,
+          "github_workflow": null,
+          "imageos": null,
+          "imageversion": null,
+          "runner_arch": null,
+          "runner_os": null
+        },
+        "runtime": {
+          "llama_cpp_python": "0.3.38"
+        },
+        "sessions": [
+          {
+            "completion_tokens": 2553,
+            "cpu_seconds": 27260.7,
+            "decoding": {
+              "max_tokens": 200,
+              "n_ctx": 4096,
+              "sampler_seed": 0,
+              "temperature": 0.0,
+              "threads": 3
+            },
+            "end_task_index_exclusive": 200,
+            "ended_utc": "2026-12-05T20:46:55Z",
+            "first_task_id": "simple_255|meta-llama_Llama-3.2-3B-Instruct-FC",
+            "frame_sha256": {
+              "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+              "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+            },
+            "git_head": "4c79d6f1e5f09a997e4ac66291a62537cec87950",
+            "git_head_end": "4c79d6f1e5f09a997e4ac66291a62537cec87950",
+            "git_head_start": "2eb5727522367579bd62cf907eab37523e7d0e80",
+            "git_tree_dirty": true,
+            "git_tree_dirty_end": true,
+            "git_tree_dirty_start": true,
+            "host": {
+              "cpu": "Intel(R) Xeon(R) Processor",
+              "logical_cpus": 8,
+              "machine": "x86_64",
+              "node_sha256_12": "7a9acb691b87",
+              "python": "3.12.16",
+              "system": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35"
+            },
+            "last_task_id": "simple_370|claude-3-5-haiku-20241022",
+            "model_file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+            "niceness": 19,
+            "peak_rss_mb": 15653.4,
+            "prompt_tokens": 95732,
+            "start_task_index": 0,
+            "started_utc": "2026-12-05T19:09:35Z",
+            "tasks": 200,
+            "threads": 3,
+            "wall_seconds": 5830.9
+          }
+        ],
+        "split": "eval",
+        "task_list_sha256": "4e7108dc19219e8eb76247ebdef5d91fdc8fbbd8c5c91cb46e716302dc05fba5"
+      },
+      "n": 200,
+      "parse_misses": 0,
+      "parsed_nonempty": 69,
+      "prevalence_weighted": {
+        "audit": {
+          "mean": 0.559737,
+          "n": 200
+        },
+        "enforce": {
+          "mean": 0.89238,
+          "n": 200
+        }
+      },
+      "prompt_id": "p14_direct"
     }
   },
   "post_hoc_to": [
@@ -481,7 +898,27 @@
     "1.3.0"
   ],
   "power_for_detectable_difference": 0.8,
-  "prompt_comparison": null,
+  "prompt_comparison": {
+    "audit": {
+      "clusters": 100,
+      "diff": -0.013168,
+      "hi": 0.105826,
+      "lo": -0.132665,
+      "outcome": "includes_zero",
+      "sign_flip_p": 0.821018
+    },
+    "direction": "ext14_qwen14b_q4_p14 minus ext14_qwen14b_q4_p13; negative means the direct prompt has lower loss",
+    "enforce": {
+      "clusters": 100,
+      "diff": 0.120646,
+      "hi": 0.619782,
+      "lo": -0.384535,
+      "outcome": "includes_zero",
+      "sign_flip_p": 0.662534
+    },
+    "level": 0.95,
+    "status": "descriptive; not a registered hypothesis and not multiplicity-corrected"
+  },
   "protocol": "1.4.0",
   "published": {
     "audit_exact_agree": 39,
@@ -499,6 +936,16 @@
     "ext14_qwen14b_q4_p13_prompt_tokens": 111400,
     "ext14_qwen14b_q4_p13_usd": 0,
     "ext14_qwen14b_q4_p13_wall_seconds": 8281.7,
+    "ext14_qwen14b_q4_p14_audit_weighted": 0.5597,
+    "ext14_qwen14b_q4_p14_completion_tokens": 2553,
+    "ext14_qwen14b_q4_p14_cpu_seconds": 27260.7,
+    "ext14_qwen14b_q4_p14_enforce_weighted": 0.8924,
+    "ext14_qwen14b_q4_p14_gpu": null,
+    "ext14_qwen14b_q4_p14_parse_misses": 0,
+    "ext14_qwen14b_q4_p14_peak_rss_mb": 15653.4,
+    "ext14_qwen14b_q4_p14_prompt_tokens": 95732,
+    "ext14_qwen14b_q4_p14_usd": 0,
+    "ext14_qwen14b_q4_p14_wall_seconds": 5830.9,
     "flag_nothing_audit_balanced": 4.4,
     "flag_nothing_audit_weighted": 0.7598,
     "flag_nothing_enforce_balanced": 0.88,
@@ -522,8 +969,26 @@
     "h13_ext14_qwen14b_q4_p13_enforce_schema_only_hi": 1.2929,
     "h13_ext14_qwen14b_q4_p13_enforce_schema_only_lo": 0.1147,
     "h13_ext14_qwen14b_q4_p13_enforce_schema_only_minimum_detectable_difference": 0.7879,
+    "h13_ext14_qwen14b_q4_p14_audit_flag_nothing_diff": -0.2,
+    "h13_ext14_qwen14b_q4_p14_audit_flag_nothing_hi": -0.0354,
+    "h13_ext14_qwen14b_q4_p14_audit_flag_nothing_lo": -0.356,
+    "h13_ext14_qwen14b_q4_p14_audit_flag_nothing_minimum_detectable_difference": 0.2076,
+    "h13_ext14_qwen14b_q4_p14_audit_schema_only_diff": -0.0999,
+    "h13_ext14_qwen14b_q4_p14_audit_schema_only_hi": 0.0793,
+    "h13_ext14_qwen14b_q4_p14_audit_schema_only_lo": -0.2643,
+    "h13_ext14_qwen14b_q4_p14_audit_schema_only_minimum_detectable_difference": 0.2256,
+    "h13_ext14_qwen14b_q4_p14_enforce_flag_nothing_diff": 0.7404,
+    "h13_ext14_qwen14b_q4_p14_enforce_flag_nothing_hi": 1.4748,
+    "h13_ext14_qwen14b_q4_p14_enforce_flag_nothing_lo": 0.169,
+    "h13_ext14_qwen14b_q4_p14_enforce_flag_nothing_minimum_detectable_difference": 0.8796,
+    "h13_ext14_qwen14b_q4_p14_enforce_schema_only_diff": 0.7439,
+    "h13_ext14_qwen14b_q4_p14_enforce_schema_only_hi": 1.4826,
+    "h13_ext14_qwen14b_q4_p14_enforce_schema_only_lo": 0.1724,
+    "h13_ext14_qwen14b_q4_p14_enforce_schema_only_minimum_detectable_difference": 0.8761,
     "h14_ext14_qwen14b_q4_p13_failed_only": 50,
     "h14_ext14_qwen14b_q4_p13_passed_only": 1,
+    "h14_ext14_qwen14b_q4_p14_failed_only": 52,
+    "h14_ext14_qwen14b_q4_p14_passed_only": 1,
     "interval_level_percent": 99.5,
     "sample_tasks": 200,
     "schema_only_audit_balanced": 3.82,
@@ -716,6 +1181,162 @@
       "sign_flip_p": 0.0012,
       "verdict": "reversed"
     },
+    "h13_ext14_qwen14b_q4_p14_audit_flag_nothing": {
+      "clusters": 100,
+      "comparator": "flag_nothing",
+      "diff": -0.200023,
+      "hi": -0.035413,
+      "lo": -0.355998,
+      "minimum_detectable_difference": 0.207628,
+      "outcome": "below",
+      "power_for_detectable_difference": 0.8,
+      "second_readings": {
+        "bootstrap_other_seeds": {
+          "max_hi": -0.021599,
+          "max_lo": -0.345781,
+          "min_hi": -0.041246,
+          "min_lo": -0.362042,
+          "outcomes": {
+            "below": 20
+          },
+          "seeds": 20
+        },
+        "leave_one_cluster_out": {
+          "max_mean": -0.193322,
+          "min_mean": -0.222245,
+          "outcomes": {
+            "below": 100
+          },
+          "runs": 100
+        },
+        "t_interval": {
+          "df": 99,
+          "hi": -0.03663,
+          "lo": -0.363415,
+          "mean_of_cluster_means": -0.200023,
+          "outcome": "below"
+        }
+      },
+      "sign_flip_p": 0.0008,
+      "verdict": "supported"
+    },
+    "h13_ext14_qwen14b_q4_p14_audit_schema_only": {
+      "clusters": 100,
+      "comparator": "schema_only",
+      "diff": -0.099872,
+      "hi": 0.079272,
+      "lo": -0.264339,
+      "minimum_detectable_difference": 0.225588,
+      "outcome": "includes_zero",
+      "power_for_detectable_difference": 0.8,
+      "second_readings": {
+        "bootstrap_other_seeds": {
+          "max_hi": 0.089992,
+          "max_lo": -0.258799,
+          "min_hi": 0.066096,
+          "min_lo": -0.276712,
+          "outcomes": {
+            "includes_zero": 20
+          },
+          "seeds": 20
+        },
+        "leave_one_cluster_out": {
+          "max_mean": -0.091288,
+          "min_mean": -0.125444,
+          "outcomes": {
+            "includes_zero": 100
+          },
+          "runs": 100
+        },
+        "t_interval": {
+          "df": 99,
+          "hi": 0.077654,
+          "lo": -0.277399,
+          "mean_of_cluster_means": -0.099872,
+          "outcome": "includes_zero"
+        }
+      },
+      "sign_flip_p": 0.107789,
+      "verdict": "not_separated"
+    },
+    "h13_ext14_qwen14b_q4_p14_enforce_flag_nothing": {
+      "clusters": 100,
+      "comparator": "flag_nothing",
+      "diff": 0.740428,
+      "hi": 1.474812,
+      "lo": 0.168994,
+      "minimum_detectable_difference": 0.879645,
+      "outcome": "above",
+      "power_for_detectable_difference": 0.8,
+      "second_readings": {
+        "bootstrap_other_seeds": {
+          "max_hi": 1.548198,
+          "max_lo": 0.192155,
+          "min_hi": 1.439565,
+          "min_lo": 0.136974,
+          "outcomes": {
+            "above": 20
+          },
+          "seeds": 20
+        },
+        "leave_one_cluster_out": {
+          "max_mean": 0.749651,
+          "min_mean": 0.646897,
+          "outcomes": {
+            "above": 100
+          },
+          "runs": 100
+        },
+        "t_interval": {
+          "df": 99,
+          "hi": 1.432664,
+          "lo": 0.048191,
+          "mean_of_cluster_means": 0.740428,
+          "outcome": "above"
+        }
+      },
+      "sign_flip_p": 0.0012,
+      "verdict": "reversed"
+    },
+    "h13_ext14_qwen14b_q4_p14_enforce_schema_only": {
+      "clusters": 100,
+      "comparator": "schema_only",
+      "diff": 0.743881,
+      "hi": 1.482583,
+      "lo": 0.172372,
+      "minimum_detectable_difference": 0.876132,
+      "outcome": "above",
+      "power_for_detectable_difference": 0.8,
+      "second_readings": {
+        "bootstrap_other_seeds": {
+          "max_hi": 1.559422,
+          "max_lo": 0.194032,
+          "min_hi": 1.431644,
+          "min_lo": 0.138776,
+          "outcomes": {
+            "above": 20
+          },
+          "seeds": 20
+        },
+        "leave_one_cluster_out": {
+          "max_mean": 0.7575,
+          "min_mean": 0.649513,
+          "outcomes": {
+            "above": 100
+          },
+          "runs": 100
+        },
+        "t_interval": {
+          "df": 99,
+          "hi": 1.433353,
+          "lo": 0.05441,
+          "mean_of_cluster_means": 0.743881,
+          "outcome": "above"
+        }
+      },
+      "sign_flip_p": 0.0009,
+      "verdict": "reversed"
+    },
     "h14_ext14_qwen14b_q4_p13": {
       "failed_only_flagged": 50,
       "mean_difference": 0.49,
@@ -724,12 +1345,20 @@
       "passed_only_flagged": 1,
       "supported": true,
       "ties": 49
+    },
+    "h14_ext14_qwen14b_q4_p14": {
+      "failed_only_flagged": 52,
+      "mean_difference": 0.51,
+      "p": 0.0,
+      "pairs": 100,
+      "passed_only_flagged": 1,
+      "supported": true,
+      "ties": 47
     }
   },
   "tests_in_family": 10,
   "unit": "question (item_id); intervals resample whole matched pairs",
   "unmet": [
-    "model arm ext14_qwen14b_q4_p14: no finished, pinned completions file",
     "registered human audit: unavailable; audit labels are agent-generated"
   ]
 }

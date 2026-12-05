@@ -969,6 +969,22 @@ EXT14_BINDINGS = [
         rf"workflow run `{NUM}` completed both prompt-arm artifacts",
         ("hosted_run_accounting.workflow_run_id",),
     ),
+    (
+        rf"[Cc]orrected hosted workflow run `{NUM}`",
+        ("models.ext14_qwen14b_q4_p13.hosted_reproduction.manifest.run.github_run_id",),
+    ),
+    (
+        rf"prompt comparison is {NUM} on audit, interval {NUM} to {NUM}, and {NUM} on "
+        rf"enforce, interval {NUM} to {NUM}",
+        (
+            "prompt_comparison.audit.diff",
+            "prompt_comparison.audit.lo",
+            "prompt_comparison.audit.hi",
+            "prompt_comparison.enforce.diff",
+            "prompt_comparison.enforce.lo",
+            "prompt_comparison.enforce.hi",
+        ),
+    ),
 ]
 # Protocol versions, the date, the model/audit sizes named in prose, and ordinary counts in
 # fixed wording. Numerical measurements have bindings above.
@@ -1017,12 +1033,19 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
         "implementation agent",
         "registered human audit stays unmet",
         "`schema_only` and `flag_nothing` are fixed",
+        "both registered VM prompt arms are now complete",
+        "cost-profile dependent",
         "registered bootstrap/sign-flip verdicts",
         "leave-one-out/t-interval disagreement",
+        "not a registered hypothesis and not multiplicity-corrected",
+        "closed-session effort only",
+        "possible unlogged duplicate/abortive writer work",
+        "not a clean-checkout reproduction",
+        "strict descriptive artifacts",
+        "not registered VM evidence",
         "legacy unadmitted descriptive artifacts",
         "not scored",
         "does not complete the registered VM p14 arm",
-        "no cross-prompt or final protocol claim is made",
     )
     for phrase in required_phrases:
         if phrase not in flat:
@@ -1072,10 +1095,40 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
                 failures.append(f"missing card-bound H14 sentence: {h14_phrase}")
             bound.add(str(control["failed_only_flagged"]))
             bound.add(str(control["passed_only_flagged"]))
+            distinct_pattern = rf"`{arm}` emitted {NUM} distinct completions"
+            match = re.search(distinct_pattern, flat)
+            if match is None:
+                failures.append(f"sentence not found: {distinct_pattern}")
+            else:
+                text = match.group(1)
+                bound.add(text.lstrip("-"))
+                if float(text) != round(_lookup(card, f"models.{arm}.distinct_completions"), 6):
+                    failures.append(f"{text} is not models.{arm}.distinct_completions")
+            hosted = card["models"][arm].get("hosted_reproduction")
+            if hosted is None:
+                failures.append(f"strict hosted reproduction missing for {arm}")
+            else:
+                hosted_pattern = (
+                    rf"For `{arm}`, the strict hosted reproduction has {NUM} identical "
+                    rf"completions and {NUM} same-prediction rows out of {NUM}"
+                )
+                match = re.search(hosted_pattern, flat)
+                if match is None:
+                    failures.append(f"sentence not found: {hosted_pattern}")
+                else:
+                    keys = (
+                        "identical_completions",
+                        "same_prediction",
+                        "tasks",
+                    )
+                    for text, key in zip(match.groups(), keys, strict=True):
+                        bound.add(text.lstrip("-"))
+                        if float(text) != round(float(hosted[key]), 6):
+                            failures.append(f"{text} is not hosted {key} for {arm}")
     if not any("registered human audit" in item for item in card["unmet"]):
         failures.append("the card no longer records the human-audit deviation as unmet")
-    if "model arm ext14_qwen14b_q4_p14: no finished, pinned completions file" not in card["unmet"]:
-        failures.append("the card no longer records the registered VM p14 arm as unmet")
+    if any(item.startswith("model arm ") for item in card["unmet"]):
+        failures.append("the card still records a registered model arm as unmet")
     enforce_disagreement = False
     for comparator in ("schema_only", "flag_nothing"):
         key = f"h13_ext14_qwen14b_q4_p13_enforce_{comparator}"
@@ -1087,6 +1140,19 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
         enforce_disagreement = enforce_disagreement or t_outcome == "includes_zero"
     if not enforce_disagreement:
         failures.append("the enforce second-reading caveat no longer has card disagreement")
+    p14_phrase = (
+        "for `ext14_qwen14b_q4_p14`, the leave-one-out and t-interval second readings "
+        "agree with those reversed enforce verdicts"
+    )
+    p14_agrees = True
+    for comparator in ("schema_only", "flag_nothing"):
+        key = f"h13_ext14_qwen14b_q4_p14_enforce_{comparator}"
+        readings = card["tests"].get(key, {}).get("second_readings", {})
+        leave_one_out = readings.get("leave_one_cluster_out", {}).get("outcomes", {})
+        t_outcome = readings.get("t_interval", {}).get("outcome")
+        p14_agrees = p14_agrees and set(leave_one_out) == {"above"} and t_outcome == "above"
+    if (p14_phrase in flat) != p14_agrees:
+        failures.append("the p14 enforce second-reading sentence does not match the card")
     failures += [
         f"{number} is bound to no key of EXTERNAL14_CARD.json"
         for number in sorted(measurement_numbers(passages) - bound - EXT14_PLAIN)

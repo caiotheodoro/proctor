@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -386,11 +387,36 @@ def test_hosted_reproduction_counts_text_and_prediction_agreement(tmp_path, monk
     assert "not the registered" in got["status"]
 
 
+def test_committed_corrected_hosted_artifacts_are_strict_and_not_registered_evidence() -> None:
+    rows = z.sample()
+    for arm in z.MODEL_ARMS:
+        folder = z.EVIDENCE / "eval" / (arm + "_hosted")
+        loaded = z.load_hosted_reproduction_arm(folder, arm, rows)
+        assert loaded is not None, arm
+        manifest, raws = loaded
+        assert len(raws) == len(rows)
+        assert manifest["evidence_role"] == z.HOSTED_EVIDENCE_ROLE
+        assert manifest["decoding"]["threads"] == z.HOSTED_REPRODUCTION_THREADS
+        assert manifest["run"]["github_run_id"] == "47560403738"
+        assert z.load_arm(folder, arm, rows) is None
+
+
+def test_a_committed_strict_hosted_artifact_rejects_a_completion_mutation(tmp_path) -> None:
+    rows = z.sample()
+    arm = "ext14_qwen14b_q4_p14"
+    source = z.EVIDENCE / "eval" / (arm + "_hosted")
+    target = tmp_path / (arm + "_hosted")
+    shutil.copytree(source, target)
+    path = target / "completions.jsonl"
+    lines = [json.loads(line) for line in path.read_text().splitlines()]
+    lines[0]["completion"] = lines[0]["completion"] + "mutation"
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    assert z.load_hosted_reproduction_arm(target, arm, rows) is None
+
+
 def test_legacy_hosted_archive_is_accounted_but_unadmitted() -> None:
     committed = json.loads((ROOT / "EXTERNAL14_CARD.json").read_text())
     p13 = committed["models"]["ext14_qwen14b_q4_p13"]
-    assert p13["hosted_reproduction"] is None
-    assert "null does not mean no hosted measurement occurred" in p13["hosted_reproduction_status"]
     p13_scope = p13["effort_scope"]
     assert "closed-session effort only" in p13_scope
     assert "unlogged duplicate/abortive writer work" in p13_scope
@@ -442,6 +468,38 @@ def test_legacy_hosted_archive_is_accounted_but_unadmitted() -> None:
             assert missing in failures
         folder = z.EVIDENCE / z.HOSTED_ARCHIVE_NAME / arm / "eval" / arm
         assert z.load_hosted_reproduction_arm(folder, arm, rows) is None
+
+
+def test_the_p13_legacy_session_waiver_never_applies_to_hosted_evidence(tmp_path) -> None:
+    rows = z.sample()
+    name = "ext14_qwen14b_q4_p13"
+    replies = [_reply(trace["label"]) for _, trace in rows]
+
+    def stripped(role: str, threads: int) -> Path:
+        folder = _write_arm(tmp_path / role, name, rows, replies, role=role, threads=threads)
+        path = folder / "manifest.json"
+        manifest = json.loads(path.read_text())
+        session = manifest["sessions"][0]
+        for key in (
+            "decoding",
+            "end_task_index_exclusive",
+            "first_task_id",
+            "git_head_end",
+            "git_head_start",
+            "git_tree_dirty_end",
+            "git_tree_dirty_start",
+            "last_task_id",
+            "model_file_sha256",
+            "start_task_index",
+        ):
+            session.pop(key, None)
+        path.write_text(json.dumps(manifest))
+        return folder
+
+    registered = stripped(z.REGISTERED_EVIDENCE_ROLE, z.REGISTERED_DECODING["threads"])
+    hosted = stripped(z.HOSTED_EVIDENCE_ROLE, z.HOSTED_REPRODUCTION_THREADS)
+    assert z.load_arm(registered, name, rows) is not None
+    assert z.load_hosted_reproduction_arm(hosted, name, rows) is None
 
 
 def test_legacy_hosted_extracted_files_match_the_archived_zips_byte_for_byte() -> None:
@@ -780,9 +838,11 @@ def test_corrective_wording_is_checkpointed_file_blinded_and_hosted_descriptive(
         for line in readme.splitlines()
         if line.startswith("**Protocol 1.4, post hoc with respect")
     )
-    assert "first prompt arm is complete and the second is in progress" in passage
+    assert "both registered VM prompt arms are now complete" in passage
     assert "file-blinded checker-label audit" in passage
-    assert "are re-read by one pinned" not in passage
+    assert "are re-read by one pinned" in passage
+    assert "descriptive hosted reproductions, not registered VM evidence" in passage
+    assert "registered human audit remains unmet" in passage
     workflow = (ROOT / ".github" / "workflows" / "external14-decode.yml").read_text()
     assert "registered trigger" not in workflow
     assert "descriptive hosted" in workflow
