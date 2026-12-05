@@ -231,6 +231,59 @@
       "weighting": "a clean task carries 2*(1-p) and a failed task 2*p, where p is the marginal failed-call share of the full evaluation frame; on a one-clean/one-failed matched pair the weights sum to 2, so the row mean is the per-call estimand"
     }
   },
+  "hosted_run_accounting": {
+    "artifacts": {
+      "ext14_qwen14b_q4_p13": {
+        "admitted_as_hosted_reproduction": false,
+        "admitted_as_registered_evidence": false,
+        "archive_path": "evidence/external14/hosted_run_47540116665_unadmitted/ext14_qwen14b_q4_p13",
+        "completion_rows": 200,
+        "completions_sha256": "1c6c9ecc10b2c32c58b651a3e893f9b8e08cf9b964b028e81ff812a34d8def04",
+        "decode_request_sha256": "bf62acf34f81b72450bc270864c82c89a58a8e39fd09c1ad41974112a749ecae",
+        "manifest_sha256": "d76399b2443f9f7746e58f41de49279d4ae837a0694411cb084772ca2b631dbf",
+        "scored": false,
+        "sessions_sha256": "2914087c8d232990f716c2a0f39d5840c162b60f70832ad783f4ce183da6ae15",
+        "strict_binding_failures": [
+          "manifest.evidence_role is absent; strict hosted admission requires descriptive_hosted_reproduction",
+          "manifest.decoding.threads is absent; strict hosted admission requires the fixed hosted thread count inside the decode binding",
+          "manifest.model_file_sha256 is absent; strict admission requires the observed pinned GGUF hash at top level",
+          "manifest.effort_reconciliation is absent; strict admission requires mechanical session/row reconciliation",
+          "manifest.effort.unlogged_rows is absent; strict admission requires explicit unlogged-row accounting",
+          "manifest.sessions[0] lacks strict provenance/resource fields: completion_tokens, cpu_seconds, decoding, end_task_index_exclusive, first_task_id, git_head_end, git_head_start, git_tree_dirty_end, git_tree_dirty_start, last_task_id, model_file_sha256, peak_rss_mb, prompt_tokens, start_task_index, wall_seconds"
+        ],
+        "used_in_hypothesis_or_prompt_comparison": false,
+        "zip_path": "evidence/external14/hosted_run_47540116665_unadmitted/p13-hosted.zip",
+        "zip_sha256": "039d2f550efd88b7cb901cc4123c645fd47134afb937e88a375edf27a2efe5a9"
+      },
+      "ext14_qwen14b_q4_p14": {
+        "admitted_as_hosted_reproduction": false,
+        "admitted_as_registered_evidence": false,
+        "archive_path": "evidence/external14/hosted_run_47540116665_unadmitted/ext14_qwen14b_q4_p14",
+        "completion_rows": 200,
+        "completions_sha256": "54eea051c120fa13a390badaa4e48da32fb7b632a26256659f7664c2fdc3a4f3",
+        "decode_request_sha256": "bf62acf34f81b72450bc270864c82c89a58a8e39fd09c1ad41974112a749ecae",
+        "manifest_sha256": "7cb71da1a23c7b441d13a45a460142eddf4731128f3fd82c3efbd48ddab0f3f1",
+        "scored": false,
+        "sessions_sha256": "f4be897aadeeca7f718e376b7de499747141f489db49c2fa44e4f00bf215437f",
+        "strict_binding_failures": [
+          "manifest.evidence_role is absent; strict hosted admission requires descriptive_hosted_reproduction",
+          "manifest.decoding.threads is absent; strict hosted admission requires the fixed hosted thread count inside the decode binding",
+          "manifest.model_file_sha256 is absent; strict admission requires the observed pinned GGUF hash at top level",
+          "manifest.effort_reconciliation is absent; strict admission requires mechanical session/row reconciliation",
+          "manifest.effort.unlogged_rows is absent; strict admission requires explicit unlogged-row accounting",
+          "manifest.sessions[0] lacks strict provenance/resource fields: completion_tokens, cpu_seconds, decoding, end_task_index_exclusive, first_task_id, git_head_end, git_head_start, git_tree_dirty_end, git_tree_dirty_start, last_task_id, model_file_sha256, peak_rss_mb, prompt_tokens, start_task_index, wall_seconds"
+        ],
+        "used_in_hypothesis_or_prompt_comparison": false,
+        "zip_path": "evidence/external14/hosted_run_47540116665_unadmitted/p14-hosted.zip",
+        "zip_sha256": "ef89eeb1228a6675b8b4e41a83b624dac908f85a57dd7425f09ff5386ab1be64"
+      }
+    },
+    "binding_correction_commit": "2eb5727522367579bd62cf907eab37523e7d0e80",
+    "status": "legacy hosted artifacts archived but unadmitted: the workflow finished before corrective provenance enforcement, so they are not strict hosted reproductions, are not registered VM evidence, are not scored, and the p14 artifact does not complete the registered VM p14 arm",
+    "trigger_commit": "f5130bc5d9902ec9dae2cc4c18369efccc20aeab",
+    "workflow_run_id": 47540116665,
+    "workflow_url": "https://github.com/caiotheodoro/proctor/actions/runs/47540116665"
+  },
   "interval_level": 0.995,
   "label_source": "the leaderboard checker, with a 50-row blinded agent audit beside it; the audit does not replace the registered gold labels and is not the registered human audit",
   "minimum_detectable_difference_method": "normal approximation at power 0.8 over question-level paired differences; proctor_eval.stress12.detectable",
@@ -268,7 +321,9 @@
         "rows_wrong": 64
       },
       "distinct_completions": 178,
+      "effort_scope": "closed-session effort only; excludes rows outside closed sessions and any unlogged duplicate/abortive writer work; not total inference effort",
       "hosted_reproduction": null,
+      "hosted_reproduction_status": "no strict hosted artifact admitted; null does not mean no hosted measurement occurred, and hosted_run_accounting records any archived legacy artifacts",
       "manifest": {
         "arm": "ext14_qwen14b_q4_p13",
         "completions_sha256": "f23bd3de04371f828db6c2fc934af9709c8df44f5f924d29cca0c6339141cd74",
