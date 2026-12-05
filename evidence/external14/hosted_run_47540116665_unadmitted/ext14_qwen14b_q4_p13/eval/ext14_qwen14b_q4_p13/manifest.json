@@ -1,0 +1,73 @@
+{
+  "arm": "ext14_qwen14b_q4_p13",
+  "completions_sha256": "1c6c9ecc10b2c32c58b651a3e893f9b8e08cf9b964b028e81ff812a34d8def04",
+  "decoding": {
+    "max_tokens": 200,
+    "n_ctx": 4096,
+    "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+    "response_schema_sha256": "df780280de30cebabd2343f0442fc25dda1c99d3517817a5f6b7a402a26fc39e",
+    "sampler_seed": 0,
+    "temperature": 0.0
+  },
+  "effort": {
+    "completion_tokens": 8202,
+    "cpu_seconds": 19821.8,
+    "gpu": null,
+    "peak_rss_mb": 14541.5,
+    "prompt_tokens": 113332,
+    "sessions": 1,
+    "usd": 0,
+    "wall_seconds": 5306.2
+  },
+  "frame_sha256": {
+    "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+    "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+  },
+  "model": {
+    "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+    "file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+    "repo": "bartowski/Qwen2.5-14B-Instruct-GGUF",
+    "revision": "05244aa5d871c661c80082a15d3bce44714d068d"
+  },
+  "n": 200,
+  "prompt": {
+    "id": "p13_rationale",
+    "system_sha256": "ba36d5ce9d6055d5c8b20cb541d0d3333830a2313e640df8606a98cf0ec8067b",
+    "version": "1.3.0"
+  },
+  "protocol": "1.4",
+  "run": {
+    "github_repository": "caiotheodoro/proctor",
+    "github_run_attempt": "1",
+    "github_run_id": "47540116665",
+    "github_sha": "f5130bc5d9902ec9dae2cc4c18369efccc20aeab",
+    "github_workflow": "external14-decode",
+    "imageos": "ubuntu26",
+    "imageversion": "20261129.15.1",
+    "runner_arch": "X64",
+    "runner_os": "Linux"
+  },
+  "runtime": {
+    "llama_cpp_python": "0.3.38"
+  },
+  "sessions": [
+    {
+      "ended_utc": "2026-12-05T17:40:09Z",
+      "git_head": "f5130bc5d9902ec9dae2cc4c18369efccc20aeab",
+      "git_tree_dirty": false,
+      "host": {
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "logical_cpus": 4,
+        "machine": "x86_64",
+        "node_sha256_12": "103dcc4d7efa",
+        "python": "3.12.16",
+        "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43"
+      },
+      "started_utc": "2026-12-05T16:11:36Z",
+      "tasks": 200,
+      "threads": 4
+    }
+  ],
+  "split": "eval",
+  "task_list_sha256": "4e7108dc19219e8eb76247ebdef5d91fdc8fbbd8c5c91cb46e716302dc05fba5"
+}

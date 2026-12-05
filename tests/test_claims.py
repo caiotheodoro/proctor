@@ -965,6 +965,10 @@ EXT14_BINDINGS = [
         rf"{NUM} tests at {NUM}%",
         ("tests_in_family", "published.interval_level_percent"),
     ),
+    (
+        rf"workflow run `{NUM}` completed both prompt-arm artifacts",
+        ("hosted_run_accounting.workflow_run_id",),
+    ),
 ]
 # Protocol versions, the date, the model/audit sizes named in prose, and ordinary counts in
 # fixed wording. Numerical measurements have bindings above.
@@ -1007,16 +1011,18 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
             bound.add(text.lstrip("-"))
             if float(text) != round(_lookup(card, key), 6):
                 failures.append(f"{text} is not {key}")
-    failures += [
-        f"{number} is bound to no key of EXTERNAL14_CARD.json"
-        for number in sorted(measurement_numbers(passages) - bound - EXT14_PLAIN)
-    ]
     required_phrases = (
         "post hoc",
         "`EXTERNAL14_CARD.json`",
         "implementation agent",
         "registered human audit stays unmet",
         "`schema_only` and `flag_nothing` are fixed",
+        "registered bootstrap/sign-flip verdicts",
+        "leave-one-out/t-interval disagreement",
+        "legacy unadmitted descriptive artifacts",
+        "not scored",
+        "does not complete the registered VM p14 arm",
+        "no cross-prompt or final protocol claim is made",
     )
     for phrase in required_phrases:
         if phrase not in flat:
@@ -1068,6 +1074,23 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
             bound.add(str(control["passed_only_flagged"]))
     if not any("registered human audit" in item for item in card["unmet"]):
         failures.append("the card no longer records the human-audit deviation as unmet")
+    if "model arm ext14_qwen14b_q4_p14: no finished, pinned completions file" not in card["unmet"]:
+        failures.append("the card no longer records the registered VM p14 arm as unmet")
+    enforce_disagreement = False
+    for comparator in ("schema_only", "flag_nothing"):
+        key = f"h13_ext14_qwen14b_q4_p13_enforce_{comparator}"
+        test = card["tests"].get(key, {})
+        readings = test.get("second_readings", {})
+        leave_one_out = readings.get("leave_one_cluster_out", {}).get("outcomes", {})
+        t_outcome = readings.get("t_interval", {}).get("outcome")
+        enforce_disagreement = enforce_disagreement or bool(leave_one_out.get("includes_zero"))
+        enforce_disagreement = enforce_disagreement or t_outcome == "includes_zero"
+    if not enforce_disagreement:
+        failures.append("the enforce second-reading caveat no longer has card disagreement")
+    failures += [
+        f"{number} is bound to no key of EXTERNAL14_CARD.json"
+        for number in sorted(measurement_numbers(passages) - bound - EXT14_PLAIN)
+    ]
     return failures
 
 

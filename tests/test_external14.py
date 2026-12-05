@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -385,6 +386,75 @@ def test_hosted_reproduction_counts_text_and_prediction_agreement(tmp_path, monk
     assert "not the registered" in got["status"]
 
 
+def test_legacy_hosted_archive_is_accounted_but_unadmitted() -> None:
+    committed = json.loads((ROOT / "EXTERNAL14_CARD.json").read_text())
+    p13 = committed["models"]["ext14_qwen14b_q4_p13"]
+    assert p13["hosted_reproduction"] is None
+    assert "null does not mean no hosted measurement occurred" in p13["hosted_reproduction_status"]
+    p13_scope = p13["effort_scope"]
+    assert "closed-session effort only" in p13_scope
+    assert "unlogged duplicate/abortive writer work" in p13_scope
+    assert "not total inference effort" in p13_scope
+    accounting = z.hosted_archive_accounting(z.EVIDENCE)
+    assert accounting is not None
+    assert accounting["workflow_run_id"] == 47540116665
+    assert "archived but unadmitted" in accounting["status"]
+    assert "not registered VM evidence" in accounting["status"]
+    assert "p14 artifact does not complete" in accounting["status"]
+    expected = {
+        "ext14_qwen14b_q4_p13": {
+            "completions": "1c6c9ecc10b2c32c58b651a3e893f9b8e08cf9b964b028e81ff812a34d8def04",
+            "manifest": "d76399b2443f9f7746e58f41de49279d4ae837a0694411cb084772ca2b631dbf",
+            "sessions": "2914087c8d232990f716c2a0f39d5840c162b60f70832ad783f4ce183da6ae15",
+            "zip": "039d2f550efd88b7cb901cc4123c645fd47134afb937e88a375edf27a2efe5a9",
+        },
+        "ext14_qwen14b_q4_p14": {
+            "completions": "54eea051c120fa13a390badaa4e48da32fb7b632a26256659f7664c2fdc3a4f3",
+            "manifest": "7cb71da1a23c7b441d13a45a460142eddf4731128f3fd82c3efbd48ddab0f3f1",
+            "sessions": "f4be897aadeeca7f718e376b7de499747141f489db49c2fa44e4f00bf215437f",
+            "zip": "ef89eeb1228a6675b8b4e41a83b624dac908f85a57dd7425f09ff5386ab1be64",
+        },
+    }
+    assert sorted(accounting["artifacts"]) == sorted(expected)
+    rows = z.sample()
+    for arm, hashes in expected.items():
+        artifact = accounting["artifacts"][arm]
+        assert artifact["completion_rows"] == 200
+        assert artifact["completions_sha256"] == hashes["completions"]
+        assert artifact["manifest_sha256"] == hashes["manifest"]
+        assert artifact["sessions_sha256"] == hashes["sessions"]
+        assert artifact["zip_sha256"] == hashes["zip"]
+        assert artifact["admitted_as_hosted_reproduction"] is False
+        assert artifact["admitted_as_registered_evidence"] is False
+        assert artifact["scored"] is False
+        assert artifact["used_in_hypothesis_or_prompt_comparison"] is False
+        failures = "\n".join(artifact["strict_binding_failures"])
+        for missing in (
+            "manifest.evidence_role is absent",
+            "manifest.decoding.threads is absent",
+            "manifest.model_file_sha256 is absent",
+            "manifest.effort_reconciliation is absent",
+            "manifest.effort.unlogged_rows is absent",
+            "start_task_index",
+            "model_file_sha256",
+            "completion_tokens",
+        ):
+            assert missing in failures
+        folder = z.EVIDENCE / z.HOSTED_ARCHIVE_NAME / arm / "eval" / arm
+        assert z.load_hosted_reproduction_arm(folder, arm, rows) is None
+
+
+def test_legacy_hosted_extracted_files_match_the_archived_zips_byte_for_byte() -> None:
+    root = z.EVIDENCE / z.HOSTED_ARCHIVE_NAME
+    for arm, zip_name in z.HOSTED_ARCHIVE_ZIPS.items():
+        with zipfile.ZipFile(root / zip_name) as archive:
+            names = sorted(name for name in archive.namelist() if not name.endswith("/"))
+            assert len(names) == 4
+            for name in names:
+                extracted = root / arm / name
+                assert extracted.read_bytes() == archive.read(name)
+
+
 def test_prompt_comparison_is_descriptive_signed_and_uncorrected(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(z, "RESAMPLES", 400)
     monkeypatch.setattr(robust, "RESAMPLES", 400)
@@ -710,7 +780,7 @@ def test_corrective_wording_is_checkpointed_file_blinded_and_hosted_descriptive(
         for line in readme.splitlines()
         if line.startswith("**Protocol 1.4, post hoc with respect")
     )
-    assert "in-progress exact-prefix checkpoint" in passage
+    assert "first prompt arm is complete and the second is in progress" in passage
     assert "file-blinded checker-label audit" in passage
     assert "are re-read by one pinned" not in passage
     workflow = (ROOT / ".github" / "workflows" / "external14-decode.yml").read_text()

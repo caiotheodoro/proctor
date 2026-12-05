@@ -105,6 +105,14 @@ REGISTERED_DECODING = {
 HOSTED_REPRODUCTION_THREADS = 4
 REGISTERED_EVIDENCE_ROLE = "registered_vm"
 HOSTED_EVIDENCE_ROLE = "descriptive_hosted_reproduction"
+HOSTED_ARCHIVE_NAME = "hosted_run_47540116665_unadmitted"
+HOSTED_ARCHIVE_RUN_ID = 47540116665
+HOSTED_ARCHIVE_TRIGGER_COMMIT = "f5130bc5d9902ec9dae2cc4c18369efccc20aeab"
+HOSTED_BINDING_CORRECTION_COMMIT = "2eb5727522367579bd62cf907eab37523e7d0e80"
+HOSTED_ARCHIVE_ZIPS = {
+    "ext14_qwen14b_q4_p13": "p13-hosted.zip",
+    "ext14_qwen14b_q4_p14": "p14-hosted.zip",
+}
 BLIND_VERSION = "external14-blind-v1"
 # Corrective provenance for the checkpointed p13 decode, recorded post hoc on 2026-12-05.
 # The first closed legacy session started at row 1. Rows 37-40 were written by a session that
@@ -473,6 +481,10 @@ def model_block(
     block: dict[str, Any] = {
         "block_on_balanced_sample": arm_block(rows, preds),
         "distinct_completions": len(set(raws)),
+        "effort_scope": (
+            "closed-session effort only; excludes rows outside closed sessions and any "
+            "unlogged duplicate/abortive writer work; not total inference effort"
+        ),
         "manifest": manifest,
         "n": len(rows),
         "parse_misses": sum(1 for _, missed in parsed if missed),
@@ -557,6 +569,144 @@ def hosted_reproduction(
         ),
         "status": "descriptive hosted reproduction; not the registered VM evidence",
         "tasks": len(rows),
+    }
+
+
+def _legacy_hosted_binding_failures(manifest: dict[str, Any]) -> list[str]:
+    """Exact strict-provenance bindings absent from the pre-correction hosted artifacts."""
+    failures = []
+    decoding = manifest.get("decoding", {})
+    if not isinstance(decoding, dict):
+        failures.append("manifest.decoding is not an object")
+        decoding = {}
+    effort = manifest.get("effort", {})
+    if not isinstance(effort, dict):
+        failures.append("manifest.effort is not an object")
+        effort = {}
+    sessions = manifest.get("sessions", [])
+    if not isinstance(sessions, list):
+        failures.append("manifest.sessions is not a list")
+        sessions = []
+    if "evidence_role" not in manifest:
+        failures.append(
+            "manifest.evidence_role is absent; strict hosted admission requires "
+            "descriptive_hosted_reproduction"
+        )
+    if "threads" not in decoding:
+        failures.append(
+            "manifest.decoding.threads is absent; strict hosted admission requires the fixed "
+            "hosted thread count inside the decode binding"
+        )
+    if "model_file_sha256" not in manifest:
+        failures.append(
+            "manifest.model_file_sha256 is absent; strict admission requires the observed "
+            "pinned GGUF hash at top level"
+        )
+    if "effort_reconciliation" not in manifest:
+        failures.append(
+            "manifest.effort_reconciliation is absent; strict admission requires mechanical "
+            "session/row reconciliation"
+        )
+    if "unlogged_rows" not in effort:
+        failures.append(
+            "manifest.effort.unlogged_rows is absent; strict admission requires explicit "
+            "unlogged-row accounting"
+        )
+    required_session = (
+        "completion_tokens",
+        "cpu_seconds",
+        "decoding",
+        "end_task_index_exclusive",
+        "first_task_id",
+        "git_head_end",
+        "git_head_start",
+        "git_tree_dirty_end",
+        "git_tree_dirty_start",
+        "last_task_id",
+        "model_file_sha256",
+        "peak_rss_mb",
+        "prompt_tokens",
+        "start_task_index",
+        "wall_seconds",
+    )
+    if not sessions:
+        failures.append(
+            "manifest.sessions is empty; strict admission requires closed session records"
+        )
+    for index, session in enumerate(sessions):
+        missing = [key for key in required_session if key not in session]
+        if missing:
+            failures.append(
+                f"manifest.sessions[{index}] lacks strict provenance/resource fields: "
+                + ", ".join(missing)
+            )
+    return failures
+
+
+def hosted_archive_accounting(evidence: Path) -> dict[str, Any] | None:
+    """Surface the legacy hosted artifacts without admitting or scoring them.
+
+    The two artifacts predate the corrective hosted provenance bindings. They are archived
+    byte-for-byte under a name that says they are unadmitted. This block accounts for their
+    existence and hashes; it never compares their completion content, never scores them, and
+    never makes the p14 artifact evidence that the registered VM p14 decode finished.
+    """
+    root = evidence / HOSTED_ARCHIVE_NAME
+    if not root.is_dir():
+        return None
+    artifacts: dict[str, Any] = {}
+    for arm in MODEL_ARMS:
+        folder = root / arm / "eval" / arm
+        paths = {
+            "zip": root / HOSTED_ARCHIVE_ZIPS[arm],
+            "decode_request": root / arm / "DECODE_REQUEST.json",
+            "completions": folder / "completions.jsonl",
+            "manifest": folder / "manifest.json",
+            "sessions": folder / "sessions.jsonl",
+        }
+        if not all(path.is_file() for path in paths.values()):
+            artifacts[arm] = {
+                "admitted_as_hosted_reproduction": False,
+                "admitted_as_registered_evidence": False,
+                "scored": False,
+                "status": "archive incomplete; unadmitted",
+            }
+            continue
+        raw = {name: path.read_bytes() for name, path in paths.items()}
+        try:
+            parsed_manifest = json.loads(raw["manifest"].decode())
+            manifest = parsed_manifest if isinstance(parsed_manifest, dict) else {}
+            completion_rows = len(raw["completions"].decode().splitlines())
+        except (UnicodeDecodeError, ValueError):
+            manifest = {}
+            completion_rows = None
+        artifacts[arm] = {
+            "admitted_as_hosted_reproduction": False,
+            "admitted_as_registered_evidence": False,
+            "archive_path": f"evidence/external14/{HOSTED_ARCHIVE_NAME}/{arm}",
+            "completion_rows": completion_rows,
+            "decode_request_sha256": hashlib.sha256(raw["decode_request"]).hexdigest(),
+            "completions_sha256": hashlib.sha256(raw["completions"]).hexdigest(),
+            "manifest_sha256": hashlib.sha256(raw["manifest"]).hexdigest(),
+            "sessions_sha256": hashlib.sha256(raw["sessions"]).hexdigest(),
+            "zip_path": f"evidence/external14/{HOSTED_ARCHIVE_NAME}/{HOSTED_ARCHIVE_ZIPS[arm]}",
+            "zip_sha256": hashlib.sha256(raw["zip"]).hexdigest(),
+            "scored": False,
+            "strict_binding_failures": _legacy_hosted_binding_failures(manifest),
+            "used_in_hypothesis_or_prompt_comparison": False,
+        }
+    return {
+        "artifacts": artifacts,
+        "binding_correction_commit": HOSTED_BINDING_CORRECTION_COMMIT,
+        "status": (
+            "legacy hosted artifacts archived but unadmitted: the workflow finished before "
+            "corrective provenance enforcement, so they are not strict hosted reproductions, "
+            "are not registered VM evidence, are not scored, and the p14 artifact does not "
+            "complete the registered VM p14 arm"
+        ),
+        "trigger_commit": HOSTED_ARCHIVE_TRIGGER_COMMIT,
+        "workflow_run_id": HOSTED_ARCHIVE_RUN_ID,
+        "workflow_url": f"https://github.com/caiotheodoro/proctor/actions/runs/{HOSTED_ARCHIVE_RUN_ID}",
     }
 
 
@@ -646,7 +796,16 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
         models[name], model_tests, preds_by_arm[name] = model_block(
             name, loaded[0], loaded[1], rows, comparator_preds, frame
         )
-        models[name]["hosted_reproduction"] = hosted_reproduction(evidence, name, rows, loaded[1])
+        hosted = hosted_reproduction(evidence, name, rows, loaded[1])
+        models[name]["hosted_reproduction"] = hosted
+        models[name]["hosted_reproduction_status"] = (
+            "strict descriptive hosted reproduction admitted"
+            if hosted is not None
+            else (
+                "no strict hosted artifact admitted; null does not mean no hosted measurement "
+                "occurred, and hosted_run_accounting records any archived legacy artifacts"
+            )
+        )
         tests.update(model_tests)
     audit, joined, audit_unmet = read_audit(evidence, rows)
     if audit_unmet:
@@ -664,6 +823,7 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
             "eval": frame_block("eval", eval_rows, evidence13),
             "prevalence": frame,
         },
+        "hosted_run_accounting": hosted_archive_accounting(evidence),
         "interval_level": round(LEVEL, 6),
         "label_source": (
             "the leaderboard checker, with a 50-row blinded agent audit beside it; the audit "

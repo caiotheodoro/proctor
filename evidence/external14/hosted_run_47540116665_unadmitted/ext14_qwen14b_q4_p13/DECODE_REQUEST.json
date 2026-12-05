@@ -1,0 +1,4 @@
+{
+  "note": "descriptive hosted reproduction; the registered decode is the checkpointed VM run in docs/PRE-REGISTRATION-1.4.md",
+  "split": "eval"
+}
