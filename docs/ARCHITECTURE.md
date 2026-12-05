@@ -100,3 +100,18 @@ uv run python -m proctor_eval.external13 score mine.jsonl
 ```
 
 `score` takes any subset of the evaluation rows and prints the arm beside all seven cheap arms on the same rows. It is self-reported: nothing checks which model wrote the file. A new registered arm changes the number of tests, so it is a dated decision entry and a new card.
+
+## Protocol 1.4
+
+The same third-party rows as protocol 1.3, a stronger pinned local reader, two prompts, fixed comparators and a prevalence-weighted estimand. No earlier module imports these files, and they change no earlier card.
+
+| Path | Owns | May import |
+|---|---|---|
+| `baselines/judge/proctor_judge/prompt14.py` | the system text and reply schema of prompt `1.4.0-direct` | nothing |
+| `eval/proctor_eval/audit14.py` | the deterministic blinded audit sample, strict label-file validation, agreement and rationales | `eval` |
+| `eval/proctor_eval/external14.py` | the exact 1.3 matched sample, prevalence weighting, H13 and H14, fixed comparators, audited-subset rescoring, `EXTERNAL14_CARD.json` | `schema`, `eval`, `baselines/judge` |
+| `scripts/external14_decode.py` | one exactly resumable CPU decode per prompt arm into `evidence/external14/eval/`; scores nothing and reads no label | `eval`, `baselines/judge`; needs `llama-cpp-python` |
+| `.github/workflows/external14-decode.yml` | a descriptive hosted reproduction started by `evidence/external14/DECODE_REQUEST.json`; not the registered VM decode | |
+
+`evidence/external14/` has one writer per folder. `audit/` holds blinded cases and the deviation-labelled agent audit. `eval/<arm>/` holds raw completions, per-session resource logs and a manifest written only after all 200 rows exist. The card builder refuses a folder whose manifest, model pin, prompt hash, frame hash, task order or completion-file hash does not match.
+

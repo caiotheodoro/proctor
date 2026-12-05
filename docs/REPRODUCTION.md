@@ -86,3 +86,16 @@ make external13-decode ARM=ext_qwen7b_q4 GGUF=/tmp/qwen7b.gguf   # after moving 
 ```
 
 The model file's address and SHA-256 are printed by `uv run python -m proctor_eval.external13 pin ext_qwen7b_q4`, run with the `PYTHONPATH` the `Makefile` exports. The second arm is `ext_phi4mini_q4`. The registered completions came from a GitHub-hosted runner; the run id is in each `manifest.json` under `run` and in the result entry of `docs/DECISIONS.md`. A decode elsewhere is expected to differ in some strings: the committed second-host folders show by how much on the first 15 questions.
+
+## Protocol 1.4
+
+`make validate` rebuilds `EXTERNAL14_CARD.json` from the committed audit and any finished, pinned completion folders; it needs no model and no network. A folder with fewer than 200 rows is a checkpoint and is ignored by the card. The registered decode is local, exact-prefix resumable, and bounded to 3 inference threads:
+
+```sh
+make external14-cases    # regenerate the blinded audit cases; labels are agent-generated evidence
+make external14-decode ARM=ext14_qwen14b_q4_p13 GGUF=/tmp/qwen14.gguf
+make external14-decode ARM=ext14_qwen14b_q4_p14 GGUF=/tmp/qwen14.gguf
+make external14
+```
+
+The pinned file is `bartowski/Qwen2.5-14B-Instruct-GGUF` revision `05244aa5d871c661c80082a15d3bce44714d068d`, file `Qwen2.5-14B-Instruct-Q4_K_M.gguf`, SHA-256 `e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008`. `uv run python -m proctor_eval.external14 pin <arm>` prints the address and hash. The decode appends one raw completion at a time and can be rerun after interruption; it refuses a file that is not an exact prefix of the registered task list. The GitHub workflow is a descriptive reproduction only, not the registered VM decode. `make external14-check` fails when the committed card does not regenerate byte for byte.
