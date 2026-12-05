@@ -371,3 +371,15 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 **Decision.** The dev-chosen-arm disagreement is now part of the same README sentence as the H11 verdict, as the frozen protocol requires, and the 1.3 Status row repeats the caveat rather than printing the verdict bare. `tests/test_claims.py` requires that caveat in both places and checks it against `registered_verdict_disagreement` in the card. The split rule is pinned at the boundary item `multiple_3`, not only through the constant, and the whole checker-error-to-class table is pinned.
 
 **Effort.** Observed: no model call, no paid call, no human label. Documentation and tests only.
+
+## 2026-12-05 — Protocol 1.4 frozen: one stronger local reader, two prompts, fixed comparators, prevalence weighting, and a blinded label audit
+
+**Decision.** `docs/PRE-REGISTRATION-1.4.md` revision `1.4.0` is frozen before the 14B reader is run on any evaluation task and before any hand-audit label is written. It reuses exactly the 200 protocol 1.3 matched evaluation tasks. It registers two prompt arms of one pinned public Qwen2.5-14B-Instruct Q4_K_M file, fixes `schema_only` and `flag_nothing` as the comparators, makes the prevalence-weighted estimand the only H13 estimand, and fixes a 50-row blinded hand-audit rule. Every figure is post hoc with respect to protocols 1.0, 1.1, 1.2 and 1.3. No earlier protocol or card is edited.
+
+**Rationale.** Protocol 1.3 separated cheap rules from two small readers but could not say whether the loss was reader strength, prompt sensitivity, or the artificial 50% failure prevalence. The comparator was also chosen after evaluation on the sampled tasks and the checker labels were unaudited. Holding the tasks fixed is weaker than a fresh population but is the smallest coherent refinement: it removes task sampling as a confound and prices the exact reader change.
+
+**Evidence.** The freeze commit's path list is this file and `docs/PRE-REGISTRATION-1.4.md` only. The analysis module, prompt module, decode script, tests, workflow and a pre-result `EXTERNAL14_CARD.json` with unmet model and audit claims landed in earlier commits on this branch. The card's only numbers before the freeze are the already-public frame counts, the fixed comparator outputs, and the prevalence weights; its model and audit blocks are unmet. No 14B completion on an evaluation task exists in the tree.
+
+**Alternatives rejected.** Drawing new BFCL tasks: that would make the result incomparable with the 1.3 loss without answering whether a stronger reader changes it. Picking the best cheap arm after the fact again. Treating the matched 50% failure rate as a natural prevalence. Editing protocol 1.3. Waiting for a second human reader and doing no audit at all: the one-reader limit is registered instead of hidden. Downloading a second large model: the design deliberately fixes one strong reader and two prompts rather than starting an unbounded sweep.
+
+**Open:** every model-arm and audit claim of protocol 1.4. Trigger: the two full pinned completions files and the 50 hand labels exist, and `EXTERNAL14_CARD.json` is rebuilt.
