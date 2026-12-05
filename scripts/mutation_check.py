@@ -17,7 +17,8 @@ revision (docs/DECISIONS.md, the corrective entry of 2026-12-02).
 m40 to m48 are protocol 1.3 and the second readings: the split rule, the two-part verdict,
 the checks that tie an arm to its completions, the family size, the matched pair, the t
 interval, the email drop, and the flag that says a protocol 1.2 verdict survives its second
-readings (docs/DECISIONS.md, 2026-12-04).
+readings (docs/DECISIONS.md, 2026-12-04). m49 to m51 are the protocol 1.4 evidence binding,
+prevalence weight and deterministic audit seed (docs/DECISIONS.md, 2026-12-05).
 """
 
 from __future__ import annotations
@@ -40,6 +41,8 @@ EXTERNAL = "forge/proctor_forge/external.py"
 EXT13 = "eval/proctor_eval/external13.py"
 ROBUST = "eval/proctor_eval/robust.py"
 SENS12 = "eval/proctor_eval/sensitivity12.py"
+EXT14 = "eval/proctor_eval/external14.py"
+AUDIT14 = "eval/proctor_eval/audit14.py"
 # Seconds one suite run may take. The full suite takes a few seconds; a mutant that loops
 # forever would otherwise hold the CI job until the job limit with nothing printed.
 TIMEOUT = 300
@@ -418,6 +421,27 @@ MUTANTS = [
         "the t interval is recorded as agreeing with the registered verdict whatever it says",
         '"t_interval": readings["t_interval"]["outcome"] == want,',
         '"t_interval": True,',
+    ),
+    (
+        "m49",
+        EXT14,
+        "a 1.4 manifest that does not match its completions, model, prompt or tasks still loads",
+        "if not all(checks):",
+        "if False:",
+    ),
+    (
+        "m50",
+        EXT14,
+        "failed rows carry the clean prevalence weight",
+        'key = "scaled_weight_clean" if label == "clean" else "scaled_weight_failed"',
+        'key = "scaled_weight_clean"',
+    ),
+    (
+        "m51",
+        AUDIT14,
+        "the audit sample seed moves",
+        "AUDIT_SEED = 14101",
+        "AUDIT_SEED = 14102",
     ),
 ]
 
