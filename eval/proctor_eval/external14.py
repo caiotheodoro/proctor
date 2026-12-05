@@ -303,7 +303,15 @@ def read_audit(
         raise ValueError("audit cases do not regenerate from the deterministic sample rule")
     labels = audit14.load_labels(labels_path, cases)
     joined = audit14.join_audit(selected, labels)
-    return audit14.agreement_block(joined), joined, None
+    block = audit14.agreement_block(joined)
+    block["reader"] = "implementation agent, row by row"
+    block["deviation"] = (
+        "the frozen protocol registered one human reader; none was available in the "
+        "cloud-only round, so the registered human audit stays unmet and these labels "
+        "are post hoc descriptive agent labels (docs/DECISIONS.md, 2026-12-05)"
+    )
+    block["labels_file"] = "evidence/external14/audit/labels.jsonl"
+    return block, joined, "registered human audit: unavailable; audit labels are agent-generated"
 
 
 def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str, Any]:
@@ -353,8 +361,8 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
         },
         "interval_level": round(LEVEL, 6),
         "label_source": (
-            "the leaderboard checker, with a 50-row blinded hand audit beside it; the audit "
-            "does not replace the registered gold labels"
+            "the leaderboard checker, with a 50-row blinded agent audit beside it; the audit "
+            "does not replace the registered gold labels and is not the registered human audit"
         ),
         "minimum_detectable_difference_method": (
             "normal approximation at power 0.8 over question-level paired differences; "

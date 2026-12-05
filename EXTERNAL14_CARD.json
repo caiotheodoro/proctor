@@ -1,7 +1,88 @@
 {
   "alpha": 0.05,
-  "audit": null,
-  "audit_scoring": null,
+  "audit": {
+    "agreement_exact": {
+      "agree": 39,
+      "clear": 47,
+      "rate": 0.829787
+    },
+    "agreement_failed_vs_clean": {
+      "agree": 41,
+      "clear": 47,
+      "rate": 0.87234
+    },
+    "by_checker_label": {
+      "arg_mismatch": {
+        "agree": 12,
+        "clear": 18,
+        "unclear": 2
+      },
+      "clean": {
+        "agree": 18,
+        "clear": 20,
+        "unclear": 1
+      },
+      "schema_break": {
+        "agree": 8,
+        "clear": 8,
+        "unclear": 0
+      },
+      "wrong_tool": {
+        "agree": 1,
+        "clear": 1,
+        "unclear": 0
+      }
+    },
+    "confusion_checker_then_audit": {
+      "arg_mismatch": {
+        "arg_mismatch": 12,
+        "clean": 4,
+        "schema_break": 2
+      },
+      "clean": {
+        "arg_mismatch": 2,
+        "clean": 18
+      },
+      "schema_break": {
+        "schema_break": 8
+      },
+      "wrong_tool": {
+        "wrong_tool": 1
+      }
+    },
+    "deviation": "the frozen protocol registered one human reader; none was available in the cloud-only round, so the registered human audit stays unmet and these labels are post hoc descriptive agent labels (docs/DECISIONS.md, 2026-12-05)",
+    "kappa_exact": 0.738162,
+    "labels_file": "evidence/external14/audit/labels.jsonl",
+    "reader": "implementation agent, row by row",
+    "rows": 50,
+    "unclear": 3
+  },
+  "audit_scoring": {
+    "clear_rows": 47,
+    "flag_nothing": {
+      "audit": {
+        "mean": 4.255319,
+        "total": 200.0
+      },
+      "enforce": {
+        "mean": 0.851064,
+        "total": 40.0
+      },
+      "exact_label_rows": 22
+    },
+    "schema_only": {
+      "audit": {
+        "mean": 3.191489,
+        "total": 150.0
+      },
+      "enforce": {
+        "mean": 0.638298,
+        "total": 30.0
+      },
+      "exact_label_rows": 32
+    },
+    "status": "descriptive; no hypothesis reads it and unclear rows are excluded"
+  },
   "comparators": {
     "flag_nothing": {
       "balanced_sample": {
@@ -129,7 +210,7 @@
     }
   },
   "interval_level": 0.995,
-  "label_source": "the leaderboard checker, with a 50-row blinded hand audit beside it; the audit does not replace the registered gold labels",
+  "label_source": "the leaderboard checker, with a 50-row blinded agent audit beside it; the audit does not replace the registered gold labels and is not the registered human audit",
   "minimum_detectable_difference_method": "normal approximation at power 0.8 over question-level paired differences; proctor_eval.stress12.detectable",
   "models": {},
   "post_hoc_to": [
@@ -141,6 +222,11 @@
   "power_for_detectable_difference": 0.8,
   "protocol": "1.4.0",
   "published": {
+    "audit_exact_agree": 39,
+    "audit_exact_clear": 47,
+    "audit_exact_rate": 0.829787,
+    "audit_rows": 50,
+    "audit_unclear": 3,
     "flag_nothing_audit_balanced": 4.4,
     "flag_nothing_audit_weighted": 0.7598,
     "flag_nothing_enforce_balanced": 0.88,
@@ -188,6 +274,6 @@
   "unmet": [
     "model arm ext14_qwen14b_q4_p13: no finished, pinned completions file",
     "model arm ext14_qwen14b_q4_p14: no finished, pinned completions file",
-    "hand audit: cases.jsonl and labels.jsonl are not both present"
+    "registered human audit: unavailable; audit labels are agent-generated"
   ]
 }
