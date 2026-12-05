@@ -115,3 +115,13 @@ The same third-party rows as protocol 1.3, a stronger pinned local reader, two p
 
 `evidence/external14/` has one writer per folder. `audit/` holds blinded cases and the deviation-labelled agent audit. `eval/<arm>/` holds raw completions, per-session resource logs and a manifest written only after all 200 rows exist. The card builder refuses a folder whose manifest, model pin, prompt hash, frame hash, task order or completion-file hash does not match.
 
+### Scoring another arm on the 1.4 rows
+
+```sh
+export PYTHONPATH="$PWD/schema:$PWD/forge:$PWD/oracle:$PWD/eval:$PWD/baselines/schema_check:$PWD/baselines/judge:$PWD/model"
+uv run python -m proctor_eval.external14 dump --blind > prompts14.jsonl
+# Write {"task_id": ..., "violations": [{"class": ..., "severity": ..., "call_index": 0}]} per row you ran.
+uv run python -m proctor_eval.external14 score mine.jsonl
+```
+
+`score` accepts any subset of the 200 registered tasks and prints the submitted arm beside only the two fixed comparators, on the balanced rows and under the registered prevalence weights. It is descriptive and self-reported; nothing checks which model wrote the file and no hypothesis reads it.

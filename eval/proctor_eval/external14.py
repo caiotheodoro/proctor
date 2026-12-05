@@ -429,6 +429,44 @@ def published(card: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def score_predictions(
+    path: Path, evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13
+) -> dict[str, Any]:
+    """Score an outside arm on any subset of the registered 1.4 tasks.
+
+    Input JSONL rows are `{"task_id", "violations"}`. The output is descriptive and compares
+    only the two fixed comparators, both on the submitted rows and under the registered
+    prevalence weights. It is not a registered hypothesis test.
+    """
+    registered = {trace["trace_id"]: (item, trace) for item, trace in sample(evidence13)}
+    given = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    ids = [row["task_id"] for row in given]
+    if len(set(ids)) != len(ids):
+        raise SystemExit("duplicate task_id")
+    unknown = [task_id for task_id in ids if task_id not in registered]
+    if unknown:
+        raise SystemExit(f"unknown task_id: {unknown[0]}")
+    rows = [registered[task_id] for task_id in ids]
+    preds = [[Violation.model_validate(v) for v in row["violations"]] for row in given]
+    frame = prevalence(load_frame("eval", evidence13))
+    out: dict[str, Any] = {}
+    arms = {
+        "flag_nothing": predictions(rows, x.flag_nothing),
+        "schema_only": predictions(rows, x.schema_only),
+        "submitted": preds,
+    }
+    for name, arm_preds in arms.items():
+        out[name] = {
+            "balanced_sample": arm_block(rows, arm_preds),
+            "prevalence_weighted": {
+                profile: weighted_mean(weighted_losses(rows, arm_preds, profile, frame))
+                for profile in PROFILES
+            },
+        }
+    out["status"] = "descriptive; self-reported predictions, no registered hypothesis"
+    return out
+
+
 def render(card: dict[str, Any]) -> str:
     return json.dumps(card, indent=2, sort_keys=True) + "\n"
 
@@ -447,6 +485,8 @@ def main(argv: list[str] | None = None) -> None:
     pin.add_argument("arm", choices=tuple(MODEL_ARMS))
     dump = sub.add_parser("dump")
     dump.add_argument("--blind", action="store_true", help="omit labels and generator names")
+    score = sub.add_parser("score")
+    score.add_argument("path", type=Path)
     args = parser.parse_args(argv)
     if args.command == "pin":
         url = f"https://huggingface.co/{MODEL_FILE['repo']}/resolve/{MODEL_FILE['revision']}/{MODEL_FILE['file']}"
@@ -454,6 +494,9 @@ def main(argv: list[str] | None = None) -> None:
         return
     if args.command == "write-cases":
         print(write_cases())
+        return
+    if args.command == "score":
+        print(json.dumps(score_predictions(args.path), indent=2, sort_keys=True))
         return
     if args.command == "dump":
         for item, trace in sample():

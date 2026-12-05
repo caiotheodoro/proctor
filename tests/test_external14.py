@@ -272,3 +272,36 @@ def test_prompt_a_uses_the_frozen_13_prompt_and_prompt_b_the_14_prompt() -> None
     assert z.PROMPTS["p13_rationale"]["schema"] == RESPONSE_SCHEMA_13
     assert z.PROMPTS["p14_direct"]["system"] == SYSTEM_14_DIRECT
     assert z.PROMPTS["p14_direct"]["schema"] == RESPONSE_SCHEMA_14_DIRECT
+
+
+def test_outside_arm_scores_only_fixed_comparators(tmp_path):
+    rows = z.sample()
+    path = tmp_path / "mine.jsonl"
+    path.write_text(
+        "".join(
+            json.dumps({"task_id": trace["trace_id"], "violations": []}) + "\n"
+            for _, trace in rows[:4]
+        )
+    )
+    got = z.score_predictions(path)
+    assert set(got) == {"flag_nothing", "schema_only", "submitted", "status"}
+    assert got["submitted"] == got["flag_nothing"]
+    assert "prevalence_weighted" in got["schema_only"]
+
+
+def test_outside_arm_rejects_an_unknown_or_duplicate_id(tmp_path):
+    rows = z.sample()
+    for rows_in, message in (
+        ([{"task_id": "unknown", "violations": []}], "unknown task_id"),
+        (
+            [
+                {"task_id": rows[0][1]["trace_id"], "violations": []},
+                {"task_id": rows[0][1]["trace_id"], "violations": []},
+            ],
+            "duplicate task_id",
+        ),
+    ):
+        path = tmp_path / "bad.jsonl"
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows_in))
+        with pytest.raises(SystemExit, match=message):
+            z.score_predictions(path)
