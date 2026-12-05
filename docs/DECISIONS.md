@@ -371,3 +371,51 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 **Decision.** The dev-chosen-arm disagreement is now part of the same README sentence as the H11 verdict, as the frozen protocol requires, and the 1.3 Status row repeats the caveat rather than printing the verdict bare. `tests/test_claims.py` requires that caveat in both places and checks it against `registered_verdict_disagreement` in the card. The split rule is pinned at the boundary item `multiple_3`, not only through the constant, and the whole checker-error-to-class table is pinned.
 
 **Effort.** Observed: no model call, no paid call, no human label. Documentation and tests only.
+
+## 2026-12-05 — Protocol 1.4 frozen: one stronger local reader, two prompts, fixed comparators, prevalence weighting, and a blinded label audit
+
+**Decision.** `docs/PRE-REGISTRATION-1.4.md` revision `1.4.0` is frozen before the 14B reader is run on any evaluation task and before any hand-audit label is written. It reuses exactly the 200 protocol 1.3 matched evaluation tasks. It registers two prompt arms of one pinned public Qwen2.5-14B-Instruct Q4_K_M file, fixes `schema_only` and `flag_nothing` as the comparators, makes the prevalence-weighted estimand the only H13 estimand, and fixes a 50-row blinded hand-audit rule. Every figure is post hoc with respect to protocols 1.0, 1.1, 1.2 and 1.3. No earlier protocol or card is edited.
+
+**Rationale.** Protocol 1.3 separated cheap rules from two small readers but could not say whether the loss was reader strength, prompt sensitivity, or the artificial 50% failure prevalence. The comparator was also chosen after evaluation on the sampled tasks and the checker labels were unaudited. Holding the tasks fixed is weaker than a fresh population but is the smallest coherent refinement: it removes task sampling as a confound and prices the exact reader change.
+
+**Evidence.** The freeze commit's path list is this file and `docs/PRE-REGISTRATION-1.4.md` only. The analysis module, prompt module, decode script, tests, workflow and a pre-result `EXTERNAL14_CARD.json` with unmet model and audit claims landed in earlier commits on this branch. The card's only numbers before the freeze are the already-public frame counts, the fixed comparator outputs, and the prevalence weights; its model and audit blocks are unmet. No 14B completion on an evaluation task exists in the tree.
+
+**Alternatives rejected.** Drawing new BFCL tasks: that would make the result incomparable with the 1.3 loss without answering whether a stronger reader changes it. Picking the best cheap arm after the fact again. Treating the matched 50% failure rate as a natural prevalence. Editing protocol 1.3. Waiting for a second human reader and doing no audit at all: the one-reader limit is registered instead of hidden. Downloading a second large model: the design deliberately fixes one strong reader and two prompts rather than starting an unbounded sweep.
+
+**Open:** every model-arm and audit claim of protocol 1.4. Trigger: the two full pinned completions files and the 50 hand labels exist, and `EXTERNAL14_CARD.json` is rebuilt.
+
+## 2026-12-05 — Protocol 1.4 audit deviation: the reader is an agent, not a human
+
+**Decision.** The 50-row audit is performed manually row by row by the implementation agent, not by a human reader. This is a deviation from `docs/PRE-REGISTRATION-1.4.md`, which registers one human reader. The registered human-audit claim stays unmet. The agent audit is post hoc descriptive evidence only: it does not replace checker gold labels, does not satisfy the registered audit requirement, and must be described as agent-generated wherever reported. The blinding, deterministic sample, label schema, agreement statistics and audited-subset rescore are unchanged. Audit labels are still written before any protocol 1.4 completion is inspected or scored.
+
+**Rationale.** The round is cloud-only and no human reader is available to the implementation agent. Fabricating a human label would be worse than narrowing the evidence. An agent row-by-row audit still checks whether checker labels are obviously implausible, but it is not independent human validation and may share the implementer's interpretation errors.
+
+**Evidence.** This entry is dated before `evidence/external14/audit/labels.jsonl` exists and before any 14B completion has been read. `docs/PRE-REGISTRATION-1.4.md` is not edited.
+
+**Alternatives rejected.** Calling the agent a human reader. Dropping the audit entirely. Using a model as a second reader and calling it independent human evidence.
+
+## 2026-12-05 — Protocol 1.4 checkpoint: the registered VM decode is resumable but not finished
+
+**Decision.** The registered `ext14_qwen14b_q4_p13` decode is stopped at a validated exact-prefix checkpoint of 40 of 200 rows. This is not a result and is not scored. `ext14_qwen14b_q4_p14` has not been started on the VM. Both model-arm claims remain unmet in `EXTERNAL14_CARD.json`; the checkpoint is surfaced under `checkpoints` so the partial file cannot be mistaken for evidence. The frozen protocol is not edited.
+
+**Order of events.** The audit labels were written before the successful decode process started. The first direct decode command failed before any completion because it lacked the repository `PYTHONPATH`; it produced no result. The Makefile command then ran with `nice -n 10` and 3 inference threads. After audit labels were committed, the first few raw completions were inspected only for JSON/shape quality control; no task loss, hypothesis, arm comparison or partial score was computed. The checkpoint decision was driven by measured CPU cost and the shared-VM resource constraint, not by a score. A hosted reproduction had already been started as descriptive evidence before that inspection and does not replace the registered VM decode.
+
+**Evidence.** The first closed session decoded 36 rows with 6084.7 CPU-seconds, 20883 prompt tokens, 1444 completion tokens and peak RSS 15708.9 MB. A resume test advanced the same file from 36 to 40 rows, validating exact-prefix resume. The tail session was hard-interrupted after row 40 before its session record closed, so the exact CPU/tokens of rows 37-40 are unlogged and are not estimated. The committed checkpoint file has SHA-256 `536a6dbeaf21d3c7310528b484e916debf805b8497dae457be9f6204cb08d985`, has no duplicate task id, has only string completions, and its task ids are exactly the first 40 ids of the registered task list. No manifest exists, so the card loader ignores it as a model arm.
+
+**Consequence.** Resume, if continued, must use the same arm, same VM-compatible command and existing file: `nice -n 10 make external14-decode ARM=ext14_qwen14b_q4_p13 GGUF=/tmp/proctor-r12-model/qwen14.gguf`. The file must not be restarted, concatenated by hand, truncated, or scored until all 200 rows and a pinned manifest exist. If a host change is ever proposed, it requires another dated decision before scoring.
+
+**Effort.** Observed model effort is the closed-session figure above. No GPU, no paid API, no paid label and no human label. Validation effort is reported in the round report, not here as elapsed time.
+
+## 2026-12-05 — Corrective, post hoc: protocol 1.4 provenance enforcement, reconciliation, and blind export
+
+**Corrects:** round-12 verification blockers B1-B4. `docs/PRE-REGISTRATION-1.4.md` is not edited. No completion, session log, label, comparator, estimand, hypothesis or registered verdict is changed. The enforcement is corrective and post hoc with respect to the frozen protocol.
+
+**Decision.** The decode script now verifies the pinned GGUF SHA-256 before importing or loading `llama_cpp`, records the actual file hash in each new session and in the manifest, freezes the registered token limit, context, temperature, sampler seed and VM thread count, and requires an explicit `--descriptive-hosted` role for the hosted reproduction at its fixed hosted thread count. The card loader admits registered evidence only when those decode parameters, the actual file hash, the evidence role, task order, completion hash, prompt/schema hashes, session provenance, effort arithmetic and session reconciliation all match. A hosted artifact is loaded only through the separate descriptive hosted path and cannot be admitted as registered VM evidence.
+
+**Decision.** New session records carry start/end git head and dirty state, the first/last task position, start/end task indexes, decode parameters and model-file hash. A manifest is refused when closed session intervals cannot account for completion rows without unknown, overlapping or out-of-range sessions. When rows outside closed sessions remain, the manifest and card carry their positions and task ids mechanically and the effort sums remain limited to closed sessions. The already-disclosed p13 checkpoint facts are encoded as corrective provenance: the first closed legacy session started at row 1, rows 37-40 were written by a session that never closed, and the resumed legacy process started at row 41. This records the gap; it does not estimate the missing cost.
+
+**Decision.** `dump --blind` now emits opaque task ids in a deterministic shuffled order and requires a private scoring mapping written outside the repository. `score --blind-map` resolves those ids mechanically. This is file/procedural blinding only, not cryptographic secrecy, because the underlying benchmark rows are public. Scoring a pair-incomplete subset still prints the descriptive arithmetic but now carries an explicit warning that the prevalence weights are registered for complete matched pairs.
+
+**Rationale.** A pinned hash and decode parameters that are only declared can be bypassed accidentally or deliberately; a manifest that silently drops interrupted-session effort underreports cost; an id containing generator and item identity is not blind even when separate label fields are omitted. These corrections tighten enforcement without moving the registered population, arms, comparators, estimand, hypotheses or stopping rule.
+
+**Effort.** Observed: no model call, no paid call, no human label, no edit to the active completions file or session log. Validation effort is reported in the round corrective report rather than here as elapsed time.

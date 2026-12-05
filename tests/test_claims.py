@@ -41,7 +41,9 @@ SENS12_LEAD = "**Second readings of protocol 1.2, post hoc.**"
 SENS12_ROW = "| Second readings of protocol 1.2"
 EXT13_LEAD = "**Protocol 1.3, post hoc with respect to 1.0, 1.1 and 1.2.**"
 EXT13_ROW = "| Protocol 1.3, post hoc to 1.0, 1.1 and 1.2"
-LATER_LEADS = (SENS12_LEAD, SENS12_ROW, EXT13_LEAD, EXT13_ROW)
+EXT14_LEAD = "**Protocol 1.4, post hoc with respect to 1.0, 1.1, 1.2 and 1.3.**"
+EXT14_ROW = "| Protocol 1.4, post hoc to 1.0, 1.1, 1.2 and 1.3"
+LATER_LEADS = (SENS12_LEAD, SENS12_ROW, EXT13_LEAD, EXT13_ROW, EXT14_LEAD, EXT14_ROW)
 
 
 def split_readme(readme: str) -> tuple[str, str]:
@@ -913,3 +915,182 @@ def test_a_1_3_figure_cannot_vouch_for_an_earlier_sentence() -> None:
     rest, stress = split_readme(readme)
     for text in (rest, stress, split_readme_12(readme), split_readme_sens12(readme)):
         assert EXT13_LEAD not in text and EXT13_ROW not in text
+
+
+# Protocol 1.4. Its passages are gated against `EXTERNAL14_CARD.json` and nothing else.
+EXT14_BINDINGS = [
+    (
+        rf"same {NUM} tasks",
+        ("sample.tasks",),
+    ),
+    (
+        rf"full frame is {NUM} calls, of which {NUM} fail, marginal rate {NUM}",
+        ("frame.prevalence.rows", "frame.prevalence.failed_rows", "frame.prevalence.failed_rate"),
+    ),
+    (
+        rf"`schema_only` {NUM} on audit and {NUM} on enforce, `flag_nothing` {NUM} and {NUM}",
+        (
+            "comparators.schema_only.prevalence_weighted.audit.mean",
+            "comparators.schema_only.prevalence_weighted.enforce.mean",
+            "comparators.flag_nothing.prevalence_weighted.audit.mean",
+            "comparators.flag_nothing.prevalence_weighted.enforce.mean",
+        ),
+    ),
+    (
+        rf"{NUM} rows, {NUM} unclear; exact agreement {NUM} of {NUM}, rate {NUM}, Wilson "
+        rf"{NUM} to {NUM}",
+        (
+            "audit.rows",
+            "audit.unclear",
+            "audit.agreement_exact.agree",
+            "audit.agreement_exact.clear",
+            "audit.agreement_exact.rate",
+            "audit.agreement_exact.wilson95.lo",
+            "audit.agreement_exact.wilson95.hi",
+        ),
+    ),
+    (
+        rf"failed-versus-clean agreement {NUM} of {NUM}, rate {NUM}, Wilson {NUM} to {NUM}; "
+        rf"kappa {NUM}",
+        (
+            "audit.agreement_failed_vs_clean.agree",
+            "audit.agreement_failed_vs_clean.clear",
+            "audit.agreement_failed_vs_clean.rate",
+            "audit.agreement_failed_vs_clean.wilson95.lo",
+            "audit.agreement_failed_vs_clean.wilson95.hi",
+            "audit.kappa_exact",
+        ),
+    ),
+    (
+        rf"{NUM} tests at {NUM}%",
+        ("tests_in_family", "published.interval_level_percent"),
+    ),
+]
+# Protocol versions, the date, the model/audit sizes named in prose, and ordinary counts in
+# fixed wording. Numerical measurements have bindings above.
+EXT14_PLAIN = {
+    "1.0",
+    "1.1",
+    "1.2",
+    "1.3",
+    "1.4",
+    "2026",
+    "12",
+    "05",
+    "14",
+    "4",
+    "2",
+    "3",
+    "50",
+    "100",
+    "0.05",
+    "0.005",
+    "13",
+}
+
+
+def split_readme_14(readme: str) -> str:
+    return "\n".join(
+        line for line in readme.splitlines() if line.startswith((EXT14_LEAD, EXT14_ROW))
+    )
+
+
+def ext14_failures(passages: str, card: dict) -> list[str]:
+    flat = " ".join(passages.split())
+    failures, bound = [], set()
+    for pattern, keys in EXT14_BINDINGS:
+        match = re.search(pattern, flat)
+        if match is None:
+            failures.append(f"sentence not found: {pattern}")
+            continue
+        for text, key in zip(match.groups(), keys, strict=True):
+            bound.add(text.lstrip("-"))
+            if float(text) != round(_lookup(card, key), 6):
+                failures.append(f"{text} is not {key}")
+    failures += [
+        f"{number} is bound to no key of EXTERNAL14_CARD.json"
+        for number in sorted(measurement_numbers(passages) - bound - EXT14_PLAIN)
+    ]
+    required_phrases = (
+        "post hoc",
+        "`EXTERNAL14_CARD.json`",
+        "implementation agent",
+        "registered human audit stays unmet",
+        "`schema_only` and `flag_nothing` are fixed",
+    )
+    for phrase in required_phrases:
+        if phrase not in flat:
+            failures.append(f"missing phrase: {phrase}")
+    if not card["models"]:
+        if "**Open:** H13 and H14" not in flat:
+            failures.append("the model arms are absent and the README does not say Open")
+    else:
+        h13 = [key for key in card["tests"] if key.startswith("h13_")]
+        counts = {
+            verdict: sum(card["tests"][key]["verdict"] == verdict for key in h13)
+            for verdict in ("supported", "reversed", "not_separated")
+        }
+        phrase = (
+            f"H13 is supported in {counts['supported']} of {len(h13)} comparisons, "
+            f"reversed in {counts['reversed']}, and not separated in {counts['not_separated']}"
+        )
+        if phrase not in flat:
+            failures.append(f"missing card-bound H13 summary: {phrase}")
+        bound.update(str(len(h13)))
+        bound.update(str(counts[key]) for key in counts)
+        for arm in card["models"]:
+            loss_pattern = (
+                rf"`{arm}` weighted mean {NUM} on audit and {NUM} on enforce with {NUM} "
+                rf"parse misses"
+            )
+            match = re.search(loss_pattern, flat)
+            if match is None:
+                failures.append(f"sentence not found: {loss_pattern}")
+            else:
+                keys = (
+                    f"models.{arm}.prevalence_weighted.audit.mean",
+                    f"models.{arm}.prevalence_weighted.enforce.mean",
+                    f"models.{arm}.parse_misses",
+                )
+                for text, key in zip(match.groups(), keys, strict=True):
+                    bound.add(text.lstrip("-"))
+                    if float(text) != round(_lookup(card, key), 6):
+                        failures.append(f"{text} is not {key}")
+            control = card["tests"][f"h14_{arm}"]
+            wording = "supported" if control["supported"] else "not supported"
+            h14_phrase = (
+                f"H14 is {wording} for `{arm}` at {control['failed_only_flagged']} "
+                f"failed-only and {control['passed_only_flagged']} passed-only"
+            )
+            if h14_phrase not in flat:
+                failures.append(f"missing card-bound H14 sentence: {h14_phrase}")
+            bound.add(str(control["failed_only_flagged"]))
+            bound.add(str(control["passed_only_flagged"]))
+    if not any("registered human audit" in item for item in card["unmet"]):
+        failures.append("the card no longer records the human-audit deviation as unmet")
+    return failures
+
+
+def _passages_14() -> tuple[str, dict]:
+    passages = split_readme_14((ROOT / "README.md").read_text())
+    return passages, json.loads((ROOT / "EXTERNAL14_CARD.json").read_text())
+
+
+def test_protocol_1_4_passages_are_bound_to_their_card() -> None:
+    passages, card = _passages_14()
+    assert passages.startswith(EXT14_LEAD) and EXT14_ROW in passages
+    assert "`docs/PRE-REGISTRATION-1.4.md`" in passages
+    assert ext14_failures(passages, card) == []
+
+
+def test_a_1_4_figure_cannot_vouch_for_an_earlier_sentence() -> None:
+    readme = (ROOT / "README.md").read_text()
+    rest, stress = split_readme(readme)
+    for text in (
+        rest,
+        stress,
+        split_readme_12(readme),
+        split_readme_sens12(readme),
+        split_readme_13(readme),
+    ):
+        assert EXT14_LEAD not in text and EXT14_ROW not in text

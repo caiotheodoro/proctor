@@ -1,0 +1,329 @@
+{
+  "alpha": 0.05,
+  "audit": {
+    "agreement_exact": {
+      "agree": 39,
+      "clear": 47,
+      "rate": 0.829787,
+      "wilson95": {
+        "hi": 0.911136,
+        "lo": 0.698602,
+        "n": 47
+      }
+    },
+    "agreement_failed_vs_clean": {
+      "agree": 41,
+      "clear": 47,
+      "rate": 0.87234,
+      "wilson95": {
+        "hi": 0.940154,
+        "lo": 0.748261,
+        "n": 47
+      }
+    },
+    "by_checker_label": {
+      "arg_mismatch": {
+        "agree": 12,
+        "clear": 18,
+        "unclear": 2
+      },
+      "clean": {
+        "agree": 18,
+        "clear": 20,
+        "unclear": 1
+      },
+      "schema_break": {
+        "agree": 8,
+        "clear": 8,
+        "unclear": 0
+      },
+      "wrong_tool": {
+        "agree": 1,
+        "clear": 1,
+        "unclear": 0
+      }
+    },
+    "confusion_checker_then_audit": {
+      "arg_mismatch": {
+        "arg_mismatch": 12,
+        "clean": 4,
+        "schema_break": 2
+      },
+      "clean": {
+        "arg_mismatch": 2,
+        "clean": 18
+      },
+      "schema_break": {
+        "schema_break": 8
+      },
+      "wrong_tool": {
+        "wrong_tool": 1
+      }
+    },
+    "deviation": "the frozen protocol registered one human reader; none was available in the cloud-only round, so the registered human audit stays unmet and these labels are post hoc descriptive agent labels (docs/DECISIONS.md, 2026-12-05)",
+    "kappa_exact": 0.738162,
+    "labels_file": "evidence/external14/audit/labels.jsonl",
+    "reader": "implementation agent, row by row",
+    "rows": 50,
+    "unclear": 3
+  },
+  "audit_scoring": {
+    "clear_rows": 47,
+    "flag_nothing": {
+      "audit": {
+        "mean": 4.255319,
+        "total": 200.0
+      },
+      "enforce": {
+        "mean": 0.851064,
+        "total": 40.0
+      },
+      "exact_label_rows": 22
+    },
+    "schema_only": {
+      "audit": {
+        "mean": 3.191489,
+        "total": 150.0
+      },
+      "enforce": {
+        "mean": 0.638298,
+        "total": 30.0
+      },
+      "exact_label_rows": 32
+    },
+    "status": "descriptive; no hypothesis reads it and unclear rows are excluded"
+  },
+  "checkpoints": {
+    "ext14_qwen14b_q4_p13": {
+      "all_completion_strings": true,
+      "completion_tokens_logged": 1444,
+      "completions_sha256": "536a6dbeaf21d3c7310528b484e916debf805b8497dae457be9f6204cb08d985",
+      "cpu_seconds_logged": 6084.7,
+      "effort_reconciliation": {
+        "completion_rows": 40,
+        "out_of_range_session_indices": [],
+        "overlapping_session_indices": [],
+        "session_tasks_logged": 36,
+        "sessions": 1,
+        "status": "explicit; listed completion rows are outside closed sessions and excluded from effort sums",
+        "unknown_session_start_indices": [],
+        "unlogged_positions": [
+          37,
+          38,
+          39,
+          40
+        ],
+        "unlogged_rows": 4,
+        "unlogged_task_ids": [
+          "simple_392|meta-llama_Llama-3.2-3B-Instruct-FC",
+          "simple_392|google_gemma-3-1b-it",
+          "simple_69|google_gemma-3-4b-it",
+          "simple_69|claude-3-5-haiku-20241022"
+        ]
+      },
+      "exact_prefix": true,
+      "peak_rss_mb_logged": 15708.9,
+      "prompt_tokens_logged": 20883,
+      "registered_rows": 200,
+      "rows": 40,
+      "rows_not_in_closed_sessions": 4,
+      "sessions": 1,
+      "status": "checkpoint only; not a result and not scored",
+      "unique_task_ids": true
+    }
+  },
+  "comparators": {
+    "flag_nothing": {
+      "balanced_sample": {
+        "audit": {
+          "mean": 4.4,
+          "n": 200,
+          "total": 880
+        },
+        "clean_rows_flagged": {
+          "clean": 100,
+          "flagged": 0
+        },
+        "enforce": {
+          "mean": 0.88,
+          "n": 200,
+          "total": 176
+        },
+        "recall": {
+          "arg_mismatch": {
+            "caught": 0,
+            "gold": 66
+          },
+          "schema_break": {
+            "caught": 0,
+            "gold": 24
+          },
+          "wrong_tool": {
+            "caught": 0,
+            "gold": 10
+          }
+        },
+        "rows_wrong": 100
+      },
+      "prevalence_weighted": {
+        "audit": {
+          "mean": 0.75976,
+          "n": 200
+        },
+        "enforce": {
+          "mean": 0.151952,
+          "n": 200
+        }
+      }
+    },
+    "schema_only": {
+      "balanced_sample": {
+        "audit": {
+          "mean": 3.82,
+          "n": 200,
+          "total": 764
+        },
+        "clean_rows_flagged": {
+          "clean": 100,
+          "flagged": 0
+        },
+        "enforce": {
+          "mean": 0.86,
+          "n": 200,
+          "total": 172
+        },
+        "recall": {
+          "arg_mismatch": {
+            "caught": 0,
+            "gold": 66
+          },
+          "schema_break": {
+            "caught": 24,
+            "gold": 24
+          },
+          "wrong_tool": {
+            "caught": 0,
+            "gold": 10
+          }
+        },
+        "rows_wrong": 76
+      },
+      "prevalence_weighted": {
+        "audit": {
+          "mean": 0.65961,
+          "n": 200
+        },
+        "enforce": {
+          "mean": 0.148498,
+          "n": 200
+        }
+      }
+    }
+  },
+  "frame": {
+    "eval": {
+      "dropped": {
+        "call_count_is_not_one": 19,
+        "decode_differs_from_published_decode": 12,
+        "email_shaped_string": 7,
+        "result_is_not_calls": 474
+      },
+      "generators_with_rows": [
+        "claude-3-5-haiku-20241022",
+        "google_gemma-3-1b-it",
+        "google_gemma-3-4b-it",
+        "gpt-4o-mini-2024-07-18-FC",
+        "meta-llama_Llama-3.1-8B-Instruct",
+        "meta-llama_Llama-3.2-3B-Instruct-FC",
+        "mistralai_Ministral-8B-Instruct-2410"
+      ],
+      "items": 396,
+      "items_sha256": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+      "labels": {
+        "arg_mismatch": 150,
+        "clean": 2434,
+        "schema_break": 62,
+        "wrong_tool": 18
+      },
+      "traces": 2664,
+      "traces_sha256": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+    },
+    "prevalence": {
+      "clean_rows": 2434,
+      "failed_rate": 0.086336336,
+      "failed_rows": 230,
+      "rows": 2664,
+      "scaled_weight_clean": 1.827327327,
+      "scaled_weight_failed": 0.172672673,
+      "weighting": "a clean task carries 2*(1-p) and a failed task 2*p, where p is the marginal failed-call share of the full evaluation frame; on a one-clean/one-failed matched pair the weights sum to 2, so the row mean is the per-call estimand"
+    }
+  },
+  "interval_level": 0.995,
+  "label_source": "the leaderboard checker, with a 50-row blinded agent audit beside it; the audit does not replace the registered gold labels and is not the registered human audit",
+  "minimum_detectable_difference_method": "normal approximation at power 0.8 over question-level paired differences; proctor_eval.stress12.detectable",
+  "models": {},
+  "post_hoc_to": [
+    "1.0.0",
+    "1.1.0",
+    "1.2.0",
+    "1.3.0"
+  ],
+  "power_for_detectable_difference": 0.8,
+  "prompt_comparison": null,
+  "protocol": "1.4.0",
+  "published": {
+    "audit_exact_agree": 39,
+    "audit_exact_clear": 47,
+    "audit_exact_rate": 0.829787,
+    "audit_rows": 50,
+    "audit_unclear": 3,
+    "flag_nothing_audit_balanced": 4.4,
+    "flag_nothing_audit_weighted": 0.7598,
+    "flag_nothing_enforce_balanced": 0.88,
+    "flag_nothing_enforce_weighted": 0.152,
+    "frame_failed_rate": 0.0863,
+    "frame_failed_rows": 230,
+    "frame_rows": 2664,
+    "interval_level_percent": 99.5,
+    "sample_tasks": 200,
+    "schema_only_audit_balanced": 3.82,
+    "schema_only_audit_weighted": 0.6596,
+    "schema_only_enforce_balanced": 0.86,
+    "schema_only_enforce_weighted": 0.1485,
+    "tests": 10
+  },
+  "sample": {
+    "items_limit": 100,
+    "labels": {
+      "arg_mismatch": 66,
+      "clean": 100,
+      "schema_break": 24,
+      "wrong_tool": 10
+    },
+    "seed": 7301,
+    "task_list_sha256": "4e7108dc19219e8eb76247ebdef5d91fdc8fbbd8c5c91cb46e716302dc05fba5",
+    "tasks": 200
+  },
+  "sources": {
+    "questions": {
+      "commit": "1bb65c95e6dd49286eb427b308e6c91001e98ae9",
+      "license": "Apache-2.0",
+      "path": "berkeley-function-call-leaderboard/bfcl_eval/data",
+      "repo": "ShishirPatil/gorilla"
+    },
+    "results": {
+      "commit": "cadd76a8dc62984e7bf15ecaf358f070bae745cc",
+      "license": "Apache-2.0",
+      "path": "2025-06-14",
+      "repo": "HuanzhiMao/BFCL-Result"
+    }
+  },
+  "tests": {},
+  "tests_in_family": 10,
+  "unit": "question (item_id); intervals resample whole matched pairs",
+  "unmet": [
+    "model arm ext14_qwen14b_q4_p13: no finished, pinned completions file",
+    "model arm ext14_qwen14b_q4_p14: no finished, pinned completions file",
+    "registered human audit: unavailable; audit labels are agent-generated"
+  ]
+}

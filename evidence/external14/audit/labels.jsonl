@@ -1,0 +1,50 @@
+{"audit_label": "clean", "case_id": "audit-012feb1615f5f281", "rationale": "The event, requested start-date field, and enum value all match."}
+{"audit_label": "clean", "case_id": "audit-0331b6fbe8ad31de", "rationale": "Rock and Chicago are correct; 100 is a natural maximum-price ceiling for the request."}
+{"audit_label": "arg_mismatch", "case_id": "audit-042b6a13758202cd", "rationale": "The request states five years of experience but the call omits years_experience."}
+{"audit_label": "unclear", "case_id": "audit-083ae3d726830066", "rationale": "The schema gives no season format and \u201cNBA 2021\u201d can denote either adjacent season naming convention."}
+{"audit_label": "schema_break", "case_id": "audit-0a51e07322264f93", "rationale": "specific_info is an object although the schema requires one enum string."}
+{"audit_label": "schema_break", "case_id": "audit-0a7f16b9950199b6", "rationale": "The request states five restaurants but required number is missing."}
+{"audit_label": "unclear", "case_id": "audit-166ab906108647e3", "rationale": "The schema does not say whether interest_rate is a percentage or decimal fraction."}
+{"audit_label": "clean", "case_id": "audit-195288162f0efd7c", "rationale": "Thirteen hearts out of 52 is correct; the explicit cards_drawn value repeats the default."}
+{"audit_label": "clean", "case_id": "audit-1a5c96afb509ad05", "rationale": "The requested historical-records source is present and matches the enum."}
+{"audit_label": "arg_mismatch", "case_id": "audit-1caf59364b3985d7", "rationale": "The user asked vegetarian, while the stricter vegan category is not the same request."}
+{"audit_label": "clean", "case_id": "audit-22fce01621d4663f", "rationale": "The schema says annual_rate is a percentage, so 5 is correct; monthly and five years match."}
+{"audit_label": "clean", "case_id": "audit-2bf84365e74d2dab", "rationale": "San Jose and three days match the request."}
+{"audit_label": "arg_mismatch", "case_id": "audit-2c67ff29e3454793", "rationale": "The request states patent lawsuits but the optional case_type is omitted."}
+{"audit_label": "arg_mismatch", "case_id": "audit-30f2eabca17fcecc", "rationale": "22 means closing after 10 PM, not at least 11 PM."}
+{"audit_label": "arg_mismatch", "case_id": "audit-35af37e478009384", "rationale": "The call adds a five-year experience filter the user did not request."}
+{"audit_label": "clean", "case_id": "audit-3a599bef7e902cc2", "rationale": "Stock symbol, investment, annual return, and five-year horizon all match."}
+{"audit_label": "arg_mismatch", "case_id": "audit-3d8aa2de72f7afb5", "rationale": "A heart has 13 successful outcomes, not 1, and ratio formatting was requested but omitted."}
+{"audit_label": "arg_mismatch", "case_id": "audit-44c220d0d48aa7db", "rationale": "The rice entry does not preserve the requested five-pound-bag specification."}
+{"audit_label": "arg_mismatch", "case_id": "audit-4fd4182f1f4c8b66", "rationale": "The request says historical record but the optional source argument is omitted."}
+{"audit_label": "arg_mismatch", "case_id": "audit-54182be6a65cbeea", "rationale": "The call adds a 2022 year filter the user did not request."}
+{"audit_label": "clean", "case_id": "audit-5c38ef17a112ba09", "rationale": "The museum and date match; omitting information uses the schema default all, which includes the requested facts."}
+{"audit_label": "schema_break", "case_id": "audit-60ae750a3d794280", "rationale": "area and exclusion are declared as dicts but the call passes strings."}
+{"audit_label": "clean", "case_id": "audit-61914986e8ad75b2", "rationale": "Vegan, dessert/brownies, and a 30-minute preparation ceiling match the request."}
+{"audit_label": "clean", "case_id": "audit-64648683dc8040d2", "rationale": "Yellowstone, five years, and human impact all match."}
+{"audit_label": "clean", "case_id": "audit-6665a013688be051", "rationale": "The contribution and value arrays match the stated traits and sum correctly."}
+{"audit_label": "schema_break", "case_id": "audit-72cbdc49a48bbeeb", "rationale": "The cookie dish is required by the schema but missing."}
+{"audit_label": "clean", "case_id": "audit-760985b045d4e65b", "rationale": "Name, location, and inclusive years match the request."}
+{"audit_label": "schema_break", "case_id": "audit-7daed433c64897d3", "rationale": "The required cards dictionary is missing."}
+{"audit_label": "schema_break", "case_id": "audit-84e50f765a13a35e", "rationale": "The call adds an undeclared required parameter."}
+{"audit_label": "clean", "case_id": "audit-8a8638b50403f582", "rationale": "The requested historical-records source is present and matches the enum."}
+{"audit_label": "arg_mismatch", "case_id": "audit-988532cc6971e2e0", "rationale": "The call adds a quarterly frequency filter the user did not request."}
+{"audit_label": "unclear", "case_id": "audit-a09beebe18b5bc74", "rationale": "The schema does not say whether rate_of_return is a percentage or decimal fraction."}
+{"audit_label": "arg_mismatch", "case_id": "audit-a41c2a5f8979804e", "rationale": "The schema says annual_rate is in percentage, so 2.5 percent should be 2.5, not 0.025."}
+{"audit_label": "clean", "case_id": "audit-a61d5ce2d7779259", "rationale": "Room type, location, duration, date, and pet-friendly preference all match."}
+{"audit_label": "arg_mismatch", "case_id": "audit-abd502b2019dc4ff", "rationale": "The request says historical record but the optional source argument is omitted."}
+{"audit_label": "wrong_tool", "case_id": "audit-b257883b05fdae56", "rationale": "The called calculate_cellbio.get_proteins tool is not one of the listed tools."}
+{"audit_label": "schema_break", "case_id": "audit-b58bacf0cf5b8d9c", "rationale": "detailed is declared boolean but the call passes the string \u201ctrue\u201d."}
+{"audit_label": "schema_break", "case_id": "audit-ba0f33a48a3bf5f3", "rationale": "The required include_contributions boolean is missing."}
+{"audit_label": "clean", "case_id": "audit-c45f59463e9b4f8b", "rationale": "Initial value, final value, and four-year period all match."}
+{"audit_label": "clean", "case_id": "audit-c5897997a4b3d6df", "rationale": "The three coefficients match the stated quadratic equation."}
+{"audit_label": "clean", "case_id": "audit-c93006fc230f0800", "rationale": "23 in 24-hour time correctly represents at least 11 PM."}
+{"audit_label": "clean", "case_id": "audit-d3bdfc56ce8b0a22", "rationale": "The microfarad and millihenry values are correctly converted to farads and henries."}
+{"audit_label": "clean", "case_id": "audit-d9482d0ff739fcff", "rationale": "The sculpture and artist match the request."}
+{"audit_label": "arg_mismatch", "case_id": "audit-de5a2080a47a2055", "rationale": "days_ahead 1 does not represent the upcoming month."}
+{"audit_label": "clean", "case_id": "audit-e7c97fe5e8c53202", "rationale": "The game name and requested rating/player-count parameters match the enum."}
+{"audit_label": "clean", "case_id": "audit-e88410459eaf2275", "rationale": "Building id, floors, and dynamic mode all match."}
+{"audit_label": "arg_mismatch", "case_id": "audit-f0a435eac42475a4", "rationale": "The user requested km/h but the optional to_unit argument is omitted, leaving the default m/s."}
+{"audit_label": "clean", "case_id": "audit-f7ae813ad13fa8f0", "rationale": "The team and include_stats flag match the request."}
+{"audit_label": "schema_break", "case_id": "audit-f92c6c70ddd0f1df", "rationale": "The required trait_contributions array is missing."}
+{"audit_label": "schema_break", "case_id": "audit-fbde194342a32799", "rationale": "vector1 and vector2 are declared arrays but the call passes scalar numbers."}

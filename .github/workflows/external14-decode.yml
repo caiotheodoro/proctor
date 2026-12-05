@@ -1,0 +1,62 @@
+name: external14-decode
+
+# Protocol 1.4 model arms on GitHub-hosted runners. docs/PRE-REGISTRATION-1.4.md.
+# The push of evidence/external14/DECODE_REQUEST.json starts a descriptive hosted
+# reproduction only; it is not the registered VM decode. The run record ties the reproduction
+# to the commit, protocol text, prompt and frame in the tree. Nothing here scores a completion.
+on:
+  push:
+    branches: ["devin/q940-r12-proctor"]
+    paths: ["evidence/external14/DECODE_REQUEST.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  decode:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [ext14_qwen14b_q4_p13, ext14_qwen14b_q4_p14]
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      PYTHONPATH: "${{ github.workspace }}/schema:${{ github.workspace }}/forge:${{ github.workspace }}/oracle:${{ github.workspace }}/eval:${{ github.workspace }}/baselines/schema_check:${{ github.workspace }}/baselines/judge:${{ github.workspace }}/model"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          enable-cache: true
+      - run: uv sync --group dev --locked
+      - name: Host
+        run: |
+          lscpu | sed -n '1,20p'
+          free -g
+          df -h .
+          uv run python -c "import sys, platform; print(sys.version); print(platform.platform())"
+      - name: The third-party files match their pins, and both committed frames rebuild
+        run: |
+          make external13-fetch SRC="$RUNNER_TEMP/bfcl"
+          for split in dev eval; do
+            uv run python -m proctor_forge.external --source "$RUNNER_TEMP/bfcl" --split "$split" --check
+          done
+      - name: Protocol 1.4 tests
+        run: uv run pytest -q tests/test_external14.py
+      - name: The pinned 14B model file
+        run: |
+          set -- $(uv run python -m proctor_eval.external14 pin ${{ matrix.arm }})
+          curl -sSL --fail --retry 5 -o "$RUNNER_TEMP/model.gguf" "$1"
+          echo "$2  $RUNNER_TEMP/model.gguf" | sha256sum --check
+      - name: Decode
+        run: |
+          uv run --with llama-cpp-python==0.3.38 python scripts/external14_decode.py \
+            --gguf "$RUNNER_TEMP/model.gguf" --arm ${{ matrix.arm }} --threads 4 \
+            --descriptive-hosted --out "$RUNNER_TEMP/out"
+          cp evidence/external14/DECODE_REQUEST.json "$RUNNER_TEMP/out/"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: external14-${{ matrix.arm }}
+          path: ${{ runner.temp }}/out
+          retention-days: 90
