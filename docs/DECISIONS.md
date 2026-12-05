@@ -393,3 +393,15 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 **Evidence.** This entry is dated before `evidence/external14/audit/labels.jsonl` exists and before any 14B completion has been read. `docs/PRE-REGISTRATION-1.4.md` is not edited.
 
 **Alternatives rejected.** Calling the agent a human reader. Dropping the audit entirely. Using a model as a second reader and calling it independent human evidence.
+
+## 2026-12-05 — Protocol 1.4 checkpoint: the registered VM decode is resumable but not finished
+
+**Decision.** The registered `ext14_qwen14b_q4_p13` decode is stopped at a validated exact-prefix checkpoint of 40 of 200 rows. This is not a result and is not scored. `ext14_qwen14b_q4_p14` has not been started on the VM. Both model-arm claims remain unmet in `EXTERNAL14_CARD.json`; the checkpoint is surfaced under `checkpoints` so the partial file cannot be mistaken for evidence. The frozen protocol is not edited.
+
+**Order of events.** The audit labels were written before the successful decode process started. The first direct decode command failed before any completion because it lacked the repository `PYTHONPATH`; it produced no result. The Makefile command then ran with `nice -n 10` and 3 inference threads. After audit labels were committed, the first few raw completions were inspected only for JSON/shape quality control; no task loss, hypothesis, arm comparison or partial score was computed. The checkpoint decision was driven by measured CPU cost and the shared-VM resource constraint, not by a score. A hosted reproduction had already been started as descriptive evidence before that inspection and does not replace the registered VM decode.
+
+**Evidence.** The first closed session decoded 36 rows with 6084.7 CPU-seconds, 20883 prompt tokens, 1444 completion tokens and peak RSS 15708.9 MB. A resume test advanced the same file from 36 to 40 rows, validating exact-prefix resume. The tail session was hard-interrupted after row 40 before its session record closed, so the exact CPU/tokens of rows 37-40 are unlogged and are not estimated. The committed checkpoint file has SHA-256 `536a6dbeaf21d3c7310528b484e916debf805b8497dae457be9f6204cb08d985`, has no duplicate task id, has only string completions, and its task ids are exactly the first 40 ids of the registered task list. No manifest exists, so the card loader ignores it as a model arm.
+
+**Consequence.** Resume, if continued, must use the same arm, same VM-compatible command and existing file: `nice -n 10 make external14-decode ARM=ext14_qwen14b_q4_p13 GGUF=/tmp/proctor-r12-model/qwen14.gguf`. The file must not be restarted, concatenated by hand, truncated, or scored until all 200 rows and a pinned manifest exist. If a host change is ever proposed, it requires another dated decision before scoring.
+
+**Effort.** Observed model effort is the closed-session figure above. No GPU, no paid API, no paid label and no human label. Validation effort is reported in the round report, not here as elapsed time.
