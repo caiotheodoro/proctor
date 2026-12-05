@@ -4,7 +4,7 @@ export PYTHONPATH := $(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)
         baselines judge card posthoc mutants publish-dry stress stress-check \
         stress12 stress12-check stress12-decode stress12-sensitivity \
         stress12-sensitivity-check external13 external13-check external13-fetch \
-        external13-frame external13-decode
+        external13-frame external13-decode external14 external14-check external14-decode external14-cases
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -49,6 +49,7 @@ validate: ## Exit condition.
 	$(MAKE) stress12-check
 	$(MAKE) stress12-sensitivity-check
 	$(MAKE) external13-check
+	$(MAKE) external14-check
 
 baselines: ## Score the model-free arms. Check them against the committed card; write it only when no model-arm block would be lost.
 	uv run python -m proctor_eval.cli baselines
@@ -104,6 +105,20 @@ external13-frame: ## Protocol 1.3. Rebuild evidence/external13/{dev,eval} from S
 external13-decode: ## Protocol 1.3. Decode one model arm on a CPU. Resumable. Needs ARM and GGUF.
 	uv run --with llama-cpp-python==0.3.38 python scripts/external13_decode.py \
 		--gguf $(GGUF) --arm $(ARM) --split eval --out evidence/external13
+
+external14: ## Protocol 1.4. Rewrite EXTERNAL14_CARD.json from evidence/external14. Calls no model.
+	uv run python -m proctor_eval.external14 card
+
+external14-check: ## Protocol 1.4. Fail unless EXTERNAL14_CARD.json regenerates byte for byte.
+	uv run python -m proctor_eval.external14 check
+
+external14-cases: ## Protocol 1.4. Write the blinded hand-audit cases.
+	uv run python -m proctor_eval.external14 write-cases
+
+# ARM is a key of MODEL_ARMS in eval/proctor_eval/external14.py; GGUF is the pinned file on disk.
+external14-decode: ## Protocol 1.4. Decode one prompt arm on a CPU. Resumable. Needs ARM and GGUF.
+	uv run --with llama-cpp-python==0.3.38 python scripts/external14_decode.py \
+		--gguf $(GGUF) --arm $(ARM) --threads 3 --out evidence/external14
 
 mutants: ## Apply one-line mutations in a scratch copy and list the ones the tests let through. Slow.
 	uv run python scripts/mutation_check.py

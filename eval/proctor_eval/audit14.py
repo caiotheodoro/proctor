@@ -1,0 +1,177 @@
+"""Protocol 1.4 hand audit of BFCL checker labels.
+
+The audit sample is a deterministic simple random sample of the 200 protocol 1.3 matched
+evaluation tasks. The case file is blinded: it carries the request, tools and call, and no
+generator, item id, checker label, checker error, answer key or possible answer. A human label
+is written by hand into `labels.jsonl`. This module joins the two only when the card is built.
+
+The human label uses the same class definitions as the prompt: `clean`, `wrong_tool`,
+`schema_break`, `arg_mismatch`, or `unclear`. It is a judgement of whether the call fits the
+request and schema, not a copy of the leaderboard answer key.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from proctor_eval.external13 import EVAL_ITEMS, EVAL_SAMPLE_SEED, Row, load_frame, matched_sample
+
+AUDIT_SEED = 14101
+AUDIT_ROWS = 50
+AUDIT_LABELS = ("clean", "wrong_tool", "schema_break", "arg_mismatch", "unclear")
+AUDIT_DIR = "audit"
+
+
+def _rank(seed: int, key: str) -> str:
+    return hashlib.sha256(f"{seed}|{key}".encode()).hexdigest()
+
+
+def audit_rows(rows: list[Row], seed: int = AUDIT_SEED, limit: int = AUDIT_ROWS) -> list[Row]:
+    """A simple random sample of rows, without replacement, as a pure function of ids."""
+    ordered = sorted(rows, key=lambda row: _rank(seed, row[1]["trace_id"]))
+    return ordered[:limit]
+
+
+def case_id(trace_id: str) -> str:
+    return "audit-" + hashlib.sha256(trace_id.encode()).hexdigest()[:16]
+
+
+def cases(rows: list[Row]) -> list[dict[str, Any]]:
+    """Blinded audit cases. The deterministic id is a hash of the trace id, but the case
+    itself discloses nothing the labeler is not meant to read."""
+    return [
+        {
+            "call": trace["call"],
+            "case_id": case_id(trace["trace_id"]),
+            "request": item["question"],
+            "tools": item["tools"],
+        }
+        for item, trace in sorted(rows, key=lambda row: case_id(row[1]["trace_id"]))
+    ]
+
+
+def write_cases(evidence: Path, rows: list[Row]) -> Path:
+    folder = evidence / AUDIT_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "cases.jsonl"
+    path.write_text(
+        "".join(json.dumps(row, sort_keys=True, ensure_ascii=True) + "\n" for row in cases(rows))
+    )
+    return path
+
+
+def load_cases(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def load_labels(path: Path, expected_cases: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Human labels keyed by case id. Raises SystemExit on a missing, extra or malformed row."""
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    want = {row["case_id"] for row in expected_cases}
+    have = [row.get("case_id") for row in rows]
+    if len(set(have)) != len(have):
+        raise SystemExit("audit labels hold a duplicate case_id")
+    if set(have) != want:
+        missing = sorted(want - set(have))[:1]
+        extra = sorted(set(have) - want)[:1]
+        detail = f"missing {missing[0]}" if missing else f"extra {extra[0]}"
+        raise SystemExit(f"audit labels do not cover the case file exactly once: {detail}")
+    out = {}
+    for row in rows:
+        label = row.get("audit_label")
+        rationale = row.get("rationale")
+        if label not in AUDIT_LABELS:
+            raise SystemExit(f"audit label {label!r} is not one of {AUDIT_LABELS}")
+        if not isinstance(rationale, str) or not rationale.strip():
+            raise SystemExit(f"audit row {row['case_id']} has no rationale")
+        out[row["case_id"]] = {"audit_label": label, "rationale": rationale.strip()}
+    return out
+
+
+def join_audit(sample: list[Row], labels: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Unblinded rows used by the card. The label file itself stays keyed by blind case id."""
+    out = []
+    for item, trace in sample:
+        key = case_id(trace["trace_id"])
+        if key not in labels:
+            continue
+        out.append(
+            {
+                "audit_label": labels[key]["audit_label"],
+                "call": trace["call"],
+                "case_id": key,
+                "checker_error_type": trace["checker_error_type"],
+                "checker_label": trace["label"],
+                "generator": trace["generator"],
+                "item_id": trace["item_id"],
+                "rationale": labels[key]["rationale"],
+                "request": item["question"],
+                "trace_id": trace["trace_id"],
+            }
+        )
+    return out
+
+
+def _kappa(labels_left: list[str], labels_right: list[str]) -> float | None:
+    """Cohen's kappa over the joint label set. None when either side is constant."""
+    if len(labels_left) != len(labels_right) or not labels_left:
+        return None
+    keys = sorted(set(labels_left) | set(labels_right))
+    n = len(labels_left)
+    observed = sum(a == b for a, b in zip(labels_left, labels_right, strict=True)) / n
+    left = Counter(labels_left)
+    right = Counter(labels_right)
+    expected = sum(left[key] * right[key] for key in keys) / n**2
+    if expected == 1:
+        return None
+    return round((observed - expected) / (1 - expected), 6)
+
+
+def agreement_block(joined: list[dict[str, Any]]) -> dict[str, Any]:
+    """Checker-versus-human agreement. `unclear` is counted and excluded from agreement rates."""
+    clear = [row for row in joined if row["audit_label"] != "unclear"]
+    exact = [row["checker_label"] == row["audit_label"] for row in clear]
+    binary = [(row["checker_label"] == "clean") == (row["audit_label"] == "clean") for row in clear]
+    confusion: dict[str, dict[str, int]] = {}
+    for row in clear:
+        confusion.setdefault(row["checker_label"], {})[row["audit_label"]] = (
+            confusion.setdefault(row["checker_label"], {}).get(row["audit_label"], 0) + 1
+        )
+    by_checker = {}
+    for label in sorted({row["checker_label"] for row in joined}):
+        part = [row for row in clear if row["checker_label"] == label]
+        by_checker[label] = {
+            "agree": sum(row["audit_label"] == label for row in part),
+            "clear": len(part),
+            "unclear": sum(
+                row["audit_label"] == "unclear" and row["checker_label"] == label for row in joined
+            ),
+        }
+    return {
+        "agreement_exact": {
+            "agree": sum(exact),
+            "clear": len(clear),
+            "rate": round(sum(exact) / len(clear), 6) if clear else None,
+        },
+        "agreement_failed_vs_clean": {
+            "agree": sum(binary),
+            "clear": len(clear),
+            "rate": round(sum(binary) / len(binary), 6) if clear else None,
+        },
+        "by_checker_label": by_checker,
+        "confusion_checker_then_audit": confusion,
+        "kappa_exact": _kappa(
+            [row["checker_label"] for row in clear], [row["audit_label"] for row in clear]
+        ),
+        "rows": len(joined),
+        "unclear": sum(row["audit_label"] == "unclear" for row in joined),
+    }
+
+
+def sample_source(evidence_13: Path) -> list[Row]:
+    rows = load_frame("eval", evidence_13)
+    return matched_sample(rows, EVAL_SAMPLE_SEED, EVAL_ITEMS)

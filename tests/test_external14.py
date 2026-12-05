@@ -1,0 +1,271 @@
+"""Protocol 1.4: same tasks, stronger reader, two prompts, weighted estimand, audit."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+from proctor_eval import audit14, robust
+from proctor_eval import external13 as x
+from proctor_eval import external14 as z
+from proctor_judge.judge import parse_completion
+from proctor_judge.prompt13 import RESPONSE_SCHEMA_13, SYSTEM_13
+from proctor_judge.prompt14 import RESPONSE_SCHEMA_14_DIRECT, SYSTEM_14_DIRECT, messages_14
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_same_tasks_as_protocol_13() -> None:
+    rows = z.sample()
+    assert len(rows) == 200
+    assert z.task_list_sha256(rows) == z.EXPECTED_TASK_LIST_SHA256
+    card = json.loads((ROOT / "EXTERNAL13_CARD.json").read_text())
+    assert z.task_list_sha256(rows) == card["sample"]["eval"]["task_list_sha256"]
+    assert x.label_counts(rows) == {
+        "arg_mismatch": 66,
+        "clean": 100,
+        "schema_break": 24,
+        "wrong_tool": 10,
+    }
+
+
+def test_family_size_level_and_fixed_comparators() -> None:
+    assert z.TESTS == 10
+    assert z.LEVEL == pytest.approx(1 - z.ALPHA / 10)
+    assert z.COMPARATORS == ("schema_only", "flag_nothing")
+    assert set(z.MODEL_ARMS) == {"ext14_qwen14b_q4_p13", "ext14_qwen14b_q4_p14"}
+    assert len(set(z.MODEL_ARMS.values())) == 2
+
+
+def test_model_pin_is_the_public_14b_file() -> None:
+    assert z.MODEL_FILE == {
+        "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+        "file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+        "repo": "bartowski/Qwen2.5-14B-Instruct-GGUF",
+        "revision": "05244aa5d871c661c80082a15d3bce44714d068d",
+    }
+
+
+def test_second_prompt_carries_no_label_and_has_a_distinct_schema() -> None:
+    rows = z.sample()
+    item, trace = rows[0]
+    text = json.dumps(messages_14(item, trace["call"]))
+    assert trace["label"] not in text
+    assert trace["generator"] not in text
+    assert trace["trace_id"] not in text
+    user = messages_14(item, trace["call"])[1]["content"]
+    assert user.startswith("REQUEST\n") and "\n\nCALL\n" in user
+    assert SYSTEM_14_DIRECT != SYSTEM_13
+    assert RESPONSE_SCHEMA_14_DIRECT != RESPONSE_SCHEMA_13
+    assert set(RESPONSE_SCHEMA_14_DIRECT["required"]) == {"violations"}
+    assert parse_completion('{"violations": []}') == ([], False)
+
+
+def test_prevalence_weights_reproduce_the_frame_rate_and_scaled_pair_sum() -> None:
+    frame = z.prevalence(x.load_frame("eval"))
+    assert frame["failed_rows"] == 230 and frame["rows"] == 2664
+    assert frame["failed_rate"] == pytest.approx(230 / 2664)
+    pair_sum = frame["scaled_weight_clean"] + frame["scaled_weight_failed"]
+    assert pair_sum == pytest.approx(2.0)
+
+
+def test_weighted_comparator_means_are_prevalence_adjusted() -> None:
+    rows = z.sample()
+    frame = z.prevalence(x.load_frame("eval"))
+    for name, arm, enforce, audit in [
+        ("schema_only", x.schema_only, 0.148498, 0.65961),
+        ("flag_nothing", x.flag_nothing, 0.151952, 0.75976),
+    ]:
+        preds = x.predictions(rows, arm)
+        got = {
+            profile: z.weighted_mean(z.weighted_losses(rows, preds, profile, frame))["mean"]
+            for profile in z.PROFILES
+        }
+        assert got == {"audit": audit, "enforce": enforce}, name
+        unweighted = x.arm_block(rows, preds)
+        assert got["enforce"] < unweighted["enforce"]["mean"]
+
+
+def test_comparison_test_has_interval_signflip_second_readings_and_detectable(monkeypatch) -> None:
+    monkeypatch.setattr(z, "RESAMPLES", 400)
+    monkeypatch.setattr(robust, "RESAMPLES", 400)
+    clusters = [f"q{i // 2}" for i in range(40)]
+    left = [0.1, 0.2] * 20
+    right = [value + 0.5 for value in left]
+    got = z.comparison_test(left, right, clusters, "flag_nothing")
+    assert got["verdict"] == "supported"
+    assert got["diff"] == pytest.approx(-0.5)
+    # Every question has the same difference here, so the normal-approximation width is zero.
+    assert got["minimum_detectable_difference"] == 0
+    assert got["sign_flip_p"] < z.ALPHA / z.TESTS
+    assert set(got["second_readings"]) == {
+        "bootstrap_other_seeds",
+        "leave_one_cluster_out",
+        "t_interval",
+    }
+    assert z.comparison_test(left, left, clusters, "flag_nothing")["verdict"] == "not_separated"
+
+
+# --- hand audit ---------------------------------------------------------------------------
+
+
+def test_audit_sample_is_deterministic_random_order_of_matched_rows() -> None:
+    rows = z.sample()
+    first = audit14.audit_rows(rows)
+    assert first == audit14.audit_rows(list(reversed(rows)))
+    assert len(first) == 50 and len({t["trace_id"] for _, t in first}) == 50
+    assert first != audit14.audit_rows(rows, seed=14102)
+    assert rows[:50] != first
+
+
+def test_audit_cases_are_blinded() -> None:
+    rows = audit14.audit_rows(z.sample())[:3]
+    got = audit14.cases(rows)
+    assert len(got) == 3
+    for case, (_item, trace) in zip(
+        got, sorted(rows, key=lambda row: audit14.case_id(row[1]["trace_id"])), strict=True
+    ):
+        assert set(case) == {"call", "case_id", "request", "tools"}
+        blob = json.dumps(case)
+        assert trace["label"] not in blob
+        assert trace["generator"] not in blob
+        assert trace["trace_id"] not in blob
+        assert "possible_answer" not in blob and "error_type" not in blob
+
+
+def _label_rows(cases: list[dict], label: str = "clean") -> str:
+    return "".join(
+        json.dumps({"case_id": case["case_id"], "audit_label": label, "rationale": "fits"}) + "\n"
+        for case in cases
+    )
+
+
+def test_audit_labels_must_cover_cases_exactly(tmp_path) -> None:
+    rows = audit14.audit_rows(z.sample())[:2]
+    cases = audit14.cases(rows)
+    path = tmp_path / "labels.jsonl"
+    path.write_text(_label_rows(cases))
+    got = audit14.load_labels(path, cases)
+    assert len(got) == 2
+    path.write_text(_label_rows(cases[:1]))
+    with pytest.raises(SystemExit, match="exactly once"):
+        audit14.load_labels(path, cases)
+    path.write_text(_label_rows(cases).replace("fits", "", 1))
+    with pytest.raises(SystemExit, match="no rationale"):
+        audit14.load_labels(path, cases)
+
+
+def test_agreement_counts_exact_binary_confusion_and_kappa() -> None:
+    joined = [
+        {"checker_label": "clean", "audit_label": "clean"},
+        {"checker_label": "clean", "audit_label": "arg_mismatch"},
+        {"checker_label": "arg_mismatch", "audit_label": "arg_mismatch"},
+        {"checker_label": "schema_break", "audit_label": "clean"},
+        {"checker_label": "wrong_tool", "audit_label": "unclear"},
+    ]
+    got = audit14.agreement_block(joined)
+    assert got["rows"] == 5 and got["unclear"] == 1
+    assert got["agreement_exact"] == {"agree": 2, "clear": 4, "rate": 0.5}
+    assert got["agreement_failed_vs_clean"]["agree"] == 2
+    assert got["confusion_checker_then_audit"]["schema_break"] == {"clean": 1}
+    assert got["kappa_exact"] is not None
+
+
+# --- arm loading and the card -------------------------------------------------------------
+
+
+def _reply(label: str) -> str:
+    violations = (
+        []
+        if label == "clean"
+        else [
+            {
+                "class": label,
+                "severity": "LOW" if label == "schema_break" else "MED",
+                "call_index": 0,
+            }
+        ]
+    )
+    return json.dumps({"violations": violations})
+
+
+def _write_arm(evidence: Path, name: str, rows: list, replies: list[str]) -> Path:
+    folder = evidence / "eval" / name
+    folder.mkdir(parents=True)
+    path = folder / "completions.jsonl"
+    path.write_text(
+        "".join(
+            json.dumps({"completion": reply, "task_id": trace["trace_id"]}) + "\n"
+            for (_, trace), reply in zip(rows, replies, strict=True)
+        )
+    )
+    prompt_id = z.MODEL_ARMS[name]
+    prompt = z.PROMPTS[prompt_id]
+    manifest = {
+        "arm": name,
+        "completions_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "decoding": {"response_schema_sha256": z.schema_sha(prompt["schema"])},
+        "model": z.MODEL_FILE,
+        "prompt": {
+            "id": prompt_id,
+            "system_sha256": z.system_sha(prompt["system"]),
+            "version": prompt["version"],
+        },
+        "task_list_sha256": z.task_list_sha256(rows),
+    }
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    return folder
+
+
+def test_load_arm_accepts_only_a_bound_finished_file(tmp_path) -> None:
+    rows = z.sample()
+    name = "ext14_qwen14b_q4_p14"
+    replies = [_reply(trace["label"]) for _, trace in rows]
+    folder = _write_arm(tmp_path, name, rows, replies)
+    assert z.load_arm(folder, name, rows) is not None
+    manifest_path = folder / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["model"] = dict(manifest["model"], revision="0" * 40)
+    manifest_path.write_text(json.dumps(manifest))
+    assert z.load_arm(folder, name, rows) is None
+
+
+def test_card_without_completions_or_audit_names_every_unmet(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(z, "RESAMPLES", 400)
+    monkeypatch.setattr(robust, "RESAMPLES", 400)
+    card = z.build(tmp_path)
+    assert card["tests"] == {}
+    assert len(card["unmet"]) == 3
+    assert card["comparators"]["schema_only"]["prevalence_weighted"]["enforce"]["mean"] == 0.148498
+    assert card["published"]["frame_failed_rate"] == 0.0863
+    assert card["post_hoc_to"] == ["1.0.0", "1.1.0", "1.2.0", "1.3.0"]
+
+
+def test_a_perfect_prompt_arm_is_supported_against_both_fixed_comparators(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr(z, "RESAMPLES", 400)
+    monkeypatch.setattr(robust, "RESAMPLES", 400)
+    rows = z.sample()
+    name = "ext14_qwen14b_q4_p14"
+    _write_arm(tmp_path, name, rows, [_reply(trace["label"]) for _, trace in rows])
+    card = z.build(tmp_path)
+    assert card["models"][name]["parse_misses"] == 0
+    for profile in z.PROFILES:
+        for comparator in z.COMPARATORS:
+            test = card["tests"][f"h13_{name}_{profile}_{comparator}"]
+            assert test["comparator"] == comparator
+            assert test["verdict"] == "supported"
+            assert test["minimum_detectable_difference"] > 0
+    control = card["tests"][f"h14_{name}"]
+    assert control["failed_only_flagged"] == 100 and control["passed_only_flagged"] == 0
+    assert control["supported"] is True
+
+
+def test_prompt_a_uses_the_frozen_13_prompt_and_prompt_b_the_14_prompt() -> None:
+    assert z.PROMPTS["p13_rationale"]["system"] == SYSTEM_13
+    assert z.PROMPTS["p13_rationale"]["schema"] == RESPONSE_SCHEMA_13
+    assert z.PROMPTS["p14_direct"]["system"] == SYSTEM_14_DIRECT
+    assert z.PROMPTS["p14_direct"]["schema"] == RESPONSE_SCHEMA_14_DIRECT
