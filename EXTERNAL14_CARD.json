@@ -99,6 +99,28 @@
       "completion_tokens_logged": 1444,
       "completions_sha256": "536a6dbeaf21d3c7310528b484e916debf805b8497dae457be9f6204cb08d985",
       "cpu_seconds_logged": 6084.7,
+      "effort_reconciliation": {
+        "completion_rows": 40,
+        "out_of_range_session_indices": [],
+        "overlapping_session_indices": [],
+        "session_tasks_logged": 36,
+        "sessions": 1,
+        "status": "explicit; listed completion rows are outside closed sessions and excluded from effort sums",
+        "unknown_session_start_indices": [],
+        "unlogged_positions": [
+          37,
+          38,
+          39,
+          40
+        ],
+        "unlogged_rows": 4,
+        "unlogged_task_ids": [
+          "simple_392|meta-llama_Llama-3.2-3B-Instruct-FC",
+          "simple_392|google_gemma-3-1b-it",
+          "simple_69|google_gemma-3-4b-it",
+          "simple_69|claude-3-5-haiku-20241022"
+        ]
+      },
       "exact_prefix": true,
       "peak_rss_mb_logged": 15708.9,
       "prompt_tokens_logged": 20883,

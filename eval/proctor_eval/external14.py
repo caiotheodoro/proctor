@@ -19,7 +19,6 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
-from proctor_judge.completions import sha256_of
 from proctor_judge.judge import parse_completion
 from proctor_judge.prompt13 import (
     PROMPT_VERSION as PROMPT_VERSION_13,
@@ -95,6 +94,22 @@ COMPARATORS = ("schema_only", "flag_nothing")
 TESTS = 8 + len(MODEL_ARMS)
 LEVEL = 1 - ALPHA / TESTS
 EXPECTED_TASK_LIST_SHA256 = "4e7108dc19219e8eb76247ebdef5d91fdc8fbbd8c5c91cb46e716302dc05fba5"
+
+REGISTERED_DECODING = {
+    "max_tokens": 200,
+    "n_ctx": 4096,
+    "sampler_seed": 0,
+    "temperature": 0.0,
+    "threads": 3,
+}
+HOSTED_REPRODUCTION_THREADS = 4
+REGISTERED_EVIDENCE_ROLE = "registered_vm"
+HOSTED_EVIDENCE_ROLE = "descriptive_hosted_reproduction"
+BLIND_VERSION = "external14-blind-v1"
+# Corrective provenance for the checkpointed p13 decode, recorded post hoc on 2026-12-05.
+# The first closed legacy session started at row 1. Rows 37-40 were written by a session that
+# never closed; the resumed legacy process started at row 41. Indices here are zero-based.
+LEGACY_SESSION_STARTS = {"ext14_qwen14b_q4_p13": {0: 0, 1: 40}}
 
 
 def schema_sha(schema: dict[str, Any]) -> str:
@@ -177,7 +192,160 @@ def comparison_test(
     return test
 
 
-def load_arm(folder: Path, name: str, rows: list[Row]) -> tuple[dict, list[str]] | None:
+def reconcile_sessions(task_ids: list[str], logs: list[dict[str, Any]], arm: str) -> dict[str, Any]:
+    """Mechanical coverage of completion rows by closed session records.
+
+    Sessions written before the corrective enforcement did not carry their start row. The two
+    p13 legacy starts above are the already-disclosed checkpoint facts; any other session
+    without a start index makes the accounting incomplete rather than being guessed.
+    """
+    covered: set[int] = set()
+    unknown: list[int] = []
+    overlapping: list[int] = []
+    out_of_range: list[int] = []
+    logged_tasks = 0
+    for index, log in enumerate(logs):
+        try:
+            count = int(log.get("tasks", 0))
+        except (TypeError, ValueError):
+            count = 0
+        logged_tasks += count
+        start = log.get("start_task_index")
+        if start is None:
+            start = LEGACY_SESSION_STARTS.get(arm, {}).get(index)
+        try:
+            start = int(start) if start is not None else None
+        except (TypeError, ValueError):
+            start = None
+        if start is None or start < 0:
+            unknown.append(index)
+            continue
+        end = start + count
+        if end > len(task_ids):
+            out_of_range.append(index)
+        interval = set(range(start, min(end, len(task_ids))))
+        if covered & interval:
+            overlapping.append(index)
+        covered.update(interval)
+    unlogged_positions = [index for index in range(len(task_ids)) if index not in covered]
+    incomplete = bool(unknown or overlapping or out_of_range)
+    if incomplete:
+        status = "incomplete; a manifest must be refused"
+    elif unlogged_positions:
+        status = (
+            "explicit; listed completion rows are outside closed sessions and excluded "
+            "from effort sums"
+        )
+    else:
+        status = "closed; every completion row is in a logged session"
+    return {
+        "completion_rows": len(task_ids),
+        "overlapping_session_indices": overlapping,
+        "out_of_range_session_indices": out_of_range,
+        "session_tasks_logged": logged_tasks,
+        "sessions": len(logs),
+        "status": status,
+        "unlogged_positions": [index + 1 for index in unlogged_positions],
+        "unlogged_rows": len(unlogged_positions),
+        "unlogged_task_ids": [task_ids[index] for index in unlogged_positions],
+        "unknown_session_start_indices": unknown,
+    }
+
+
+def reconciliation_is_explicit(got: dict[str, Any]) -> bool:
+    return not (
+        got["unknown_session_start_indices"]
+        or got["overlapping_session_indices"]
+        or got["out_of_range_session_indices"]
+    )
+
+
+def _decoding_bound(decoding: dict[str, Any], threads: int) -> bool:
+    want = dict(REGISTERED_DECODING, threads=threads)
+    return all(decoding.get(key) == value for key, value in want.items())
+
+
+def _effort_bound(
+    effort: dict[str, Any], sessions: list[dict[str, Any]], recon: dict[str, Any]
+) -> bool:
+    try:
+        return all(
+            (
+                effort.get("completion_tokens")
+                == sum(int(item["completion_tokens"]) for item in sessions),
+                effort.get("cpu_seconds")
+                == round(sum(float(item["cpu_seconds"]) for item in sessions), 1),
+                effort.get("peak_rss_mb") == max(float(item["peak_rss_mb"]) for item in sessions),
+                effort.get("prompt_tokens") == sum(int(item["prompt_tokens"]) for item in sessions),
+                effort.get("sessions") == len(sessions),
+                effort.get("unlogged_rows") == recon["unlogged_rows"],
+                effort.get("wall_seconds")
+                == round(sum(float(item["wall_seconds"]) for item in sessions), 1),
+            )
+        )
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _session_provenance_bound(
+    sessions: list[dict[str, Any]], arm: str, threads: int, task_ids: list[str]
+) -> bool:
+    """Session metadata binding; only the two disclosed legacy p13 sessions may predate it."""
+    legacy_missing = 2 if arm == "ext14_qwen14b_q4_p13" else 0
+    required = (
+        "decoding",
+        "end_task_index_exclusive",
+        "first_task_id",
+        "git_head_end",
+        "git_head_start",
+        "git_tree_dirty_end",
+        "git_tree_dirty_start",
+        "last_task_id",
+        "model_file_sha256",
+        "start_task_index",
+    )
+    for index, item in enumerate(sessions):
+        if item.get("threads") != threads:
+            return False
+        if any(key not in item for key in required):
+            if index < legacy_missing:
+                continue
+            return False
+        if index < legacy_missing and "start_task_index" not in item:
+            continue
+        try:
+            start = int(item["start_task_index"])
+            end = int(item["end_task_index_exclusive"])
+            count = int(item.get("tasks", 0))
+        except (TypeError, ValueError):
+            return False
+        decoding = item.get("decoding", {})
+        if (
+            end != start + count
+            or item["model_file_sha256"] != MODEL_FILE["file_sha256"]
+            or not isinstance(item["git_head_start"], str)
+            or not isinstance(item["git_head_end"], str)
+            or not isinstance(item["git_tree_dirty_start"], bool)
+            or not isinstance(item["git_tree_dirty_end"], bool)
+            or not _decoding_bound(decoding, threads)
+        ):
+            return False
+        if count:
+            if start >= len(task_ids) or end > len(task_ids):
+                return False
+            if (
+                item["first_task_id"] != task_ids[start]
+                or item["last_task_id"] != task_ids[end - 1]
+            ):
+                return False
+        elif item["first_task_id"] is not None or item["last_task_id"] is not None:
+            return False
+    return True
+
+
+def _load_bound_arm(
+    folder: Path, name: str, rows: list[Row], role: str, threads: int
+) -> tuple[dict, list[str]] | None:
     """Manifest and raw completions, or None unless every registered binding holds."""
     manifest_path = folder / "manifest.json"
     completions = folder / "completions.jsonl"
@@ -185,21 +353,42 @@ def load_arm(folder: Path, name: str, rows: list[Row]) -> tuple[dict, list[str]]
         return None
     try:
         manifest = json.loads(manifest_path.read_text())
-        lines = [json.loads(line) for line in completions.read_text().splitlines()]
-    except ValueError:
+        raw = completions.read_bytes()
+        lines = [json.loads(line) for line in raw.decode().splitlines()]
+    except (ValueError, UnicodeDecodeError):
         return None
     prompt_id = MODEL_ARMS[name]
     prompt = PROMPTS[prompt_id]
+    ids = [line.get("task_id") for line in lines]
+    sessions = manifest.get("sessions")
+    recon = manifest.get("effort_reconciliation")
+    recon_ok = False
+    if isinstance(sessions, list) and isinstance(recon, dict):
+        expected = reconcile_sessions(ids, sessions, name)
+        recon_ok = (
+            bool(sessions)
+            and reconciliation_is_explicit(expected)
+            and recon == expected
+            and expected["unlogged_rows"] < expected["completion_rows"]
+        )
     checks = (
         manifest.get("arm") == name,
-        manifest.get("completions_sha256") == sha256_of(completions),
+        manifest.get("completions_sha256") == hashlib.sha256(raw).hexdigest(),
         manifest.get("model") == MODEL_FILE,
+        manifest.get("model_file_sha256") == MODEL_FILE["file_sha256"],
+        manifest.get("evidence_role") == role,
         manifest.get("prompt", {}).get("id") == prompt_id,
         manifest.get("prompt", {}).get("version") == prompt["version"],
         manifest.get("prompt", {}).get("system_sha256") == system_sha(prompt["system"]),
         manifest.get("decoding", {}).get("response_schema_sha256") == schema_sha(prompt["schema"]),
+        _decoding_bound(manifest.get("decoding", {}), threads),
+        isinstance(sessions, list) and _session_provenance_bound(sessions, name, threads, ids),
+        _effort_bound(
+            manifest.get("effort", {}), sessions, recon if isinstance(recon, dict) else {}
+        ),
         manifest.get("task_list_sha256") == task_list_sha256(rows),
-        [line.get("task_id") for line in lines] == [t["trace_id"] for _, t in rows],
+        ids == [t["trace_id"] for _, t in rows],
+        recon_ok,
     )
     if not all(checks):
         return None
@@ -207,6 +396,20 @@ def load_arm(folder: Path, name: str, rows: list[Row]) -> tuple[dict, list[str]]
     if not all(isinstance(raw, str) for raw in raws):
         return None
     return manifest, raws
+
+
+def load_arm(folder: Path, name: str, rows: list[Row]) -> tuple[dict, list[str]] | None:
+    """Registered VM evidence only: the frozen decode parameters, including 3 threads."""
+    return _load_bound_arm(
+        folder, name, rows, REGISTERED_EVIDENCE_ROLE, REGISTERED_DECODING["threads"]
+    )
+
+
+def load_hosted_reproduction_arm(
+    folder: Path, name: str, rows: list[Row]
+) -> tuple[dict, list[str]] | None:
+    """Descriptive hosted evidence only, separately labelled and never registered evidence."""
+    return _load_bound_arm(folder, name, rows, HOSTED_EVIDENCE_ROLE, HOSTED_REPRODUCTION_THREADS)
 
 
 def _pair_control_14(rows: list[Row], preds: list[list[Violation]]) -> dict[str, Any]:
@@ -289,15 +492,16 @@ def model_block(
     return block, tests, preds
 
 
-def checkpoint_block(folder: Path, rows: list[Row]) -> dict[str, Any] | None:
+def checkpoint_block(folder: Path, rows: list[Row], arm: str) -> dict[str, Any] | None:
     """A partial exact-prefix checkpoint, surfaced so it cannot be mistaken for a result."""
     completions = folder / "completions.jsonl"
     manifest = folder / "manifest.json"
     if manifest.is_file() or not completions.is_file():
         return None
     try:
-        lines = [json.loads(line) for line in completions.read_text().splitlines() if line.strip()]
-    except ValueError:
+        raw = completions.read_bytes()
+        lines = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
+    except (ValueError, UnicodeDecodeError):
         return {"status": "invalid checkpoint: malformed JSONL; not a result and not scored"}
     ids = [line.get("task_id") for line in lines]
     want = [trace["trace_id"] for _, trace in rows]
@@ -307,12 +511,13 @@ def checkpoint_block(folder: Path, rows: list[Row]) -> dict[str, Any] | None:
         sessions = [
             json.loads(line) for line in sessions_path.read_text().splitlines() if line.strip()
         ]
-    closed_tasks = sum(int(item.get("tasks", 0)) for item in sessions)
+    reconciliation = reconcile_sessions(ids, sessions, arm)
     exact = ids == want[: len(ids)]
     return {
         "all_completion_strings": all(isinstance(line.get("completion"), str) for line in lines),
-        "completions_sha256": sha256_of(completions),
+        "completions_sha256": hashlib.sha256(raw).hexdigest(),
         "cpu_seconds_logged": round(sum(float(item.get("cpu_seconds", 0)) for item in sessions), 1),
+        "effort_reconciliation": reconciliation,
         "exact_prefix": exact,
         "peak_rss_mb_logged": max(
             (float(item.get("peak_rss_mb", 0)) for item in sessions), default=None
@@ -321,7 +526,7 @@ def checkpoint_block(folder: Path, rows: list[Row]) -> dict[str, Any] | None:
         "completion_tokens_logged": sum(int(item.get("completion_tokens", 0)) for item in sessions),
         "registered_rows": len(rows),
         "rows": len(lines),
-        "rows_not_in_closed_sessions": len(lines) - closed_tasks,
+        "rows_not_in_closed_sessions": reconciliation["unlogged_rows"],
         "sessions": len(sessions),
         "status": "checkpoint only; not a result and not scored",
         "unique_task_ids": len(set(ids)) == len(ids),
@@ -336,7 +541,7 @@ def hosted_reproduction(
     The hosted folder is `<arm>_hosted`; its internal manifest still names `<arm>`. No
     hypothesis reads this block.
     """
-    loaded = load_arm(evidence / "eval" / (name + "_hosted"), name, rows)
+    loaded = load_hosted_reproduction_arm(evidence / "eval" / (name + "_hosted"), name, rows)
     if loaded is None:
         return None
     manifest, again = loaded
@@ -434,7 +639,7 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
         loaded = load_arm(evidence / "eval" / name, name, rows)
         if loaded is None:
             unmet.append(f"model arm {name}: no finished, pinned completions file")
-            partial = checkpoint_block(evidence / "eval" / name, rows)
+            partial = checkpoint_block(evidence / "eval" / name, rows, name)
             if partial is not None:
                 checkpoints[name] = partial
             continue
@@ -542,17 +747,79 @@ def published(card: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def blinded_rows(rows: list[Row]) -> list[tuple[str, Row]]:
+    """Opaque IDs in a deterministic order, with no generator or item id in the export row."""
+    ordered = sorted(
+        rows,
+        key=lambda row: hashlib.sha256(
+            (BLIND_VERSION + "|" + row[1]["trace_id"]).encode()
+        ).hexdigest(),
+    )
+    return [(f"blind-{index:03d}", row) for index, row in enumerate(ordered, 1)]
+
+
+def blind_mapping(rows: list[Row]) -> dict[str, Any]:
+    return {
+        "format": BLIND_VERSION,
+        "tasks": [
+            {"registered_task_id": row[1]["trace_id"], "task_id": blind_id}
+            for blind_id, row in blinded_rows(rows)
+        ],
+    }
+
+
+def write_blind_mapping(path: Path, rows: list[Row]) -> None:
+    """Write the scoring mapping outside the repository, so the export stays procedurally blind."""
+    resolved = path.resolve()
+    if resolved.is_relative_to(ROOT.resolve()):
+        raise SystemExit("the blind scoring mapping must be written outside the repository tree")
+    resolved.parent.mkdir(parents=True, exist_ok=True)
+    resolved.write_text(json.dumps(blind_mapping(rows), indent=2, sort_keys=True) + "\n")
+    resolved.chmod(0o600)
+
+
+def load_blind_mapping(path: Path, rows: list[Row]) -> dict[str, str]:
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"blind mapping is not readable JSON: {exc}") from exc
+    expected = blind_mapping(rows)
+    if data != expected:
+        raise SystemExit("blind mapping does not reproduce the registered blind task mapping")
+    return {row["task_id"]: row["registered_task_id"] for row in data["tasks"]}
+
+
+def pair_completeness(rows: list[Row]) -> dict[str, Any]:
+    counts: dict[str, int] = {}
+    for item, _trace in rows:
+        counts[item["item_id"]] = counts.get(item["item_id"], 0) + 1
+    complete = bool(rows) and all(count == 2 for count in counts.values())
+    return {
+        "complete_matched_pairs": complete,
+        "questions": len(counts),
+        "rows": len(rows),
+    }
+
+
 def score_predictions(
-    path: Path, evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13
+    path: Path,
+    evidence: Path = EVIDENCE,
+    evidence13: Path = EVIDENCE_13,
+    blind_map: Path | None = None,
 ) -> dict[str, Any]:
     """Score an outside arm on any subset of the registered 1.4 tasks.
 
     Input JSONL rows are `{"task_id", "violations"}`. The output is descriptive and compares
     only the two fixed comparators, both on the submitted rows and under the registered
-    prevalence weights. It is not a registered hypothesis test.
+    prevalence weights. It is not a registered hypothesis test. Prevalence weights are
+    meaningful for complete matched pairs; pair-incomplete subsets carry an explicit warning.
     """
-    registered = {trace["trace_id"]: (item, trace) for item, trace in sample(evidence13)}
+    sample_rows = sample(evidence13)
+    registered = {trace["trace_id"]: (item, trace) for item, trace in sample_rows}
     given = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    if blind_map is not None:
+        mapping = load_blind_mapping(blind_map, sample_rows)
+        given = [{**row, "task_id": mapping.get(row["task_id"], row["task_id"])} for row in given]
     ids = [row["task_id"] for row in given]
     if len(set(ids)) != len(ids):
         raise SystemExit("duplicate task_id")
@@ -576,6 +843,15 @@ def score_predictions(
                 for profile in PROFILES
             },
         }
+    pairs = pair_completeness(rows)
+    warnings = []
+    if not pairs["complete_matched_pairs"]:
+        warnings.append(
+            "the prevalence-weighted block applies frame marginal weights to a subset that "
+            "does not consist of complete matched pairs; read it as arithmetic only"
+        )
+    out["pair_completeness"] = pairs
+    out["warnings"] = warnings
     out["status"] = "descriptive; self-reported predictions, no registered hypothesis"
     return out
 
@@ -597,9 +873,17 @@ def main(argv: list[str] | None = None) -> None:
     pin = sub.add_parser("pin")
     pin.add_argument("arm", choices=tuple(MODEL_ARMS))
     dump = sub.add_parser("dump")
-    dump.add_argument("--blind", action="store_true", help="omit labels and generator names")
+    dump.add_argument(
+        "--blind",
+        action="store_true",
+        help="export opaque blind ids and omit labels, item ids and generator names",
+    )
+    dump.add_argument(
+        "--map-out", type=Path, help="private blind scoring map, outside the repository"
+    )
     score = sub.add_parser("score")
     score.add_argument("path", type=Path)
+    score.add_argument("--blind-map", type=Path, help="private mapping written by dump --blind")
     args = parser.parse_args(argv)
     if args.command == "pin":
         url = f"https://huggingface.co/{MODEL_FILE['repo']}/resolve/{MODEL_FILE['revision']}/{MODEL_FILE['file']}"
@@ -609,19 +893,33 @@ def main(argv: list[str] | None = None) -> None:
         print(write_cases())
         return
     if args.command == "score":
-        print(json.dumps(score_predictions(args.path), indent=2, sort_keys=True))
+        scored = score_predictions(args.path, blind_map=args.blind_map)
+        print(json.dumps(scored, indent=2, sort_keys=True))
         return
     if args.command == "dump":
-        for item, trace in sample():
+        rows = sample()
+        if args.blind:
+            if args.map_out is None:
+                parser.error("dump --blind requires --map-out outside the repository")
+            write_blind_mapping(args.map_out, rows)
+            for blind_id, (item, trace) in blinded_rows(rows):
+                row = {
+                    "call": trace["call"],
+                    "request": item["question"],
+                    "task_id": blind_id,
+                    "tools": item["tools"],
+                }
+                print(json.dumps(row, sort_keys=True))
+            return
+        for item, trace in rows:
             row = {
                 "call": trace["call"],
+                "generator": trace["generator"],
+                "label": trace["label"],
                 "request": item["question"],
                 "task_id": trace["trace_id"],
                 "tools": item["tools"],
             }
-            if not args.blind:
-                row["generator"] = trace["generator"]
-                row["label"] = trace["label"]
             print(json.dumps(row, sort_keys=True))
         return
     text = render(build())

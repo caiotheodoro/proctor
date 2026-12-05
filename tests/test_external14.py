@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -194,7 +198,14 @@ def _reply(label: str) -> str:
     return json.dumps({"violations": violations})
 
 
-def _write_arm(evidence: Path, name: str, rows: list, replies: list[str]) -> Path:
+def _write_arm(
+    evidence: Path,
+    name: str,
+    rows: list,
+    replies: list[str],
+    role: str = z.REGISTERED_EVIDENCE_ROLE,
+    threads: int = z.REGISTERED_DECODING["threads"],
+) -> Path:
     folder = evidence / "eval" / name
     folder.mkdir(parents=True)
     path = folder / "completions.jsonl"
@@ -206,16 +217,55 @@ def _write_arm(evidence: Path, name: str, rows: list, replies: list[str]) -> Pat
     )
     prompt_id = z.MODEL_ARMS[name]
     prompt = z.PROMPTS[prompt_id]
+    ids = [trace["trace_id"] for _, trace in rows]
+    decoding = dict(z.REGISTERED_DECODING)
+    decoding["threads"] = threads
+    decoding["response_schema_sha256"] = z.schema_sha(prompt["schema"])
+    sessions = [
+        {
+            "completion_tokens": 7,
+            "cpu_seconds": 11.5,
+            "decoding": decoding,
+            "end_task_index_exclusive": len(rows),
+            "first_task_id": ids[0],
+            "git_head_end": "0" * 40,
+            "git_head_start": "0" * 40,
+            "git_tree_dirty_end": False,
+            "git_tree_dirty_start": False,
+            "last_task_id": ids[-1],
+            "model_file_sha256": z.MODEL_FILE["file_sha256"],
+            "peak_rss_mb": 100.0,
+            "prompt_tokens": 70,
+            "start_task_index": 0,
+            "tasks": len(rows),
+            "threads": threads,
+            "wall_seconds": 3.0,
+        }
+    ]
+    reconciliation = z.reconcile_sessions(ids, sessions, name)
     manifest = {
         "arm": name,
         "completions_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        "decoding": {"response_schema_sha256": z.schema_sha(prompt["schema"])},
+        "decoding": decoding,
+        "effort_reconciliation": reconciliation,
+        "effort": {
+            "completion_tokens": 7,
+            "cpu_seconds": 11.5,
+            "peak_rss_mb": 100.0,
+            "prompt_tokens": 70,
+            "sessions": 1,
+            "unlogged_rows": reconciliation["unlogged_rows"],
+            "wall_seconds": 3.0,
+        },
+        "evidence_role": role,
         "model": z.MODEL_FILE,
+        "model_file_sha256": z.MODEL_FILE["file_sha256"],
         "prompt": {
             "id": prompt_id,
             "system_sha256": z.system_sha(prompt["system"]),
             "version": prompt["version"],
         },
+        "sessions": sessions,
         "task_list_sha256": z.task_list_sha256(rows),
     }
     (folder / "manifest.json").write_text(json.dumps(manifest))
@@ -283,6 +333,7 @@ def test_card_surfaces_an_exact_partial_checkpoint_without_scoring_it(
                 "cpu_seconds": 11.5,
                 "peak_rss_mb": 100.0,
                 "prompt_tokens": 70,
+                "start_task_index": 0,
                 "tasks": 199,
             }
         )
@@ -320,7 +371,13 @@ def test_hosted_reproduction_counts_text_and_prediction_agreement(tmp_path, monk
     manifest["completions_sha256"] = hashlib.sha256(
         (target / "completions.jsonl").read_bytes()
     ).hexdigest()
+    manifest["evidence_role"] = z.HOSTED_EVIDENCE_ROLE
+    manifest["decoding"]["threads"] = z.HOSTED_REPRODUCTION_THREADS
+    manifest["sessions"][0]["threads"] = z.HOSTED_REPRODUCTION_THREADS
+    manifest["sessions"][0]["decoding"]["threads"] = z.HOSTED_REPRODUCTION_THREADS
     (target / "manifest.json").write_text(json.dumps(manifest))
+    assert z.load_arm(target, name, rows) is None
+    assert z.load_hosted_reproduction_arm(target, name, rows) is not None
     card = z.build(tmp_path)
     got = card["models"][name]["hosted_reproduction"]
     assert got["identical_completions"] == len(rows) - 1
@@ -361,7 +418,14 @@ def test_outside_arm_scores_only_fixed_comparators(tmp_path):
         )
     )
     got = z.score_predictions(path)
-    assert set(got) == {"flag_nothing", "schema_only", "submitted", "status"}
+    assert set(got) == {
+        "flag_nothing",
+        "pair_completeness",
+        "schema_only",
+        "submitted",
+        "status",
+        "warnings",
+    }
     assert got["submitted"] == got["flag_nothing"]
     assert "prevalence_weighted" in got["schema_only"]
 
@@ -382,3 +446,275 @@ def test_outside_arm_rejects_an_unknown_or_duplicate_id(tmp_path):
         path.write_text("".join(json.dumps(row) + "\n" for row in rows_in))
         with pytest.raises(SystemExit, match=message):
             z.score_predictions(path)
+
+
+# --- corrective enforcement: decode provenance, reconciliation, blindness -------------------
+
+
+def test_decode_refuses_a_wrong_gguf_before_inference(tmp_path) -> None:
+    wrong = tmp_path / "wrong.gguf"
+    wrong.write_bytes(b"not the pinned model")
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join(
+        str(ROOT / part)
+        for part in (
+            "schema",
+            "forge",
+            "oracle",
+            "eval",
+            "baselines/schema_check",
+            "baselines/judge",
+            "model",
+        )
+    )
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "external14_decode.py"),
+            "--gguf",
+            str(wrong),
+            "--arm",
+            "ext14_qwen14b_q4_p13",
+            "--out",
+            str(tmp_path / "out"),
+        ],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "GGUF SHA-256 mismatch" in result.stderr
+    assert not (tmp_path / "out").exists()
+
+
+def test_decode_hash_helper_refuses_a_missing_file(tmp_path) -> None:
+    spec = importlib.util.spec_from_file_location(
+        "external14_decode", ROOT / "scripts" / "external14_decode.py"
+    )
+    decode = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(decode)
+
+    with pytest.raises(SystemExit, match="cannot read the pinned GGUF"):
+        decode.require_registered_gguf(tmp_path / "absent.gguf")
+
+
+def test_registered_loader_binds_every_frozen_decode_parameter(tmp_path) -> None:
+    rows = z.sample()
+    name = "ext14_qwen14b_q4_p14"
+    folder = _write_arm(tmp_path, name, rows, [_reply(trace["label"]) for _, trace in rows])
+    assert z.load_arm(folder, name, rows) is not None
+    for key, bad in (
+        ("temperature", 1.0),
+        ("sampler_seed", 999),
+        ("max_tokens", 999),
+        ("n_ctx", 8192),
+        ("threads", 99),
+    ):
+        manifest_path = folder / "manifest.json"
+        original = json.loads(manifest_path.read_text())
+        manifest = json.loads(json.dumps(original))
+        manifest["decoding"][key] = bad
+        manifest_path.write_text(json.dumps(manifest))
+        assert z.load_arm(folder, name, rows) is None, key
+        manifest_path.write_text(json.dumps(original))
+
+
+def test_registered_loader_requires_explicit_unlogged_rows(tmp_path) -> None:
+    rows = z.sample()
+    name = "ext14_qwen14b_q4_p14"
+    folder = _write_arm(tmp_path, name, rows, [_reply(trace["label"]) for _, trace in rows])
+    manifest_path = folder / "manifest.json"
+    original = json.loads(manifest_path.read_text())
+    manifest = json.loads(json.dumps(original))
+    manifest["sessions"][0]["tasks"] = 199
+    manifest["sessions"][0]["end_task_index_exclusive"] = 199
+    ids = [trace["trace_id"] for _, trace in rows]
+    manifest["sessions"][0]["last_task_id"] = ids[198]
+    manifest["effort_reconciliation"] = z.reconcile_sessions(ids, manifest["sessions"], name)
+    manifest["effort"]["unlogged_rows"] = manifest["effort_reconciliation"]["unlogged_rows"]
+    assert manifest["effort_reconciliation"]["unlogged_rows"] == 1
+    assert manifest["effort_reconciliation"]["unlogged_task_ids"] == [ids[-1]]
+    manifest_path.write_text(json.dumps(manifest))
+    assert z.load_arm(folder, name, rows) is not None
+    broken = json.loads(json.dumps(manifest))
+    broken["effort_reconciliation"]["unlogged_task_ids"] = []
+    manifest_path.write_text(json.dumps(broken))
+    assert z.load_arm(folder, name, rows) is None
+
+
+def test_registered_loader_rejects_tampered_effort_or_session_threads(tmp_path) -> None:
+    rows = z.sample()
+    name = "ext14_qwen14b_q4_p14"
+    folder = _write_arm(tmp_path, name, rows, [_reply(trace["label"]) for _, trace in rows])
+    manifest_path = folder / "manifest.json"
+    original = json.loads(manifest_path.read_text())
+    for edit in (
+        lambda manifest: manifest["effort"].__setitem__("cpu_seconds", 1.0),
+        lambda manifest: manifest["sessions"][0].__setitem__("threads", 99),
+        lambda manifest: manifest["sessions"][0].pop("git_head_start"),
+        lambda manifest: manifest["sessions"][0].__setitem__("model_file_sha256", "0" * 64),
+        lambda manifest: manifest.__setitem__("sessions", []),
+    ):
+        manifest = json.loads(json.dumps(original))
+        edit(manifest)
+        manifest_path.write_text(json.dumps(manifest))
+        assert z.load_arm(folder, name, rows) is None
+        manifest_path.write_text(json.dumps(original))
+
+
+def test_legacy_p13_reconciliation_preserves_rows_37_to_40() -> None:
+    rows = z.sample()
+    ids = [trace["trace_id"] for _, trace in rows]
+    logs = [{"tasks": 36}, {"tasks": 160}]
+    got = z.reconcile_sessions(ids, logs, "ext14_qwen14b_q4_p13")
+    assert z.reconciliation_is_explicit(got)
+    assert got["unlogged_positions"] == [37, 38, 39, 40]
+    assert got["unlogged_task_ids"] == ids[36:40]
+    assert got["unlogged_rows"] == 4
+
+
+def test_reconciliation_refuses_unknown_overlap_and_out_of_range_sessions() -> None:
+    rows = z.sample()
+    ids = [trace["trace_id"] for _, trace in rows]
+    unknown = z.reconcile_sessions(ids, [{"tasks": 36}, {"tasks": 164}], "ext14_qwen14b_q4_p14")
+    assert unknown["unknown_session_start_indices"] == [0, 1]
+    assert not z.reconciliation_is_explicit(unknown)
+    overlap = z.reconcile_sessions(
+        ids,
+        [
+            {"start_task_index": 0, "tasks": 100},
+            {"start_task_index": 50, "tasks": 150},
+        ],
+        "ext14_qwen14b_q4_p14",
+    )
+    assert overlap["overlapping_session_indices"] == [1]
+    assert not z.reconciliation_is_explicit(overlap)
+    beyond = z.reconcile_sessions(
+        ids, [{"start_task_index": 199, "tasks": 2}], "ext14_qwen14b_q4_p14"
+    )
+    assert beyond["out_of_range_session_indices"] == [0]
+    assert not z.reconciliation_is_explicit(beyond)
+
+
+def test_dump_blind_emits_opaque_ids_and_private_mapping_scores(tmp_path) -> None:
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join(
+        str(ROOT / part)
+        for part in (
+            "schema",
+            "forge",
+            "oracle",
+            "eval",
+            "baselines/schema_check",
+            "baselines/judge",
+            "model",
+        )
+    )
+    mapping_path = tmp_path / "private-map.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "proctor_eval.external14",
+            "dump",
+            "--blind",
+            "--map-out",
+            str(mapping_path),
+        ],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    exported = [json.loads(line) for line in result.stdout.splitlines()]
+    rows = z.sample()
+    assert len(exported) == len(rows)
+    assert all(set(row) == {"call", "request", "task_id", "tools"} for row in exported)
+    assert all(row["task_id"].startswith("blind-") for row in exported)
+    blob = json.dumps([row["task_id"] for row in exported])
+    for _item, trace in rows:
+        assert trace["trace_id"] not in blob
+        assert trace["generator"] not in blob
+    assert mapping_path.is_file()
+    predictions_path = tmp_path / "predictions.jsonl"
+    predictions_path.write_text(
+        "".join(
+            json.dumps({"task_id": row["task_id"], "violations": []}) + "\n" for row in exported
+        )
+    )
+    got = z.score_predictions(predictions_path, blind_map=mapping_path)
+    assert got["pair_completeness"]["complete_matched_pairs"] is True
+    with pytest.raises(SystemExit, match="unknown task_id"):
+        z.score_predictions(predictions_path)
+
+
+def test_pair_incomplete_prevalence_scoring_is_explicitly_warned(tmp_path) -> None:
+    rows = z.sample()
+    path = tmp_path / "one.jsonl"
+    path.write_text(json.dumps({"task_id": rows[0][1]["trace_id"], "violations": []}) + "\n")
+    got = z.score_predictions(path)
+    assert got["pair_completeness"]["complete_matched_pairs"] is False
+    assert any("complete matched pairs" in warning for warning in got["warnings"])
+
+
+def test_decode_cli_refuses_nonregistered_threads_before_hash_or_inference(tmp_path) -> None:
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join(
+        str(ROOT / part)
+        for part in (
+            "schema",
+            "forge",
+            "oracle",
+            "eval",
+            "baselines/schema_check",
+            "baselines/judge",
+            "model",
+        )
+    )
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "external14_decode.py"),
+            "--gguf",
+            str(tmp_path / "wrong.gguf"),
+            "--arm",
+            "ext14_qwen14b_q4_p13",
+            "--threads",
+            "4",
+            "--out",
+            str(tmp_path / "out"),
+        ],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "frozen at 3 threads" in result.stderr
+    assert not (tmp_path / "out").exists()
+
+
+def test_blind_mapping_cannot_be_written_inside_the_repository() -> None:
+    with pytest.raises(SystemExit, match="outside the repository"):
+        z.write_blind_mapping(ROOT / "blind-map-test-should-not-exist.json", z.sample())
+
+
+def test_corrective_wording_is_checkpointed_file_blinded_and_hosted_descriptive() -> None:
+    readme = (ROOT / "README.md").read_text()
+    passage = next(
+        line
+        for line in readme.splitlines()
+        if line.startswith("**Protocol 1.4, post hoc with respect")
+    )
+    assert "in-progress exact-prefix checkpoint" in passage
+    assert "file-blinded checker-label audit" in passage
+    assert "are re-read by one pinned" not in passage
+    workflow = (ROOT / ".github" / "workflows" / "external14-decode.yml").read_text()
+    assert "registered trigger" not in workflow
+    assert "descriptive hosted" in workflow
+    assert "not the registered VM decode" in workflow
+    assert "--descriptive-hosted" in workflow

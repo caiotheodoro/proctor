@@ -113,15 +113,15 @@ The same third-party rows as protocol 1.3, a stronger pinned local reader, two p
 | `scripts/external14_decode.py` | one exactly resumable CPU decode per prompt arm into `evidence/external14/eval/`; scores nothing and reads no label | `eval`, `baselines/judge`; needs `llama-cpp-python` |
 | `.github/workflows/external14-decode.yml` | a descriptive hosted reproduction started by `evidence/external14/DECODE_REQUEST.json`; not the registered VM decode | |
 
-`evidence/external14/` has one writer per folder. `audit/` holds blinded cases and the deviation-labelled agent audit. `eval/<arm>/` holds raw completions, per-session resource logs and a manifest written only after all 200 rows exist. The card builder refuses a folder whose manifest, model pin, prompt hash, frame hash, task order or completion-file hash does not match.
+`evidence/external14/` has one writer per folder. `audit/` holds blinded cases and the deviation-labelled agent audit. `eval/<arm>/` holds raw completions, per-session resource logs and a manifest written only after all 200 rows exist. The card builder refuses a folder whose manifest, model pin or actual file hash, prompt hash, frame hash, frozen decode parameters, session provenance, effort arithmetic, session/row reconciliation, evidence role, task order or completion-file hash does not match. Registered evidence is the VM role at the frozen thread count; the hosted reproduction is a separate descriptive role at its own fixed thread count.
 
 ### Scoring another arm on the 1.4 rows
 
 ```sh
 export PYTHONPATH="$PWD/schema:$PWD/forge:$PWD/oracle:$PWD/eval:$PWD/baselines/schema_check:$PWD/baselines/judge:$PWD/model"
-uv run python -m proctor_eval.external14 dump --blind > prompts14.jsonl
+uv run python -m proctor_eval.external14 dump --blind --map-out /tmp/proctor14-blind-map.json > prompts14.jsonl
 # Write {"task_id": ..., "violations": [{"class": ..., "severity": ..., "call_index": 0}]} per row you ran.
-uv run python -m proctor_eval.external14 score mine.jsonl
+uv run python -m proctor_eval.external14 score mine.jsonl --blind-map /tmp/proctor14-blind-map.json
 ```
 
-`score` accepts any subset of the 200 registered tasks and prints the submitted arm beside only the two fixed comparators, on the balanced rows and under the registered prevalence weights. It is descriptive and self-reported; nothing checks which model wrote the file and no hypothesis reads it.
+`score` accepts any subset of the 200 registered tasks and prints the submitted arm beside only the two fixed comparators, on the balanced rows and under the registered prevalence weights. It is descriptive and self-reported; nothing checks which model wrote the file and no hypothesis reads it. The blind export uses opaque task ids and writes its scoring map outside the repository. That is file/procedural blinding only: the underlying public benchmark rows remain public, so it is not cryptographic secrecy. If a submitted subset does not consist of complete matched pairs, the prevalence-weighted block carries an explicit warning.

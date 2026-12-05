@@ -1,9 +1,9 @@
 name: external14-decode
 
 # Protocol 1.4 model arms on GitHub-hosted runners. docs/PRE-REGISTRATION-1.4.md.
-# The push of evidence/external14/DECODE_REQUEST.json is the registered trigger. The run
-# record ties the decode to the commit, protocol text, prompt and frame in the tree. Nothing
-# here scores a completion.
+# The push of evidence/external14/DECODE_REQUEST.json starts a descriptive hosted
+# reproduction only; it is not the registered VM decode. The run record ties the reproduction
+# to the commit, protocol text, prompt and frame in the tree. Nothing here scores a completion.
 on:
   push:
     branches: ["devin/q940-r12-proctor"]
@@ -52,7 +52,7 @@ jobs:
         run: |
           uv run --with llama-cpp-python==0.3.38 python scripts/external14_decode.py \
             --gguf "$RUNNER_TEMP/model.gguf" --arm ${{ matrix.arm }} --threads 4 \
-            --out "$RUNNER_TEMP/out"
+            --descriptive-hosted --out "$RUNNER_TEMP/out"
           cp evidence/external14/DECODE_REQUEST.json "$RUNNER_TEMP/out/"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
