@@ -14,7 +14,12 @@
     "agreement_failed_vs_clean": {
       "agree": 41,
       "clear": 47,
-      "rate": 0.87234
+      "rate": 0.87234,
+      "wilson95": {
+        "hi": 0.940154,
+        "lo": 0.748261,
+        "n": 47
+      }
     },
     "by_checker_label": {
       "arg_mismatch": {

@@ -142,6 +142,7 @@ def main() -> None:
                             "git_head": _git("rev-parse", "HEAD"),
                             "git_tree_dirty": bool(_git("status", "--porcelain", "-uno")),
                             "host": _host(),
+                            "niceness": os.nice(0),
                             "peak_rss_mb": round(
                                 resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1
                             ),

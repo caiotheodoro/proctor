@@ -2,10 +2,13 @@
 
 The audit sample is a deterministic simple random sample of the 200 protocol 1.3 matched
 evaluation tasks. The case file is blinded: it carries the request, tools and call, and no
-generator, item id, checker label, checker error, answer key or possible answer. A human label
-is written by hand into `labels.jsonl`. This module joins the two only when the card is built.
+generator, item id, checker label, checker error, answer key or possible answer. The frozen
+protocol registered a human label written by hand into `labels.jsonl`; the round-12 deviation
+uses row-by-row implementation-agent labels instead, so they are descriptive agent labels and
+the registered human-audit claim stays unmet. This module joins cases and labels only when the
+card is built.
 
-The human label uses the same class definitions as the prompt: `clean`, `wrong_tool`,
+The audit label uses the same class definitions as the prompt: `clean`, `wrong_tool`,
 `schema_break`, `arg_mismatch`, or `unclear`. It is a judgement of whether the call fits the
 request and schema, not a copy of the leaderboard answer key.
 """
@@ -70,7 +73,10 @@ def load_cases(path: Path) -> list[dict[str, Any]]:
 
 
 def load_labels(path: Path, expected_cases: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Human labels keyed by case id. Raises SystemExit on a missing, extra or malformed row."""
+    """Audit labels keyed by blinded case id.
+
+    Raises SystemExit on a missing, extra or malformed row.
+    """
     rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     want = {row["case_id"] for row in expected_cases}
     have = [row.get("case_id") for row in rows]
@@ -174,6 +180,7 @@ def agreement_block(joined: list[dict[str, Any]]) -> dict[str, Any]:
             "agree": sum(binary),
             "clear": len(clear),
             "rate": round(sum(binary) / len(binary), 6) if clear else None,
+            "wilson95": wilson_interval(sum(binary), len(clear)),
         },
         "by_checker_label": by_checker,
         "confusion_checker_then_audit": confusion,
