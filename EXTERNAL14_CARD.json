@@ -230,6 +230,7 @@
     "1.3.0"
   ],
   "power_for_detectable_difference": 0.8,
+  "prompt_comparison": null,
   "protocol": "1.4.0",
   "published": {
     "audit_exact_agree": 39,

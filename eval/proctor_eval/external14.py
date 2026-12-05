@@ -289,6 +289,34 @@ def model_block(
     return block, tests, preds
 
 
+def prompt_comparison(
+    rows: list[Row], preds_by_arm: dict[str, list[list[Violation]]], frame: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Descriptive prompt B minus prompt A. No hypothesis reads it and it is not corrected."""
+    first, second = tuple(MODEL_ARMS)
+    if first not in preds_by_arm or second not in preds_by_arm:
+        return None
+    clusters = clusters_of(rows)
+    out: dict[str, Any] = {
+        "direction": f"{second} minus {first}; negative means the direct prompt has lower loss",
+        "level": 0.95,
+        "status": "descriptive; not a registered hypothesis and not multiplicity-corrected",
+    }
+    for profile in PROFILES:
+        left = weighted_losses(rows, preds_by_arm[second], profile, frame)
+        right = weighted_losses(rows, preds_by_arm[first], profile, frame)
+        block = cluster_interval(left, right, clusters, 0.95, resamples=RESAMPLES)
+        diffs = [
+            a - b
+            for a, b in zip(
+                recipe_means(left, clusters), recipe_means(right, clusters), strict=True
+            )
+        ]
+        block["sign_flip_p"] = sign_flip(diffs)
+        out[profile] = block
+    return out
+
+
 def read_audit(
     evidence: Path, rows13: list[Row]
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]], str | None]:
@@ -369,6 +397,7 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
             "proctor_eval.stress12.detectable"
         ),
         "models": models,
+        "prompt_comparison": prompt_comparison(rows, preds_by_arm, frame),
         "post_hoc_to": ["1.0.0", "1.1.0", "1.2.0", "1.3.0"],
         "power_for_detectable_difference": POWER,
         "protocol": PROTOCOL,

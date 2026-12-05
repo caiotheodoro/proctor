@@ -267,6 +267,22 @@ def test_a_perfect_prompt_arm_is_supported_against_both_fixed_comparators(
     assert control["supported"] is True
 
 
+def test_prompt_comparison_is_descriptive_signed_and_uncorrected(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(z, "RESAMPLES", 400)
+    monkeypatch.setattr(robust, "RESAMPLES", 400)
+    rows = z.sample()
+    perfect = [_reply(trace["label"]) for _, trace in rows]
+    empty = ['{"violations": []}'] * len(rows)
+    _write_arm(tmp_path, "ext14_qwen14b_q4_p13", rows, empty)
+    _write_arm(tmp_path, "ext14_qwen14b_q4_p14", rows, perfect)
+    card = z.build(tmp_path)
+    got = card["prompt_comparison"]
+    assert got["status"].startswith("descriptive")
+    assert "not multiplicity-corrected" in got["status"]
+    assert got["audit"]["diff"] < 0 and got["enforce"]["diff"] < 0
+    assert got["level"] == 0.95
+
+
 def test_prompt_a_uses_the_frozen_13_prompt_and_prompt_b_the_14_prompt() -> None:
     assert z.PROMPTS["p13_rationale"]["system"] == SYSTEM_13
     assert z.PROMPTS["p13_rationale"]["schema"] == RESPONSE_SCHEMA_13
