@@ -551,3 +551,17 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Corrects:** round-15 verification blocker 7. `docs/PRE-REGISTRATION-1.5.md` is not edited.
 
 **Decision.** `NOTICE` now documents the BFCL v4 live question/result derivation, pinned commits, snapshot, transformation, exclusions, attribution and labelless decode-task derivation. `docs/REPRODUCTION.md` now gives exact external15 fetch/frame/check/decode commands and expected hashes. This is documentation only; no source bytes, frame bytes, population, completion, label, hypothesis or outcome changed. No model inference has been run.
+
+## 2026-12-06 — Protocol 1.5 pre-inference strictness correction: foreign artifacts, order resolution, decode-id wording and H16 meaning
+
+**Corrects:** corrective-1 verification blockers before any protocol-1.5 inference or outcome. `docs/PRE-REGISTRATION-1.5.md` is not edited.
+
+**Strict artifact boundary.** The manifest `decoding` object now rejects every key outside the registered decode parameters plus the two explicitly allowlisted descriptive metadata keys `prefix_cache` and `response_schema_sha256`. Arm folders reject foreign directories as well as foreign files. These are admission rules over self-written artifacts, not proof against deliberate operator forgery.
+
+**Order resolution.** Session ordering timestamps must be well-formed UTC second timestamps. Because resolution is one second and timestamps are self-written, p14 is admitted only when its first recorded session start is strictly after the last recorded p13 session end; equality is not sufficient. The decode-time predecessor gate uses the same fail-closed rule.
+
+**Decode-input wording.** `decode_tasks.jsonl` still has exactly `task_id`, `question`, `tools` and `call`, no separate label/generator/item/cluster/checker field, and the prompt does not render `task_id`. The prior wording is narrowed because every current `task_id` string embeds the source item id before the pipe and generator after it. Thus the file is labelless as fields and prompt content, but not information-free to the operator/harness. This limitation is carried in the card rather than hidden.
+
+**H16 meaning.** The primary same-item/same-question correction remains in force, but all 149 primary pairs are different-generator pairs. Any future license keyed by `reader_reads_call_claim_licensed` means only narrow operational discrimination of checker-passed from checker-failed calls within identical-request pairs beyond the enumerated surface baselines. It is not unqualified semantic-reading evidence, human-correctness evidence, or proof that the model understands the call in the ordinary causal sense.
+
+**Consequence.** No population, frame hash, prompt, cost ratio, hypothesis, stopping rule, completion or outcome is changed. No model inference has been run.

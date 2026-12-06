@@ -34,6 +34,7 @@
     "path": "evidence/external15/eval/decode_tasks.jsonl",
     "regenerates_from_scoring_frame": true,
     "sha256": "5d54abe381b0f8504853b89fc895df1d066e15dff93bc76375ef6114a6333b23",
+    "task_id_content_limitation": "task_id is not prompt content and there are no separate label/generator/item fields, but every current task_id embeds the source item id and generator in its identifier string; decode-input blindness is therefore imperfect",
     "task_id_list_sha256": "9dab69404a1f9f75008987aefc7de63f70b5e4a0ed54746758ca344d2d7bb15b"
   },
   "execution_binding": {
@@ -181,6 +182,7 @@
     },
     "h16_primary": {
       "clusters": 149,
+      "generator_covariance": "all primary pairs remain different-generator pairs; any licensed result is narrow operational checker-status discrimination, not unqualified semantic-reading evidence",
       "rule": "same item_id and same question text inside each frozen pair",
       "subset_sha256": "b8505301fe9ddb40f298aae33927e334a7a6b654842723403134973e2abf413e",
       "tasks": 298

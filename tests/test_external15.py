@@ -286,6 +286,22 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
     got, reasons = external15.load_arm(folder, "ext15_qwen14b_q4_p13", rows)
     assert got is None
     assert any("foreign artifact files" in reason for reason in reasons)
+    (folder / "foreign.txt").unlink()
+
+    (folder / "foreign_dir").mkdir()
+    got, reasons = external15.load_arm(folder, "ext15_qwen14b_q4_p13", rows)
+    assert got is None
+    assert any("foreign artifact directories" in reason for reason in reasons)
+    (folder / "foreign_dir").rmdir()
+
+    foreign_decoding = json.loads((folder / "manifest.json").read_text())
+    foreign_decoding["decoding"]["top_p"] = 0.1
+    (folder / "manifest.json").write_text(json.dumps(foreign_decoding, sort_keys=True))
+    got, reasons = external15.load_arm(folder, "ext15_qwen14b_q4_p13", rows)
+    assert got is None
+    assert "binding failed: decoding" in reasons
+    foreign_decoding["decoding"].pop("top_p")
+    (folder / "manifest.json").write_text(json.dumps(foreign_decoding, sort_keys=True))
 
 
 def test_h16_primary_subset_is_the_frozen_same_item_same_question_subset() -> None:
@@ -354,7 +370,11 @@ def test_p14_order_binding_uses_recorded_session_timestamps() -> None:
     first = {"sessions": [{**provenance, "ended_utc": "2026-12-06T02:00:00Z"}]}
     before = {"sessions": [{**provenance, "started_utc": "2026-12-06T01:00:00Z"}]}
     after = {"sessions": [{**provenance, "started_utc": "2026-12-06T03:00:00Z"}]}
+    equal = {"sessions": [{**provenance, "started_utc": "2026-12-06T02:00:00Z"}]}
+    malformed = {"sessions": [{**provenance, "started_utc": "not-a-time"}]}
     assert external15.arm_order_reasons(first, before)
+    assert external15.arm_order_reasons(first, equal)
+    assert external15.arm_order_reasons(first, malformed)
     assert external15.arm_order_reasons(first, after) == []
     other_host = {
         "sessions": [

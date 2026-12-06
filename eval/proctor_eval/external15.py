@@ -8,6 +8,7 @@ unit of randomness is the inferred scenario/duplicate-text cluster, never an ite
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import math
@@ -110,6 +111,7 @@ REGISTERED_RUNTIME = {
     "llama_cpp_python": "0.3.38",
     "niceness": 10,
 }
+DECODING_METADATA_KEYS = {"prefix_cache", "response_schema_sha256"}
 REGISTERED_FRAME_HASHES = {
     "dropped": "2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad",
     "items": "f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766",
@@ -442,8 +444,13 @@ def pair_controls(rows: list[Row], arm_preds: dict[str, list[list[Violation]]]) 
 
 
 def _decoding_bound(decoding: dict[str, Any], threads: int) -> bool:
+    if not isinstance(decoding, dict):
+        return False
     want = dict(REGISTERED_DECODING, threads=threads)
-    return all(decoding.get(key) == value for key, value in want.items())
+    allowed = set(want) | DECODING_METADATA_KEYS
+    return set(decoding) <= allowed and all(
+        decoding.get(key) == value for key, value in want.items()
+    )
 
 
 def _effort_bound(effort: dict[str, Any], sessions: list[dict[str, Any]]) -> bool:
@@ -571,14 +578,15 @@ def load_arm_with_reasons(
     completions = folder / "completions.jsonl"
     if not manifest_path.is_file() or not completions.is_file():
         return None, ["manifest.json and completions.jsonl are not both present"]
-    foreign = sorted(
-        path.name
-        for path in folder.iterdir()
-        if path.is_file()
-        and path.name not in {"manifest.json", "completions.jsonl", "sessions.jsonl"}
+    canonical = {"manifest.json", "completions.jsonl", "sessions.jsonl"}
+    foreign_files = sorted(
+        path.name for path in folder.iterdir() if path.is_file() and path.name not in canonical
     )
-    if foreign:
-        reasons.append("foreign artifact files in arm folder: " + ",".join(foreign))
+    foreign_dirs = sorted(path.name + "/" for path in folder.iterdir() if path.is_dir())
+    if foreign_files:
+        reasons.append("foreign artifact files in arm folder: " + ",".join(foreign_files))
+    if foreign_dirs:
+        reasons.append("foreign artifact directories in arm folder: " + ",".join(foreign_dirs))
     try:
         manifest = json.loads(manifest_path.read_text())
         raw = completions.read_bytes()
@@ -755,9 +763,15 @@ def h16_claim(test: dict[str, Any], controls: dict[str, Any]) -> dict[str, Any]:
     return {
         "best_nondegenerate_cheap_control_signed_pairs": best,
         "model_signed_pairs": diff,
+        "licensed_meaning": (
+            "within identical-request same-item pairs, the model discriminates "
+            "checker-passed from checker-failed calls beyond the enumerated surface "
+            "baselines; this is not unqualified semantic-reading or human-correctness evidence"
+        ),
         "reader_reads_call_claim_licensed": semantic,
         "status": (
-            "licensed: model exceeds every non-degenerate cheap pair control"
+            "licensed only as narrow operational checker-status discrimination: "
+            "model exceeds every non-degenerate cheap pair control"
             if semantic
             else "not licensed: test unsupported or a cheap surface baseline matches/exceeds it"
         ),
@@ -792,6 +806,16 @@ def read_audit(evidence: Path, rows: list[Row]) -> tuple[dict[str, Any] | None, 
     return block, None
 
 
+def _utc_z_seconds(value: Any) -> datetime.datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=datetime.UTC)
+
+
 def arm_order_reasons(first: dict[str, Any], second: dict[str, Any]) -> list[str]:
     """Artifact-visible failures of the frozen rule that p13 completes before p14 starts.
 
@@ -808,13 +832,18 @@ def arm_order_reasons(first: dict[str, Any], second: dict[str, Any]) -> list[str
     if reasons:
         return reasons
     try:
-        first_end = max(str(item["ended_utc"]) for item in first_sessions)
-        second_start = min(str(item["started_utc"]) for item in second_sessions)
+        first_end_text = max(str(item["ended_utc"]) for item in first_sessions)
+        second_start_text = min(str(item["started_utc"]) for item in second_sessions)
     except (KeyError, TypeError):
         return ["session start or completion timestamps are absent"]
-    if second_start < first_end:
+    first_end = _utc_z_seconds(first_end_text)
+    second_start = _utc_z_seconds(second_start_text)
+    if first_end is None or second_start is None:
+        reasons.append("session start or completion timestamps are malformed UTC second timestamps")
+    elif second_start <= first_end:
         reasons.append(
-            "p14 first session start is before the strict p13 artifact's last recorded completion"
+            "p14 first session start is not strictly after the strict p13 artifact's "
+            "last recorded completion at one-second resolution"
         )
     try:
         hosts = {
@@ -975,6 +1004,11 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
     decode_tasks_raw = decode_tasks_path.read_bytes() if decode_tasks_path.is_file() else None
     decode_inputs = {
         "fields": ["call", "question", "task_id", "tools"],
+        "task_id_content_limitation": (
+            "task_id is not prompt content and there are no separate label/generator/item "
+            "fields, but every current task_id embeds the source item id and generator "
+            "in its identifier string; decode-input blindness is therefore imperfect"
+        ),
         "path": "evidence/external15/eval/decode_tasks.jsonl",
         "regenerates_from_scoring_frame": decode_tasks_raw == decode_tasks_bytes(rows),
         "sha256": hashlib.sha256(decode_tasks_raw).hexdigest() if decode_tasks_raw else None,
@@ -1075,6 +1109,11 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
                 "composition": sample_composition(rows),
                 "h16_primary": {
                     "clusters": len({trace["cluster_id"] for _, trace in h16_rows}),
+                    "generator_covariance": (
+                        "all primary pairs remain different-generator pairs; any licensed "
+                        "result is narrow operational checker-status discrimination, not "
+                        "unqualified semantic-reading evidence"
+                    ),
                     "rule": "same item_id and same question text inside each frozen pair",
                     "subset_sha256": task_list_sha256(h16_rows),
                     "tasks": len(h16_rows),

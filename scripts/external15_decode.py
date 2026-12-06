@@ -106,6 +106,13 @@ def _git_state() -> tuple[str, bool]:
     return _git("rev-parse", "HEAD"), bool(_git("status", "--porcelain"))
 
 
+def _parse_utc_z_seconds(value: str) -> datetime.datetime | None:
+    try:
+        return datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.UTC)
+    except ValueError:
+        return None
+
+
 def _utc() -> str:
     return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -323,10 +330,18 @@ def main() -> None:
                 p13_end = max(str(item["ended_utc"]) for item in predecessor_logs)
             except (KeyError, TypeError, ValueError):
                 p13_end = ""
+            parsed_p13_end = _parse_utc_z_seconds(p13_end)
             if not p13_end:
                 reasons.append("p13 predecessor binding failed: completion timestamp")
-            elif _utc() < p13_end:
-                reasons.append("p14 would start before the recorded p13 completion")
+            elif parsed_p13_end is None:
+                reasons.append("p13 predecessor binding failed: malformed completion timestamp")
+            else:
+                now = datetime.datetime.now(datetime.UTC)
+                if now <= parsed_p13_end:
+                    reasons.append(
+                        "p14 would not start strictly after the recorded p13 completion "
+                        "at one-second resolution"
+                    )
         if reasons:
             fail(
                 "prompt_order_violation",
