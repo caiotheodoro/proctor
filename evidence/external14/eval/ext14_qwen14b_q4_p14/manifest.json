@@ -1,0 +1,115 @@
+{
+  "arm": "ext14_qwen14b_q4_p14",
+  "completions_sha256": "e8e743d81bdbdf44dcad7f15c2ab88e52b4188271016b7aaeb542e3705074756",
+  "decoding": {
+    "max_tokens": 200,
+    "n_ctx": 4096,
+    "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+    "response_schema_sha256": "755b1cf3777b3ad5bfc2cfc57f4e0d5164f237bf38f95ddbc7e7662f9c0d2d47",
+    "sampler_seed": 0,
+    "temperature": 0.0,
+    "threads": 3
+  },
+  "effort": {
+    "completion_tokens": 2553,
+    "cpu_seconds": 27260.7,
+    "gpu": null,
+    "peak_rss_mb": 15653.4,
+    "prompt_tokens": 95732,
+    "sessions": 1,
+    "unlogged_rows": 0,
+    "usd": 0,
+    "wall_seconds": 5830.9
+  },
+  "effort_reconciliation": {
+    "completion_rows": 200,
+    "out_of_range_session_indices": [],
+    "overlapping_session_indices": [],
+    "session_tasks_logged": 200,
+    "sessions": 1,
+    "status": "closed; every completion row is in a logged session",
+    "unknown_session_start_indices": [],
+    "unlogged_positions": [],
+    "unlogged_rows": 0,
+    "unlogged_task_ids": []
+  },
+  "evidence_role": "registered_vm",
+  "frame_sha256": {
+    "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+    "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+  },
+  "model": {
+    "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+    "file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+    "repo": "bartowski/Qwen2.5-14B-Instruct-GGUF",
+    "revision": "05244aa5d871c661c80082a15d3bce44714d068d"
+  },
+  "model_file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+  "n": 200,
+  "prompt": {
+    "id": "p14_direct",
+    "system_sha256": "d18c489e95b2f82a95bf5ebf0cec595d04b9406970353ea9de73c7266cda6c9e",
+    "version": "1.4.0-direct"
+  },
+  "protocol": "1.4",
+  "run": {
+    "github_repository": null,
+    "github_run_attempt": null,
+    "github_run_id": null,
+    "github_sha": null,
+    "github_workflow": null,
+    "imageos": null,
+    "imageversion": null,
+    "runner_arch": null,
+    "runner_os": null
+  },
+  "runtime": {
+    "llama_cpp_python": "0.3.38"
+  },
+  "sessions": [
+    {
+      "completion_tokens": 2553,
+      "cpu_seconds": 27260.7,
+      "decoding": {
+        "max_tokens": 200,
+        "n_ctx": 4096,
+        "sampler_seed": 0,
+        "temperature": 0.0,
+        "threads": 3
+      },
+      "end_task_index_exclusive": 200,
+      "ended_utc": "2026-12-05T20:46:55Z",
+      "first_task_id": "simple_255|meta-llama_Llama-3.2-3B-Instruct-FC",
+      "frame_sha256": {
+        "items": "462b3bc8ad6582575265a7dcb3f660b914a17dc745e83f0e4c3b3fcceb1a2337",
+        "traces": "660b1cf91048c2d00d4dae64f06936ae15fcab9ca9f85ece4e476faf41f00332"
+      },
+      "git_head": "4c79d6f1e5f09a997e4ac66291a62537cec87950",
+      "git_head_end": "4c79d6f1e5f09a997e4ac66291a62537cec87950",
+      "git_head_start": "2eb5727522367579bd62cf907eab37523e7d0e80",
+      "git_tree_dirty": true,
+      "git_tree_dirty_end": true,
+      "git_tree_dirty_start": true,
+      "host": {
+        "cpu": "Intel(R) Xeon(R) Processor",
+        "logical_cpus": 8,
+        "machine": "x86_64",
+        "node_sha256_12": "7a9acb691b87",
+        "python": "3.12.16",
+        "system": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35"
+      },
+      "last_task_id": "simple_370|claude-3-5-haiku-20241022",
+      "model_file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+      "niceness": 19,
+      "peak_rss_mb": 15653.4,
+      "prompt_tokens": 95732,
+      "start_task_index": 0,
+      "started_utc": "2026-12-05T19:09:35Z",
+      "tasks": 200,
+      "threads": 3,
+      "wall_seconds": 5830.9
+    }
+  ],
+  "split": "eval",
+  "task_list_sha256": "4e7108dc19219e8eb76247ebdef5d91fdc8fbbd8c5c91cb46e716302dc05fba5"
+}

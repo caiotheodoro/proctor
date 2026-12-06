@@ -1,0 +1,200 @@
+{"completion": "{\"violations\": []}", "task_id": "simple_255|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_255|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": [{\"class\": \"wrong_tool\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_183|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_183|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_157|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_157|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_71|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_71|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_229|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_229|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_202|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_202|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_133|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_133|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "simple_241|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "simple_241|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_38|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_38|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "simple_152|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_152|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_239|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "simple_239|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_78|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": [{\"class\": \"wrong_tool\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_78|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "simple_153|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_153|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_127|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_127|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_139|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_139|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_113|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "multiple_113|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_233|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_233|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_137|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_137|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_392|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_392|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_69|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_69|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "simple_266|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "simple_266|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_77|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": [{\"class\": \"wrong_tool\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_77|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_246|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_246|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_191|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": [{\"class\": \"wrong_tool\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_191|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_201|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_201|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "simple_253|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_253|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_307|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "simple_307|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_236|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_236|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_61|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_61|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_338|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_338|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_260|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_260|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_190|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_190|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_67|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_67|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_47|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "multiple_47|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_124|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_124|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_355|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_355|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_43|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "multiple_43|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_5|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_5|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "simple_145|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "simple_145|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_64|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "multiple_64|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_130|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_130|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_131|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_131|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_153|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": [{\"class\": \"wrong_tool\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_153|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_92|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_92|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_144|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"wrong_tool\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_144|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_95|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_95|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_59|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_59|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_129|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_129|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_79|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_79|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_55|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "simple_55|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_305|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_305|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_352|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_352|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_363|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_363|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_358|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "simple_358|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "simple_42|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_42|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_148|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_148|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_251|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_251|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_317|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_317|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_193|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_193|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_68|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "simple_68|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_192|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_192|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_51|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_51|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "simple_72|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_72|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_117|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_117|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_214|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_214|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_60|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"wrong_tool\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_60|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_80|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_80|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_277|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_277|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_290|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_290|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_130|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_130|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_184|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_184|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_186|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_186|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_367|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_367|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_347|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_347|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "simple_337|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_337|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_136|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "simple_136|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_49|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_49|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "simple_380|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_380|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_74|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_74|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "simple_359|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_359|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_173|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_173|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "simple_15|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_15|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_158|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_158|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_285|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "simple_285|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_199|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_199|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_115|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_115|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_101|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_101|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_83|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": [{\"class\": \"schema_break\", \"severity\": \"LOW\", \"call_index\": 0}]}", "task_id": "simple_83|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_149|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_149|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_54|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_54|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_32|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_32|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_35|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": []}", "task_id": "simple_35|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_166|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_166|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_162|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_162|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "multiple_196|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"wrong_tool\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "multiple_196|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_56|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_56|claude-3-5-haiku-20241022"}
+{"completion": "{\"violations\": []}", "task_id": "simple_203|google_gemma-3-4b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_203|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": []}", "task_id": "simple_134|meta-llama_Llama-3.1-8B-Instruct"}
+{"completion": "{\"violations\": []}", "task_id": "simple_134|gpt-4o-mini-2024-07-18-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_328|google_gemma-3-1b-it"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_328|mistralai_Ministral-8B-Instruct-2410"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_370|meta-llama_Llama-3.2-3B-Instruct-FC"}
+{"completion": "{\"violations\": [{\"class\": \"arg_mismatch\", \"severity\": \"MED\", \"call_index\": 0}]}", "task_id": "simple_370|claude-3-5-haiku-20241022"}
