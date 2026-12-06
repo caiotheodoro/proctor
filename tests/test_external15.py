@@ -1,6 +1,8 @@
 """Protocol 1.5 harness tests: synthetic fixtures only, no fresh benchmark outcomes."""
 
+import hashlib
 import json
+import os
 from pathlib import Path
 
 from proctor_eval import external15
@@ -186,6 +188,7 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
         "completions_sha256": hashlib.sha256(raw).hexdigest(),
         "decoding": {
             **external15.REGISTERED_DECODING,
+            "prefix_cache": external15.PREFIX_CACHE_METADATA,
             "response_schema_sha256": external15.schema_sha(prompt["schema"]),
         },
         "effort": {
@@ -285,13 +288,13 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
     (folder / "foreign.txt").write_text("foreign")
     got, reasons = external15.load_arm(folder, "ext15_qwen14b_q4_p13", rows)
     assert got is None
-    assert any("foreign artifact files" in reason for reason in reasons)
+    assert any("foreign artifact entries" in reason and "file" in reason for reason in reasons)
     (folder / "foreign.txt").unlink()
 
     (folder / "foreign_dir").mkdir()
     got, reasons = external15.load_arm(folder, "ext15_qwen14b_q4_p13", rows)
     assert got is None
-    assert any("foreign artifact directories" in reason for reason in reasons)
+    assert any("foreign artifact entries" in reason and "directory" in reason for reason in reasons)
     (folder / "foreign_dir").rmdir()
 
     foreign_decoding = json.loads((folder / "manifest.json").read_text())
@@ -302,6 +305,512 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
     assert "binding failed: decoding" in reasons
     foreign_decoding["decoding"].pop("top_p")
     (folder / "manifest.json").write_text(json.dumps(foreign_decoding, sort_keys=True))
+
+
+def _write_strict_p13_artifact(folder: Path) -> tuple[list, dict, dict]:
+    """A one-row synthetic artifact satisfying every label-free strict binding."""
+    folder.mkdir(parents=True)
+    task_id = "t1"
+    item = {"item_id": "i", "question": "q", "tools": [], "cluster_id": "c"}
+    trace = {
+        "item_id": "i",
+        "trace_id": task_id,
+        "cluster_id": "c",
+        "label": "clean",
+        "generator": "g",
+        "call": {"tool": "t", "args": {}},
+        "checker_error_type": None,
+    }
+    rows = [(item, trace)]
+    completion = {"completion": '{"violations":[]}', "task_id": task_id}
+    raw = (json.dumps(completion, sort_keys=True) + "\n").encode()
+    (folder / "completions.jsonl").write_bytes(raw)
+    prompt_id = external15.MODEL_ARMS["ext15_qwen14b_q4_p13"]
+    prompt = external15.PROMPTS[prompt_id]
+    session = {
+        "completion_tokens": 2,
+        "cpu_seconds": 1.0,
+        "decoding": dict(external15.REGISTERED_DECODING),
+        "end_task_index_exclusive": 1,
+        "ended_utc": "2026-12-06T00:00:01Z",
+        "first_task_id": task_id,
+        "frame_sha256": external15.REGISTERED_FRAME_HASHES,
+        "git_head_end": "h",
+        "git_head_start": "h",
+        "git_tree_dirty_end": False,
+        "git_tree_dirty_start": False,
+        "host": {
+            "cpu": "cpu",
+            "logical_cpus": 1,
+            "machine": "x86_64",
+            "node_sha256_12": "abc123abc123",
+            "python": "3",
+            "system": "test",
+        },
+        "last_task_id": task_id,
+        "model_file_sha256": external15.MODEL_FILE["file_sha256"],
+        "niceness": 10,
+        "peak_rss_mb": 1.0,
+        "prompt_tokens": 3,
+        "runtime": external15.REGISTERED_RUNTIME,
+        "start_task_index": 0,
+        "started_utc": "2026-12-06T00:00:00Z",
+        "tasks": 1,
+        "threads": 3,
+        "wall_seconds": 1.0,
+    }
+    reconciliation = external15.reconcile_sessions(
+        [task_id], [session], "ext15_qwen14b_q4_p13", allow_legacy=False
+    )
+    manifest = {
+        "arm": "ext15_qwen14b_q4_p13",
+        "completions_sha256": hashlib.sha256(raw).hexdigest(),
+        "decode_task_list_sha256": external15.DECODE_TASKS_SHA256,
+        "decoding": {
+            **external15.REGISTERED_DECODING,
+            "prefix_cache": external15.PREFIX_CACHE_METADATA,
+            "response_schema_sha256": external15.schema_sha(prompt["schema"]),
+        },
+        "effort": {
+            "completion_tokens": 2,
+            "cpu_seconds": 1.0,
+            "peak_rss_mb": 1.0,
+            "prompt_tokens": 3,
+            "sessions": 1,
+            "unlogged_rows": 0,
+            "wall_seconds": 1.0,
+        },
+        "effort_reconciliation": reconciliation,
+        "evidence_role": external15.REGISTERED_EVIDENCE_ROLE,
+        "frame_sha256": external15.REGISTERED_FRAME_HASHES,
+        "model": external15.MODEL_FILE,
+        "model_file_sha256": external15.MODEL_FILE["file_sha256"],
+        "n": 1,
+        "prompt": {
+            "id": prompt_id,
+            "system_sha256": external15.system_sha(prompt["system"]),
+            "version": prompt["version"],
+        },
+        "protocol": "1.5",
+        "runtime": external15.REGISTERED_RUNTIME,
+        "sessions": [session],
+        "source_manifest_sha256": external15.REGISTERED_SOURCE_MANIFEST_SHA256,
+        "split": "eval",
+        "task_list_sha256": external15.task_ids_sha256([task_id]),
+    }
+    _rewrite_strict_p13_artifact(folder, manifest, [session])
+    return rows, manifest, session
+
+
+def _rewrite_strict_p13_artifact(folder: Path, manifest: dict, sessions: list[dict]) -> None:
+    manifest = {**manifest, "sessions": sessions}
+    (folder / "manifest.json").write_text(json.dumps(manifest, sort_keys=True))
+    (folder / "sessions.jsonl").write_text(
+        "".join(json.dumps(session, sort_keys=True) + "\n" for session in sessions)
+    )
+
+
+def _loader_and_predecessor_reasons(folder: Path, rows: list) -> tuple[list[str], list[str]]:
+    import external15_decode
+
+    _got, loader_reasons = external15.load_arm(folder, "ext15_qwen14b_q4_p13", rows)
+    predecessor_reasons, _manifest = external15_decode.predecessor_reasons(folder, ["t1"])
+    return loader_reasons, predecessor_reasons
+
+
+def test_preinference_predecessor_gate_uses_the_same_strict_artifact_boundary(
+    tmp_path: Path,
+) -> None:
+    import external15_decode
+
+    folder = tmp_path / "valid"
+    _rows, _manifest, _session = _write_strict_p13_artifact(folder)
+    reasons, predecessor = external15_decode.predecessor_reasons(folder, ["t1"])
+    assert reasons == []
+    assert predecessor is not None
+
+    foreign_key = tmp_path / "foreign-key"
+    rows, manifest, _session = _write_strict_p13_artifact(foreign_key)
+    manifest["decoding"]["top_p"] = 0.1
+    _rewrite_strict_p13_artifact(foreign_key, manifest, manifest["sessions"])
+    loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(foreign_key, rows)
+    assert "binding failed: decoding" in loader_reasons
+    assert any("binding failed: decoding" in reason for reason in predecessor_reasons)
+
+    for case in ("foreign-file", "foreign-directory"):
+        artifact = tmp_path / case
+        rows, _manifest, _session = _write_strict_p13_artifact(artifact)
+        if case == "foreign-file":
+            (artifact / "foreign.txt").write_text("foreign")
+        else:
+            (artifact / "foreign_dir").mkdir()
+        loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(artifact, rows)
+        assert any("foreign artifact entries" in reason for reason in loader_reasons)
+        assert any("foreign artifact entries" in reason for reason in predecessor_reasons)
+
+
+def test_artifact_scan_classifies_symlinks_directories_and_nonregular_entries_fail_closed(
+    tmp_path: Path,
+) -> None:
+    cases = {}
+    broken = tmp_path / "broken"
+    rows, _manifest, _session = _write_strict_p13_artifact(broken)
+    (broken / "broken-link").symlink_to("absent-target")
+    cases["broken symlink"] = (broken, rows, "broken-link (broken symlink)")
+
+    linked_file = tmp_path / "linked-file"
+    rows, _manifest, _session = _write_strict_p13_artifact(linked_file)
+    target = tmp_path / "target.txt"
+    target.write_text("foreign")
+    (linked_file / "linked-file").symlink_to(target)
+    cases["symlink"] = (linked_file, rows, "linked-file (symlink)")
+
+    linked_dir = tmp_path / "linked-dir"
+    rows, _manifest, _session = _write_strict_p13_artifact(linked_dir)
+    real_dir = tmp_path / "real-dir"
+    real_dir.mkdir()
+    (linked_dir / "linked-dir").symlink_to(real_dir, target_is_directory=True)
+    cases["directory symlink"] = (linked_dir, rows, "linked-dir (symlink)")
+
+    fifo_case = tmp_path / "fifo"
+    rows, _manifest, _session = _write_strict_p13_artifact(fifo_case)
+    os.mkfifo(fifo_case / "fifo-entry")
+    cases["fifo"] = (fifo_case, rows, "fifo-entry (nonregular entry)")
+
+    nested = tmp_path / "nested"
+    rows, _manifest, _session = _write_strict_p13_artifact(nested)
+    foreign_dir = nested / "foreign-dir"
+    foreign_dir.mkdir()
+    (foreign_dir / "nested-broken").symlink_to("absent-target")
+    cases["recursive broken symlink"] = (
+        nested,
+        rows,
+        "foreign-dir/nested-broken (broken symlink)",
+    )
+
+    for _name, (folder, rows, fragment) in cases.items():
+        got, reasons = external15.load_arm(folder, "ext15_qwen14b_q4_p13", rows)
+        assert got is None
+        assert any("foreign artifact entries" in reason for reason in reasons)
+        assert any(fragment in reason for reason in reasons)
+
+    root_target = tmp_path / "root-target"
+    rows, _manifest, _session = _write_strict_p13_artifact(root_target)
+    root_link = tmp_path / "root-link"
+    root_link.symlink_to(root_target, target_is_directory=True)
+    got, reasons = external15.load_arm(root_link, "ext15_qwen14b_q4_p13", rows)
+    assert got is None
+    assert "arm folder itself is a symlink, not a canonical artifact directory" in reasons
+
+
+def test_strict_evidence_json_rejects_duplicate_keys_independent_of_order(tmp_path: Path) -> None:
+    for case in ("invalid-first", "valid-first"):
+        folder = tmp_path / case
+        rows, _manifest, _session = _write_strict_p13_artifact(folder)
+        path = folder / "manifest.json"
+        needle = '"temperature": 0.0'
+        replacement = (
+            '"temperature": 999.0, "temperature": 0.0'
+            if case == "invalid-first"
+            else '"temperature": 0.0, "temperature": 999.0'
+        )
+        path.write_text(path.read_text().replace(needle, replacement, 1))
+        loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+        assert any("duplicate JSON object key" in reason for reason in loader_reasons)
+        assert any("duplicate JSON object key" in reason for reason in predecessor_reasons)
+
+    folder = tmp_path / "duplicate-session-key"
+    rows, _manifest, _session = _write_strict_p13_artifact(folder)
+    path = folder / "sessions.jsonl"
+    path.write_text(path.read_text().replace('"tasks": 1', '"tasks": 0, "tasks": 1', 1))
+    loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+    assert any("duplicate JSON object key" in reason for reason in loader_reasons)
+    assert any("duplicate JSON object key" in reason for reason in predecessor_reasons)
+
+    folder = tmp_path / "duplicate-completion-key"
+    rows, _manifest, _session = _write_strict_p13_artifact(folder)
+    path = folder / "completions.jsonl"
+    path.write_text(
+        path.read_text().replace('"task_id": "t1"', '"task_id": "bad", "task_id": "t1"', 1)
+    )
+    loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+    assert any("duplicate JSON object key" in reason for reason in loader_reasons)
+    assert any("duplicate JSON object key" in reason for reason in predecessor_reasons)
+
+    folder = tmp_path / "nonstandard-constant"
+    rows, _manifest, _session = _write_strict_p13_artifact(folder)
+    path = folder / "manifest.json"
+    path.write_text(path.read_text().replace('"temperature": 0.0', '"temperature": NaN', 1))
+    loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+    assert any("nonstandard JSON constant" in reason for reason in loader_reasons)
+    assert any("nonstandard JSON constant" in reason for reason in predecessor_reasons)
+
+
+def test_manifest_session_log_equality_is_type_sensitive(tmp_path: Path) -> None:
+    folder = tmp_path / "type-ambiguous-session-log"
+    rows, _manifest, session = _write_strict_p13_artifact(folder)
+    changed = dict(session)
+    changed["tasks"] = True
+    (folder / "sessions.jsonl").write_text(json.dumps(changed, sort_keys=True) + "\n")
+    loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+    assert "binding failed: session_log" in loader_reasons
+    assert any("binding failed: session_log" in reason for reason in predecessor_reasons)
+    assert not external15.strict_json_value_equal(True, 1)
+    assert not external15.strict_json_value_equal(1.0, 1)
+
+
+def test_decoding_metadata_is_fixed_scalar_schema_not_a_foreign_channel(tmp_path: Path) -> None:
+    for key, value in (
+        ("prefix_cache", {"top_p": 0.1, "foreign": "channel"}),
+        ("response_schema_sha256", {"foreign": "channel"}),
+    ):
+        folder = tmp_path / key
+        rows, manifest, _session = _write_strict_p13_artifact(folder)
+        manifest["decoding"][key] = value
+        _rewrite_strict_p13_artifact(folder, manifest, manifest["sessions"])
+        loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+        assert "binding failed: decoding" in loader_reasons
+        assert any("binding failed: decoding" in reason for reason in predecessor_reasons)
+
+    folder = tmp_path / "missing-metadata"
+    rows, manifest, _session = _write_strict_p13_artifact(folder)
+    manifest["decoding"].pop("prefix_cache")
+    _rewrite_strict_p13_artifact(folder, manifest, manifest["sessions"])
+    loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+    assert "binding failed: decoding" in loader_reasons
+    assert any("binding failed: decoding" in reason for reason in predecessor_reasons)
+
+
+def test_registered_decoding_parameters_require_exact_scalar_types(tmp_path: Path) -> None:
+    for key, value in (
+        ("max_tokens", 200.0),
+        ("n_gpu_layers", False),
+        ("sampler_seed", False),
+        ("temperature", 0),
+        ("threads", 3.0),
+    ):
+        folder = tmp_path / f"type-{key}"
+        rows, manifest, _session = _write_strict_p13_artifact(folder)
+        manifest["decoding"][key] = value
+        _rewrite_strict_p13_artifact(folder, manifest, manifest["sessions"])
+        loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+        assert "binding failed: decoding" in loader_reasons
+        assert any("binding failed: decoding" in reason for reason in predecessor_reasons)
+
+
+def test_session_decoding_metadata_is_bound_to_the_same_fixed_values(tmp_path: Path) -> None:
+    for key, value in (
+        ("prefix_cache", {"foreign": "channel"}),
+        ("response_schema_sha256", "0" * 64),
+    ):
+        folder = tmp_path / ("session-" + key)
+        rows, manifest, session = _write_strict_p13_artifact(folder)
+        changed = {**session, "decoding": {**session["decoding"], key: value}}
+        _rewrite_strict_p13_artifact(folder, manifest, [changed])
+        loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+        assert "binding failed: session_provenance" in loader_reasons
+        assert any("binding failed: session_provenance" in reason for reason in predecessor_reasons)
+
+
+def test_session_provenance_rejects_noncanonical_malformed_and_misordered_times(
+    tmp_path: Path,
+) -> None:
+    for case, started, ended in (
+        ("malformed", "not-a-time", "also-not-a-time"),
+        ("noncanonical", "2026-12-06T0:00:00Z", "2026-12-06T00:00:01Z"),
+        ("inverted", "2026-12-06T00:00:01Z", "2026-12-06T00:00:00Z"),
+        ("nonempty-equal", "2026-12-06T00:00:00Z", "2026-12-06T00:00:00Z"),
+    ):
+        folder = tmp_path / case
+        rows, manifest, session = _write_strict_p13_artifact(folder)
+        changed = {**session, "started_utc": started, "ended_utc": ended}
+        _rewrite_strict_p13_artifact(folder, manifest, [changed])
+        loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+        assert "binding failed: session_provenance" in loader_reasons
+        assert any("binding failed: session_provenance" in reason for reason in predecessor_reasons)
+
+
+def test_session_task_positions_require_exact_integer_types(tmp_path: Path) -> None:
+    for key, value in (
+        ("start_task_index", "0"),
+        ("end_task_index_exclusive", 1.0),
+        ("tasks", True),
+    ):
+        folder = tmp_path / f"position-{key}"
+        rows, manifest, session = _write_strict_p13_artifact(folder)
+        changed = {**session, key: value}
+        _rewrite_strict_p13_artifact(folder, manifest, [changed])
+        loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+        assert "binding failed: session_provenance" in loader_reasons
+        assert any("binding failed: session_provenance" in reason for reason in predecessor_reasons)
+
+
+def test_predecessor_gate_cannot_hide_a_malformed_final_session_timestamp(tmp_path: Path) -> None:
+    folder = tmp_path / "hidden-final"
+    rows, manifest, session = _write_strict_p13_artifact(folder)
+    empty_final = {
+        **session,
+        "completion_tokens": 0,
+        "cpu_seconds": 0.0,
+        "end_task_index_exclusive": 1,
+        "ended_utc": "",
+        "first_task_id": None,
+        "last_task_id": None,
+        "prompt_tokens": 0,
+        "start_task_index": 1,
+        "started_utc": "2026-12-06T00:00:02Z",
+        "tasks": 0,
+        "wall_seconds": 0.0,
+    }
+    sessions = [session, empty_final]
+    manifest["effort"]["sessions"] = 2
+    manifest["effort_reconciliation"] = external15.reconcile_sessions(
+        ["t1"], sessions, "ext15_qwen14b_q4_p13", allow_legacy=False
+    )
+    _rewrite_strict_p13_artifact(folder, manifest, sessions)
+    loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+    assert "binding failed: session_provenance" in loader_reasons
+    assert any("binding failed: session_provenance" in reason for reason in predecessor_reasons)
+
+
+def test_actual_p14_decode_main_gates_foreign_predecessors_before_any_import(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    """Harness-level no-inference probe: complete synthetic checkpoints never reach llama_cpp."""
+    import external15_decode
+
+    def write_case(case: str) -> tuple[Path, Path, Path]:
+        root = tmp_path / case
+        out = root / "out"
+        tasks_path = root / "tasks.jsonl"
+        tasks_path.parent.mkdir(parents=True)
+        tasks_path.write_text(
+            json.dumps({"call": {}, "question": "q", "task_id": "t1", "tools": []}, sort_keys=True)
+            + "\n"
+        )
+        predecessor = out / "eval" / "ext15_qwen14b_q4_p13"
+        _rows, manifest, session = _write_strict_p13_artifact(predecessor)
+        if case == "foreign-key":
+            manifest["decoding"]["top_p"] = 0.1
+            _rewrite_strict_p13_artifact(predecessor, manifest, manifest["sessions"])
+        elif case == "foreign-file":
+            (predecessor / "foreign.txt").write_text("foreign")
+        elif case == "foreign-directory":
+            (predecessor / "foreign-dir").mkdir()
+        elif case == "hidden-malformed-time":
+            empty_final = {
+                **session,
+                "completion_tokens": 0,
+                "cpu_seconds": 0.0,
+                "end_task_index_exclusive": 1,
+                "ended_utc": "",
+                "first_task_id": None,
+                "last_task_id": None,
+                "prompt_tokens": 0,
+                "start_task_index": 1,
+                "started_utc": "2026-12-06T00:00:02Z",
+                "tasks": 0,
+                "wall_seconds": 0.0,
+            }
+            sessions = [session, empty_final]
+            manifest["effort"]["sessions"] = 2
+            manifest["effort_reconciliation"] = external15.reconcile_sessions(
+                ["t1"], sessions, "ext15_qwen14b_q4_p13", allow_legacy=False
+            )
+            _rewrite_strict_p13_artifact(predecessor, manifest, sessions)
+
+        p14 = out / "eval" / "ext15_qwen14b_q4_p14"
+        p14.mkdir(parents=True)
+        completion = {"completion": '{"violations":[]}', "task_id": "t1"}
+        (p14 / "completions.jsonl").write_text(json.dumps(completion, sort_keys=True) + "\n")
+        p14_session = {
+            **session,
+            "started_utc": "2026-12-06T03:00:00Z",
+            "ended_utc": "2026-12-06T03:00:01Z",
+        }
+        (p14 / "sessions.jsonl").write_text(json.dumps(p14_session, sort_keys=True) + "\n")
+        gguf = root / "model.gguf"
+        gguf.write_bytes(b"synthetic-no-inference")
+        return out, tasks_path, gguf
+
+    monkeypatch.setattr(
+        external15_decode,
+        "_llama_cpp_version",
+        lambda: external15.REGISTERED_RUNTIME["llama_cpp_python"],
+    )
+    monkeypatch.setattr(
+        external15_decode,
+        "require_registered_gguf",
+        lambda _path: external15.MODEL_FILE["file_sha256"],
+    )
+    monkeypatch.setattr(
+        external15_decode, "_file_sha256", lambda _path: external15.DECODE_TASKS_SHA256
+    )
+    monkeypatch.setattr(os, "nice", lambda _increment: 10)
+
+    for case in (
+        "valid",
+        "foreign-key",
+        "foreign-file",
+        "foreign-directory",
+        "hidden-malformed-time",
+    ):
+        out, tasks_path, gguf = write_case(case)
+        argv = [
+            "external15_decode.py",
+            "--gguf",
+            str(gguf),
+            "--arm",
+            "ext15_qwen14b_q4_p14",
+            "--tasks",
+            str(tasks_path),
+            "--out",
+            str(out),
+        ]
+        monkeypatch.setattr("sys.argv", argv)
+        if case == "valid":
+            external15_decode.main()
+            assert (out / "eval" / "ext15_qwen14b_q4_p14" / "manifest.json").is_file()
+            continue
+        try:
+            external15_decode.main()
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError(f"{case} reached the decode continuation")
+        assert "prompt_order_violation" in capsys.readouterr().err
+
+
+def test_preinference_order_comparison_is_at_whole_one_second_resolution(tmp_path: Path) -> None:
+    import datetime
+
+    import external15_decode
+
+    folder = tmp_path / "order-resolution"
+    _rows, manifest, _session = _write_strict_p13_artifact(folder)
+    same_second_with_microseconds = datetime.datetime(
+        2026, 12, 6, 0, 0, 1, 500000, tzinfo=datetime.UTC
+    )
+    assert external15_decode.predecessor_order_reasons(manifest, same_second_with_microseconds)
+    exact_same_second = datetime.datetime(2026, 12, 6, 0, 0, 1, tzinfo=datetime.UTC)
+    assert external15_decode.predecessor_order_reasons(manifest, exact_same_second)
+    next_second = datetime.datetime(2026, 12, 6, 0, 0, 2, tzinfo=datetime.UTC)
+    assert external15_decode.predecessor_order_reasons(manifest, next_second) == []
+
+
+def test_h16_license_object_carries_total_generator_covariance_warning() -> None:
+    test = {"discordant_pairs_signed": 4, "supported": True}
+    controls = {
+        "flag_length": {"discordant_pairs_signed": 1},
+        "rules_literal": {"discordant_pairs_signed": 2},
+        "schema_only": {"discordant_pairs_signed": 3},
+    }
+    claim = external15.h16_claim(test, controls)
+    assert claim["reader_reads_call_claim_licensed"] is True
+    meaning = claim["licensed_meaning"]
+    assert "all 149 primary pairs are different-generator pairs" in meaning
+    assert "generator/style covariance is total" in meaning
+    assert "not unqualified semantic-reading or human-correctness evidence" in meaning
 
 
 def test_h16_primary_subset_is_the_frozen_same_item_same_question_subset() -> None:
@@ -367,33 +876,88 @@ def test_p14_order_binding_uses_recorded_session_timestamps() -> None:
         "git_head_start": "same-head",
         "git_head_end": "same-head",
     }
-    first = {"sessions": [{**provenance, "ended_utc": "2026-12-06T02:00:00Z"}]}
-    before = {"sessions": [{**provenance, "started_utc": "2026-12-06T01:00:00Z"}]}
-    after = {"sessions": [{**provenance, "started_utc": "2026-12-06T03:00:00Z"}]}
-    equal = {"sessions": [{**provenance, "started_utc": "2026-12-06T02:00:00Z"}]}
-    malformed = {"sessions": [{**provenance, "started_utc": "not-a-time"}]}
+
+    def session(started: str, ended: str, **delta: object) -> dict:
+        return {
+            **provenance,
+            "ended_utc": ended,
+            "started_utc": started,
+            "tasks": 1,
+            **delta,
+        }
+
+    first = {"sessions": [session("2026-12-06T01:30:00Z", "2026-12-06T02:00:00Z")]}
+    before = {"sessions": [session("2026-12-06T01:00:00Z", "2026-12-06T01:00:01Z")]}
+    after = {"sessions": [session("2026-12-06T03:00:00Z", "2026-12-06T03:00:01Z")]}
+    equal = {"sessions": [session("2026-12-06T02:00:00Z", "2026-12-06T02:00:01Z")]}
+    malformed = {"sessions": [session("not-a-time", "2026-12-06T03:00:01Z")]}
     assert external15.arm_order_reasons(first, before)
     assert external15.arm_order_reasons(first, equal)
     assert external15.arm_order_reasons(first, malformed)
     assert external15.arm_order_reasons(first, after) == []
     other_host = {
         "sessions": [
-            {
-                **provenance,
-                "host": {"node_sha256_12": "other-host"},
-                "started_utc": "2026-12-06T03:00:00Z",
-            }
+            session(
+                "2026-12-06T03:00:00Z",
+                "2026-12-06T03:00:01Z",
+                host={"node_sha256_12": "other-host"},
+            )
         ]
     }
     other_head = {
         "sessions": [
-            {**provenance, "git_head_start": "other", "started_utc": "2026-12-06T03:00:00Z"}
+            session("2026-12-06T03:00:00Z", "2026-12-06T03:00:01Z", git_head_start="other")
         ]
     }
     host_reasons = external15.arm_order_reasons(first, other_host)
     head_reasons = external15.arm_order_reasons(first, other_head)
     assert "p13 and p14 registered sessions do not share one host identity" in host_reasons
     assert "p13 and p14 registered sessions do not share one constant git HEAD" in head_reasons
+
+
+def test_p14_order_binding_cannot_hide_malformed_or_noncanonical_extrema() -> None:
+    provenance = {
+        "host": {"node_sha256_12": "same-host"},
+        "git_head_start": "same-head",
+        "git_head_end": "same-head",
+    }
+
+    def session(started: str, ended: str) -> dict:
+        return {
+            **provenance,
+            "ended_utc": ended,
+            "started_utc": started,
+            "tasks": 1,
+        }
+
+    first = {
+        "sessions": [
+            session("2026-12-06T01:00:00Z", "2026-12-06T02:30:00Z"),
+            session("2026-12-06T02:31:00Z", ""),
+        ]
+    }
+    valid_second = {"sessions": [session("2026-12-06T03:00:00Z", "2026-12-06T03:00:01Z")]}
+    assert external15.arm_order_reasons(first, valid_second)
+
+    first_valid = {"sessions": [session("2026-12-06T01:00:00Z", "2026-12-06T02:30:00Z")]}
+    noncanonical_order_violation = {
+        "sessions": [
+            session("2026-12-06T2:00:00Z", "2026-12-06T02:00:01Z"),
+            session("2026-12-06T03:00:00Z", "2026-12-06T03:00:01Z"),
+        ]
+    }
+    assert external15.arm_order_reasons(first_valid, noncanonical_order_violation)
+    assert external15._utc_z_seconds("2026-12-06T2:00:00Z") is None
+    assert external15._utc_z_seconds("2026-12-06T02:00:00Z") is not None
+    assert external15._utc_z_seconds("２０２６-12-06T02:00:00Z") is None
+
+    internal_inversion = {"sessions": [session("2026-12-06T03:00:00Z", "2026-12-06T02:59:59Z")]}
+    assert external15.arm_order_reasons(first_valid, internal_inversion)
+    nonempty_same_second = {"sessions": [session("2026-12-06T03:00:00Z", "2026-12-06T03:00:00Z")]}
+    assert external15.arm_order_reasons(first_valid, nonempty_same_second)
+    empty_same_second = session("2026-12-06T03:00:00Z", "2026-12-06T03:00:00Z")
+    empty_same_second["tasks"] = 0
+    assert external15.session_time_endpoints([empty_same_second]) is not None
 
 
 def test_nice10_wrapper_reaches_exact_niceness_or_fails_closed(tmp_path: Path) -> None:

@@ -39,17 +39,21 @@ from proctor_eval.external15 import (
     HOSTED_REPRODUCTION_THREADS,
     MODEL_ARMS,
     MODEL_FILE,
+    PREFIX_CACHE_METADATA,
     PROMPTS,
     REGISTERED_DECODING,
     REGISTERED_EVIDENCE_ROLE,
     REGISTERED_FRAME_HASHES,
     REGISTERED_RUNTIME,
     REGISTERED_SOURCE_MANIFEST_SHA256,
-    _session_provenance_bound,
+    bound_arm_artifact,
     decode_task_id_sha256,
     load_decode_tasks,
     schema_sha,
+    session_time_endpoints,
+    strict_json_lines,
     system_sha,
+    task_ids_sha256,
 )
 from proctor_eval.score import ROOT
 from proctor_judge.completions import write_row
@@ -106,13 +110,6 @@ def _git_state() -> tuple[str, bool]:
     return _git("rev-parse", "HEAD"), bool(_git("status", "--porcelain"))
 
 
-def _parse_utc_z_seconds(value: str) -> datetime.datetime | None:
-    try:
-        return datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.UTC)
-    except ValueError:
-        return None
-
-
 def _utc() -> str:
     return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -148,7 +145,7 @@ def _decoding(threads: int) -> dict[str, Any]:
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return strict_json_lines(path.read_text(), path.name)
 
 
 def checkpoint_failure(
@@ -169,46 +166,42 @@ def checkpoint_failure(
 
 
 def predecessor_reasons(folder: Path, want: list[str]) -> tuple[list[str], dict[str, Any] | None]:
-    """Label-free harness gate for p13 completion before p14 inference starts.
+    """Label-free pre-inference gate using the same strict artifact boundary as admission.
 
-    This is not the scoring loader. The card independently performs the strict binding against
-    the separate label-bearing scoring frame before admitting either arm.
+    The scoring loader later re-runs this same validator in the label-bearing scoring
+    context. Calling it here is what prevents prohibited p14 inference after a foreign,
+    malformed, inconsistent, or non-admissible p13 artifact.
     """
-    reasons: list[str] = []
-    manifest_path = folder / "manifest.json"
-    completions_path = folder / "completions.jsonl"
-    sessions_path = folder / "sessions.jsonl"
-    if not all(path.is_file() for path in (manifest_path, completions_path, sessions_path)):
-        return ["p13 manifest, completions and sessions are not all present"], None
-    try:
-        manifest = json.loads(manifest_path.read_text())
-        raw = completions_path.read_bytes()
-        rows = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
-        logs = _read_jsonl(sessions_path)
-    except (ValueError, UnicodeDecodeError) as exc:
-        return [f"p13 artifact is not parseable: {exc}"], None
-    ids = [row.get("task_id") if isinstance(row, dict) else None for row in rows]
-    reconciliation = reconcile_sessions(ids, logs, "ext15_qwen14b_q4_p13", allow_legacy=False)
-    checks = {
-        "arm": manifest.get("arm") == "ext15_qwen14b_q4_p13",
-        "completion_count": len(ids) == len(want),
-        "completion_hash": manifest.get("completions_sha256") == hashlib.sha256(raw).hexdigest(),
-        "decode_task_list": manifest.get("decode_task_list_sha256") == DECODE_TASKS_SHA256,
-        "evidence_role": manifest.get("evidence_role") == REGISTERED_EVIDENCE_ROLE,
-        "frame_sha256": manifest.get("frame_sha256") == REGISTERED_FRAME_HASHES,
-        "model_file": manifest.get("model_file_sha256") == MODEL_FILE["file_sha256"],
-        "reconciliation": reconciliation_is_explicit(reconciliation)
-        and reconciliation["unlogged_rows"] == 0,
-        "runtime": manifest.get("runtime") == REGISTERED_RUNTIME,
-        "session_provenance": bool(logs)
-        and _session_provenance_bound(
-            logs, REGISTERED_DECODING["threads"], ids, REGISTERED_FRAME_HASHES
-        ),
-        "task_ids": ids == want,
-        "threads": all(item.get("threads") == REGISTERED_DECODING["threads"] for item in logs),
-    }
-    reasons.extend(f"p13 predecessor binding failed: {key}" for key, ok in checks.items() if not ok)
-    return reasons, manifest
+    artifact, reasons = bound_arm_artifact(
+        folder,
+        "ext15_qwen14b_q4_p13",
+        want,
+        REGISTERED_EVIDENCE_ROLE,
+        REGISTERED_DECODING["threads"],
+        REGISTERED_FRAME_HASHES,
+        task_ids_sha256(want),
+        REGISTERED_SOURCE_MANIFEST_SHA256,
+    )
+    if artifact is None:
+        return [f"p13 predecessor binding failed: {reason}" for reason in reasons], None
+    return [], artifact["manifest"]
+
+
+def predecessor_order_reasons(predecessor: dict[str, Any], now: datetime.datetime) -> list[str]:
+    """Fail closed unless the current whole second is strictly after p13 completion."""
+    endpoints = session_time_endpoints(predecessor.get("sessions"))
+    if endpoints is None:
+        return [
+            "p13 predecessor binding failed: malformed, noncanonical, or "
+            "internally misordered session timestamps"
+        ]
+    _p13_start, p13_end = endpoints
+    if now.replace(microsecond=0) <= p13_end:
+        return [
+            "p14 would not start strictly after the recorded p13 completion "
+            "at one-second resolution"
+        ]
+    return []
 
 
 def main() -> None:
@@ -300,7 +293,10 @@ def main() -> None:
     done: list[str] = []
     if completions.is_file():
         try:
-            done = [json.loads(line)["task_id"] for line in completions.read_text().splitlines()]
+            done = [
+                row["task_id"]
+                for row in strict_json_lines(completions.read_text(), completions.name)
+            ]
         except (ValueError, KeyError) as exc:
             fail("checkpoint_malformed", str(exc), path=str(completions))
     if done != want[: len(done)]:
@@ -325,23 +321,9 @@ def main() -> None:
         predecessor_folder = args.out / "eval" / "ext15_qwen14b_q4_p13"
         reasons, predecessor = predecessor_reasons(predecessor_folder, want)
         if predecessor is not None and not reasons:
-            predecessor_logs = _read_jsonl(predecessor_folder / "sessions.jsonl")
-            try:
-                p13_end = max(str(item["ended_utc"]) for item in predecessor_logs)
-            except (KeyError, TypeError, ValueError):
-                p13_end = ""
-            parsed_p13_end = _parse_utc_z_seconds(p13_end)
-            if not p13_end:
-                reasons.append("p13 predecessor binding failed: completion timestamp")
-            elif parsed_p13_end is None:
-                reasons.append("p13 predecessor binding failed: malformed completion timestamp")
-            else:
-                now = datetime.datetime.now(datetime.UTC)
-                if now <= parsed_p13_end:
-                    reasons.append(
-                        "p14 would not start strictly after the recorded p13 completion "
-                        "at one-second resolution"
-                    )
+            reasons.extend(
+                predecessor_order_reasons(predecessor, datetime.datetime.now(datetime.UTC))
+            )
         if reasons:
             fail(
                 "prompt_order_violation",
@@ -432,7 +414,7 @@ def main() -> None:
                 handle.flush()
                 os.fsync(handle.fileno())
     raw = completions.read_bytes()
-    have = [json.loads(line)["task_id"] for line in raw.decode().splitlines()]
+    have = [row["task_id"] for row in strict_json_lines(raw.decode(), completions.name)]
     if have != want:
         fail(
             "incomplete_checkpoint",
@@ -461,7 +443,7 @@ def main() -> None:
         "decode_task_list_sha256": DECODE_TASKS_SHA256,
         "decoding": {
             **_decoding(args.threads),
-            "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+            "prefix_cache": PREFIX_CACHE_METADATA,
             "response_schema_sha256": schema_sha(prompt["schema"]),
         },
         "effort": {

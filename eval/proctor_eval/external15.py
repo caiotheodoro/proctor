@@ -12,6 +12,8 @@ import datetime
 import hashlib
 import json
 import math
+import os
+import re
 import sys
 from collections import Counter
 from fractions import Fraction
@@ -112,6 +114,8 @@ REGISTERED_RUNTIME = {
     "niceness": 10,
 }
 DECODING_METADATA_KEYS = {"prefix_cache", "response_schema_sha256"}
+PREFIX_CACHE_METADATA = "llama.cpp reuses the longest common prompt prefix, in task order"
+UTC_Z_SECONDS_SHAPE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
 REGISTERED_FRAME_HASHES = {
     "dropped": "2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad",
     "items": "f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766",
@@ -240,7 +244,7 @@ def sample(evidence: Path = EVIDENCE) -> list[Row]:
 def h16_primary_rows(rows: list[Row]) -> list[Row]:
     """The pre-outcome H16 subset: only frozen pairs of the same item and question.
 
-    H15 keeps the whole generator-counterbalanced task list. H16's primary semantic-reading
+    H15 keeps the whole generator-counterbalanced task list. H16's primary checker-status
     control is restricted to the subset in which the passed and failed calls answer exactly
     the same item/question; heterogeneous pairs are outside that primary control.
     """
@@ -299,7 +303,7 @@ def load_decode_tasks(path: Path) -> list[dict[str, Any]]:
     rows = []
     allowed = {"call", "question", "task_id", "tools"}
     for line_number, line in enumerate(path.read_text().splitlines(), 1):
-        row = json.loads(line)
+        row = strict_json_loads(line)
         if not isinstance(row, dict) or set(row) != allowed:
             raise ValueError(
                 f"decode task line {line_number} does not have exactly the frozen fields"
@@ -312,8 +316,12 @@ def load_decode_tasks(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def task_ids_sha256(task_ids: list[str]) -> str:
+    return hashlib.sha256("\n".join(task_ids).encode()).hexdigest()
+
+
 def decode_task_id_sha256(tasks: list[dict[str, Any]]) -> str:
-    return hashlib.sha256("\n".join(row["task_id"] for row in tasks).encode()).hexdigest()
+    return task_ids_sha256([row["task_id"] for row in tasks])
 
 
 def sample_composition(rows: list[Row]) -> dict[str, Any]:
@@ -443,17 +451,144 @@ def pair_controls(rows: list[Row], arm_preds: dict[str, list[list[Violation]]]) 
     }
 
 
-def _decoding_bound(decoding: dict[str, Any], threads: int) -> bool:
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Object hook that makes duplicate keys evidence corruption, not parser order."""
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON object key {key!r}")
+        out[key] = value
+    return out
+
+
+def _reject_nonstandard_json_constant(value: str) -> Any:
+    raise ValueError(f"nonstandard JSON constant {value!r}")
+
+
+def strict_json_loads(text: str) -> Any:
+    """Parse strict evidence JSON; duplicate keys and nonstandard constants are invalid."""
+    return json.loads(
+        text,
+        object_pairs_hook=_unique_json_object,
+        parse_constant=_reject_nonstandard_json_constant,
+    )
+
+
+def strict_json_value_equal(left: Any, right: Any) -> bool:
+    """Type-sensitive structural equality for two strict JSON values."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(
+            strict_json_value_equal(left[key], right[key]) for key in left
+        )
+    if isinstance(left, list):
+        return len(left) == len(right) and all(
+            strict_json_value_equal(left_item, right_item)
+            for left_item, right_item in zip(left, right, strict=True)
+        )
+    return left == right
+
+
+def strict_json_lines(text: str, label: str) -> list[Any]:
+    rows = []
+    for line_number, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            rows.append(strict_json_loads(line))
+        except ValueError as exc:
+            raise ValueError(f"{label} line {line_number}: {exc}") from exc
+    return rows
+
+
+def _scan_artifact_entries(folder: Path) -> list[tuple[str, str]]:
+    """Recursively classify an artifact tree without following any symlink.
+
+    Admission is fail-closed over filesystem type, not merely over the two common
+    cases of regular file and directory. Broken symlinks, valid symlinks, sockets,
+    FIFOs, devices and unreadable/unclassifiable entries are all explicit entries.
+    """
+    entries: list[tuple[str, str]] = []
+
+    def walk(directory: Path, prefix: str) -> None:
+        try:
+            children = list(os.scandir(directory))
+        except OSError:
+            entries.append((prefix or directory.name, "unreadable directory"))
+            return
+        for child in children:
+            relative = f"{prefix}/{child.name}" if prefix else child.name
+            try:
+                if child.is_symlink():
+                    kind = "broken symlink" if not os.path.exists(child.path) else "symlink"
+                elif child.is_dir(follow_symlinks=False):
+                    kind = "directory"
+                elif child.is_file(follow_symlinks=False):
+                    kind = "file"
+                else:
+                    kind = "nonregular entry"
+            except OSError:
+                kind = "unclassifiable entry"
+            entries.append((relative, kind))
+            if kind == "directory":
+                walk(Path(child.path), relative)
+
+    walk(folder, "")
+    return sorted(entries)
+
+
+def foreign_artifact_entry_reasons(folder: Path) -> list[str]:
+    """Fail closed unless the root has exactly the three canonical regular files."""
+    canonical = {"manifest.json", "completions.jsonl", "sessions.jsonl"}
+    try:
+        scanned = _scan_artifact_entries(folder)
+    except OSError as exc:
+        return [f"artifact folder cannot be scanned fail-closed: {exc}"]
+    foreign = [
+        f"{name} ({kind})" for name, kind in scanned if not (name in canonical and kind == "file")
+    ]
+    if foreign:
+        return ["foreign artifact entries in arm folder: " + ",".join(foreign)]
+    return []
+
+
+def _sha256_hex(value: Any) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
+def _decoding_bound(
+    decoding: dict[str, Any],
+    threads: int,
+    schema_digest: str | None = None,
+    metadata_required: bool = False,
+) -> bool:
     if not isinstance(decoding, dict):
         return False
     want = dict(REGISTERED_DECODING, threads=threads)
     allowed = set(want) | DECODING_METADATA_KEYS
-    return set(decoding) <= allowed and all(
-        decoding.get(key) == value for key, value in want.items()
-    )
+    if not set(decoding) <= allowed or not all(
+        type(decoding.get(key)) is type(value) and decoding.get(key) == value
+        for key, value in want.items()
+    ):
+        return False
+    if metadata_required and not DECODING_METADATA_KEYS <= set(decoding):
+        return False
+    if "prefix_cache" in decoding and decoding["prefix_cache"] != PREFIX_CACHE_METADATA:
+        return False
+    if "response_schema_sha256" in decoding:
+        response_schema = decoding["response_schema_sha256"]
+        if schema_digest is not None:
+            if response_schema != schema_digest:
+                return False
+        elif not _sha256_hex(response_schema):
+            return False
+    return True
 
 
 def _effort_bound(effort: dict[str, Any], sessions: list[dict[str, Any]]) -> bool:
+    if not isinstance(effort, dict):
+        return False
     try:
         return all(
             (
@@ -473,8 +608,31 @@ def _effort_bound(effort: dict[str, Any], sessions: list[dict[str, Any]]) -> boo
         return False
 
 
+def _session_time_order(item: dict[str, Any]) -> tuple[datetime.datetime, datetime.datetime] | None:
+    """Canonical start/end datetimes for one session, or None when invalid."""
+    if not isinstance(item, dict):
+        return None
+    started_at = _utc_z_seconds(item.get("started_utc"))
+    ended_at = _utc_z_seconds(item.get("ended_utc"))
+    if started_at is None or ended_at is None:
+        return None
+    try:
+        count = item["tasks"]
+    except KeyError:
+        return None
+    if type(count) is not int:
+        return None
+    if ended_at < started_at or (count and ended_at == started_at):
+        return None
+    return started_at, ended_at
+
+
 def _session_provenance_bound(
-    sessions: list[dict[str, Any]], threads: int, task_ids: list[str], frame_sha: dict[str, str]
+    sessions: list[dict[str, Any]],
+    threads: int,
+    task_ids: list[str],
+    frame_sha: dict[str, str],
+    schema_digest: str | None = None,
 ) -> bool:
     required = (
         "completion_tokens",
@@ -503,7 +661,7 @@ def _session_provenance_bound(
     )
     host_required = ("cpu", "logical_cpus", "machine", "node_sha256_12", "python", "system")
     for item in sessions:
-        if any(key not in item for key in required):
+        if not isinstance(item, dict) or any(key not in item for key in required):
             return False
         if item.get("threads") != threads or item.get("frame_sha256") != frame_sha:
             return False
@@ -514,10 +672,16 @@ def _session_provenance_bound(
         ):
             return False
         try:
-            start = int(item["start_task_index"])
-            end = int(item["end_task_index_exclusive"])
-            count = int(item["tasks"])
-        except (TypeError, ValueError):
+            start = item["start_task_index"]
+            end = item["end_task_index_exclusive"]
+            count = item["tasks"]
+        except KeyError:
+            return False
+        if type(start) is not int or type(end) is not int or type(count) is not int:
+            return False
+        if start < 0 or start > len(task_ids) or count < 0 or end > len(task_ids):
+            return False
+        if _session_time_order(item) is None:
             return False
         if (
             end != start + count
@@ -527,7 +691,7 @@ def _session_provenance_bound(
             or not isinstance(item["git_tree_dirty_end"], bool)
             or item["niceness"] != REGISTERED_RUNTIME["niceness"]
             or item["runtime"] != REGISTERED_RUNTIME
-            or not _decoding_bound(item.get("decoding", {}), threads)
+            or not _decoding_bound(item.get("decoding", {}), threads, schema_digest=schema_digest)
         ):
             return False
         if count:
@@ -564,6 +728,135 @@ def source_manifest_sha256(evidence: Path = EVIDENCE) -> str:
     return sha256_of(evidence / "SOURCES.json")
 
 
+def bound_arm_artifact(
+    folder: Path,
+    name: str,
+    want_ids: list[str],
+    role: str,
+    threads: int,
+    expected_frame: dict[str, str],
+    expected_task_list_sha256: str,
+    expected_source_manifest_sha256: str,
+) -> tuple[dict[str, Any] | None, list[str]]:
+    """Validate one finished arm artifact against every label-free strict binding.
+
+    This is the single artifact-boundary implementation used by both scoring admission
+    and the pre-inference p14 predecessor gate. It does not inspect checker labels; the
+    caller supplies the expected task order and frame hashes appropriate to its context.
+    """
+    reasons: list[str] = []
+    canonical = {"manifest.json", "completions.jsonl", "sessions.jsonl"}
+    if folder.is_symlink():
+        return None, ["arm folder itself is a symlink, not a canonical artifact directory"]
+    if not folder.exists():
+        return None, ["manifest.json and completions.jsonl are not both present"]
+    scanned_entries = _scan_artifact_entries(folder)
+    entry_kinds = dict(scanned_entries)
+    foreign = [
+        f"{entry_name} ({kind})"
+        for entry_name, kind in scanned_entries
+        if not (entry_name in canonical and kind == "file")
+    ]
+    if foreign:
+        reasons.append("foreign artifact entries in arm folder: " + ",".join(foreign))
+    missing_or_nonregular = sorted(
+        filename for filename in canonical if entry_kinds.get(filename) != "file"
+    )
+    if missing_or_nonregular:
+        return None, [
+            *reasons,
+            "canonical artifact files are absent or are not regular non-symlink files: "
+            + ",".join(missing_or_nonregular),
+        ]
+
+    manifest_path = folder / "manifest.json"
+    completions_path = folder / "completions.jsonl"
+    sessions_path = folder / "sessions.jsonl"
+    try:
+        manifest = strict_json_loads(manifest_path.read_text())
+        raw = completions_path.read_bytes()
+        lines = strict_json_lines(raw.decode(), "completions.jsonl")
+        session_records = strict_json_lines(sessions_path.read_text(), "sessions.jsonl")
+    except (ValueError, UnicodeDecodeError) as exc:
+        return None, [*reasons, f"arm artifact is not strict parseable JSON/JSONL: {exc}"]
+    if not isinstance(manifest, dict):
+        return None, [*reasons, "arm artifact manifest is not a JSON object"]
+
+    prompt_id = MODEL_ARMS[name]
+    prompt = PROMPTS[prompt_id]
+    ids = [line.get("task_id") if isinstance(line, dict) else None for line in lines]
+    sessions = manifest.get("sessions")
+    recon = manifest.get("effort_reconciliation")
+    expected_recon = reconcile_sessions(ids, sessions if isinstance(sessions, list) else [], name)
+    prompt_block = manifest.get("prompt")
+    if not isinstance(prompt_block, dict):
+        prompt_block = {}
+    decoding = manifest.get("decoding")
+    if not isinstance(decoding, dict):
+        decoding = {}
+    schema_digest = schema_sha(prompt["schema"])
+    checks: dict[str, bool] = {
+        "arm": manifest.get("arm") == name,
+        "completions_sha256": manifest.get("completions_sha256") == hashlib.sha256(raw).hexdigest(),
+        "completion_count": len(lines) == len(want_ids),
+        "completion_strings": all(
+            isinstance(line, dict) and isinstance(line.get("completion"), str) for line in lines
+        ),
+        "decoding": _decoding_bound(
+            decoding,
+            threads,
+            schema_digest=schema_digest,
+            metadata_required=True,
+        ),
+        "decode_task_list_sha256": manifest.get("decode_task_list_sha256") == DECODE_TASKS_SHA256,
+        "effort": isinstance(sessions, list)
+        and bool(sessions)
+        and all(isinstance(item, dict) for item in sessions)
+        and _effort_bound(manifest.get("effort", {}), sessions),
+        "evidence_role": manifest.get("evidence_role") == role,
+        "frame_sha256": manifest.get("frame_sha256") == expected_frame,
+        "model": manifest.get("model") == MODEL_FILE,
+        "model_file_sha256": manifest.get("model_file_sha256") == MODEL_FILE["file_sha256"],
+        "n": manifest.get("n") == len(want_ids),
+        "prompt_id": prompt_block.get("id") == prompt_id,
+        "prompt_system": prompt_block.get("system_sha256") == system_sha(prompt["system"]),
+        "prompt_version": prompt_block.get("version") == prompt["version"],
+        "protocol": manifest.get("protocol") == "1.5",
+        "response_schema": decoding.get("response_schema_sha256") == schema_digest,
+        "runtime": manifest.get("runtime") == REGISTERED_RUNTIME,
+        "session_log": strict_json_value_equal(session_records, sessions),
+        "session_provenance": isinstance(sessions, list)
+        and bool(sessions)
+        and all(isinstance(item, dict) for item in sessions)
+        and _session_provenance_bound(
+            sessions, threads, ids, expected_frame, schema_digest=schema_digest
+        ),
+        "source_manifest": manifest.get("source_manifest_sha256")
+        == expected_source_manifest_sha256,
+        "split": manifest.get("split") == "eval",
+        "task_ids": ids == want_ids,
+        "task_list_sha256": manifest.get("task_list_sha256") == expected_task_list_sha256,
+    }
+    recon_ok = (
+        isinstance(sessions, list)
+        and bool(sessions)
+        and all(isinstance(item, dict) for item in sessions)
+        and reconciliation_is_explicit(expected_recon)
+        and expected_recon["unlogged_rows"] == 0
+        and recon == expected_recon
+    )
+    checks["effort_reconciliation"] = recon_ok
+    reasons.extend(f"binding failed: {key}" for key, ok in checks.items() if not ok)
+    if reasons:
+        return None, reasons
+    return {
+        "completion_rows": lines,
+        "manifest": manifest,
+        "raw_completions": raw,
+        "session_records": session_records,
+    }, []
+
+
 def load_arm_with_reasons(
     folder: Path,
     name: str,
@@ -573,92 +866,21 @@ def load_arm_with_reasons(
     evidence: Path = EVIDENCE,
 ) -> tuple[tuple[dict, list[str]] | None, list[str]]:
     """Strictly bound arm, or structured reasons it is not evidence."""
-    reasons: list[str] = []
-    manifest_path = folder / "manifest.json"
-    completions = folder / "completions.jsonl"
-    if not manifest_path.is_file() or not completions.is_file():
-        return None, ["manifest.json and completions.jsonl are not both present"]
-    canonical = {"manifest.json", "completions.jsonl", "sessions.jsonl"}
-    foreign_files = sorted(
-        path.name for path in folder.iterdir() if path.is_file() and path.name not in canonical
-    )
-    foreign_dirs = sorted(path.name + "/" for path in folder.iterdir() if path.is_dir())
-    if foreign_files:
-        reasons.append("foreign artifact files in arm folder: " + ",".join(foreign_files))
-    if foreign_dirs:
-        reasons.append("foreign artifact directories in arm folder: " + ",".join(foreign_dirs))
-    try:
-        manifest = json.loads(manifest_path.read_text())
-        raw = completions.read_bytes()
-        lines = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
-    except (ValueError, UnicodeDecodeError) as exc:
-        return None, [f"manifest or completions are not parseable JSONL/JSON: {exc}"]
-    session_log = folder / "sessions.jsonl"
-    session_records: list[dict[str, Any]] | None = None
-    session_log_parseable = True
-    if session_log.is_file():
-        try:
-            session_records = [
-                json.loads(line) for line in session_log.read_text().splitlines() if line.strip()
-            ]
-        except (ValueError, UnicodeDecodeError):
-            session_log_parseable = False
-    prompt_id = MODEL_ARMS[name]
-    prompt = PROMPTS[prompt_id]
-    ids = [line.get("task_id") if isinstance(line, dict) else None for line in lines]
     want_ids = [trace["trace_id"] for _, trace in rows]
-    expected_frame = frame_hashes(evidence)
-    sessions = manifest.get("sessions")
-    recon = manifest.get("effort_reconciliation")
-    expected_recon = reconcile_sessions(ids, sessions if isinstance(sessions, list) else [], name)
-    checks: dict[str, bool] = {
-        "arm": manifest.get("arm") == name,
-        "completions_sha256": manifest.get("completions_sha256") == hashlib.sha256(raw).hexdigest(),
-        "completion_count": len(lines) == len(rows),
-        "completion_strings": all(
-            isinstance(line.get("completion"), str) for line in lines if isinstance(line, dict)
-        ),
-        "decoding": _decoding_bound(manifest.get("decoding", {}), threads),
-        "decode_task_list_sha256": manifest.get("decode_task_list_sha256") == DECODE_TASKS_SHA256,
-        "effort": isinstance(sessions, list)
-        and bool(sessions)
-        and _effort_bound(manifest.get("effort", {}), sessions),
-        "evidence_role": manifest.get("evidence_role") == role,
-        "frame_sha256": manifest.get("frame_sha256") == expected_frame,
-        "model": manifest.get("model") == MODEL_FILE,
-        "model_file_sha256": manifest.get("model_file_sha256") == MODEL_FILE["file_sha256"],
-        "n": manifest.get("n") == len(rows),
-        "prompt_id": manifest.get("prompt", {}).get("id") == prompt_id,
-        "prompt_system": manifest.get("prompt", {}).get("system_sha256")
-        == system_sha(prompt["system"]),
-        "prompt_version": manifest.get("prompt", {}).get("version") == prompt["version"],
-        "protocol": manifest.get("protocol") == "1.5",
-        "response_schema": manifest.get("decoding", {}).get("response_schema_sha256")
-        == schema_sha(prompt["schema"]),
-        "runtime": manifest.get("runtime") == REGISTERED_RUNTIME,
-        "session_log": (
-            session_log.is_file() and session_log_parseable and session_records == sessions
-        ),
-        "session_provenance": isinstance(sessions, list)
-        and bool(sessions)
-        and _session_provenance_bound(sessions, threads, ids, expected_frame),
-        "source_manifest": manifest.get("source_manifest_sha256")
-        == source_manifest_sha256(evidence),
-        "split": manifest.get("split") == "eval",
-        "task_ids": ids == want_ids,
-        "task_list_sha256": manifest.get("task_list_sha256") == task_list_sha256(rows),
-    }
-    recon_ok = (
-        isinstance(sessions, list)
-        and bool(sessions)
-        and reconciliation_is_explicit(expected_recon)
-        and expected_recon["unlogged_rows"] == 0
-        and recon == expected_recon
+    artifact, reasons = bound_arm_artifact(
+        folder,
+        name,
+        want_ids,
+        role,
+        threads,
+        frame_hashes(evidence),
+        task_list_sha256(rows),
+        source_manifest_sha256(evidence),
     )
-    checks["effort_reconciliation"] = recon_ok
-    reasons.extend(f"binding failed: {key}" for key, ok in checks.items() if not ok)
-    if reasons:
+    if artifact is None:
         return None, reasons
+    manifest = artifact["manifest"]
+    lines = artifact["completion_rows"]
     return (manifest, [line["completion"] for line in lines]), []
 
 
@@ -682,17 +904,15 @@ def checkpoint_block(folder: Path, rows: list[Row], arm: str) -> dict[str, Any] 
         return None
     try:
         raw = completions.read_bytes()
-        lines = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
+        lines = strict_json_lines(raw.decode(), "completions.jsonl")
     except (ValueError, UnicodeDecodeError):
         return {"status": "invalid checkpoint: malformed JSONL; not a result and not scored"}
-    ids = [line.get("task_id") for line in lines]
+    ids = [line.get("task_id") if isinstance(line, dict) else None for line in lines]
     want = [trace["trace_id"] for _, trace in rows]
     sessions_path = folder / "sessions.jsonl"
     sessions = []
     if sessions_path.is_file():
-        sessions = [
-            json.loads(line) for line in sessions_path.read_text().splitlines() if line.strip()
-        ]
+        sessions = strict_json_lines(sessions_path.read_text(), "sessions.jsonl")
     reconciliation = reconcile_sessions(ids, sessions, arm)
     fail_closed = bool(reconciliation["unlogged_rows"]) or not reconciliation_is_explicit(
         reconciliation
@@ -766,7 +986,9 @@ def h16_claim(test: dict[str, Any], controls: dict[str, Any]) -> dict[str, Any]:
         "licensed_meaning": (
             "within identical-request same-item pairs, the model discriminates "
             "checker-passed from checker-failed calls beyond the enumerated surface "
-            "baselines; this is not unqualified semantic-reading or human-correctness evidence"
+            "baselines; all 149 primary pairs are different-generator pairs, so "
+            "generator/style covariance is total in this primary subset; this is not "
+            "unqualified semantic-reading or human-correctness evidence"
         ),
         "reader_reads_call_claim_licensed": semantic,
         "status": (
@@ -807,13 +1029,38 @@ def read_audit(evidence: Path, rows: list[Row]) -> tuple[dict[str, Any] | None, 
 
 
 def _utc_z_seconds(value: Any) -> datetime.datetime | None:
-    if not isinstance(value, str):
+    """Parse exactly the fixed-width zero-padded UTC-second shape, never a near miss."""
+    if not isinstance(value, str) or UTC_Z_SECONDS_SHAPE.fullmatch(value) is None:
         return None
     try:
         parsed = datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
     except ValueError:
         return None
     return parsed.replace(tzinfo=datetime.UTC)
+
+
+def session_time_endpoints(
+    sessions: list[dict[str, Any]],
+) -> tuple[datetime.datetime, datetime.datetime] | None:
+    """Chronological minimum start and maximum end after validating every timestamp.
+
+    A session with tasks must end strictly after it starts at the one-second evidence
+    resolution. An empty resume session may start and end in the same second, but no
+    session may end before it starts. Endpoint selection is over parsed datetimes, so
+    malformed or noncanonical strings cannot hide behind lexicographic order.
+    """
+    if not isinstance(sessions, list) or not sessions:
+        return None
+    starts = []
+    ends = []
+    for item in sessions:
+        ordered = _session_time_order(item)
+        if ordered is None:
+            return None
+        started, ended = ordered
+        starts.append(started)
+        ends.append(ended)
+    return min(starts), max(ends)
 
 
 def arm_order_reasons(first: dict[str, Any], second: dict[str, Any]) -> list[str]:
@@ -831,20 +1078,21 @@ def arm_order_reasons(first: dict[str, Any], second: dict[str, Any]) -> list[str
         reasons.append("p14 has no closed session records")
     if reasons:
         return reasons
-    try:
-        first_end_text = max(str(item["ended_utc"]) for item in first_sessions)
-        second_start_text = min(str(item["started_utc"]) for item in second_sessions)
-    except (KeyError, TypeError):
-        return ["session start or completion timestamps are absent"]
-    first_end = _utc_z_seconds(first_end_text)
-    second_start = _utc_z_seconds(second_start_text)
-    if first_end is None or second_start is None:
-        reasons.append("session start or completion timestamps are malformed UTC second timestamps")
-    elif second_start <= first_end:
+    first_endpoints = session_time_endpoints(first_sessions)
+    second_endpoints = session_time_endpoints(second_sessions)
+    if first_endpoints is None or second_endpoints is None:
         reasons.append(
-            "p14 first session start is not strictly after the strict p13 artifact's "
-            "last recorded completion at one-second resolution"
+            "session start or completion timestamps are malformed, noncanonical, "
+            "or internally misordered UTC second timestamps"
         )
+    else:
+        _first_start, first_end = first_endpoints
+        second_start, _second_end = second_endpoints
+        if second_start <= first_end:
+            reasons.append(
+                "p14 first session start is not strictly after the strict p13 artifact's "
+                "last recorded completion at one-second resolution"
+            )
     try:
         hosts = {
             json.dumps(item["host"], sort_keys=True) for item in [*first_sessions, *second_sessions]
@@ -1014,7 +1262,7 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
         "sha256": hashlib.sha256(decode_tasks_raw).hexdigest() if decode_tasks_raw else None,
         "task_id_list_sha256": (
             decode_task_id_sha256(
-                [json.loads(line) for line in decode_tasks_raw.decode().splitlines()]
+                strict_json_lines(decode_tasks_raw.decode(), "decode_tasks.jsonl")
             )
             if decode_tasks_raw
             else None
