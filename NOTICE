@@ -22,3 +22,27 @@ computed from them are this repository's and are not endorsed by those authors.
 
 Citation for the source: Patil et al., "The Berkeley Function Calling Leaderboard (BFCL):
 From Tool Use to Agentic Evaluation of Large Language Models", ICML 2025.
+
+evidence/external15/eval holds rows derived from BFCL v4 live_simple and live_multiple:
+
+  questions, tool schemas and possible answers
+                             ShishirPatil/gorilla, Apache-2.0
+                             commit 6ea57973c7a6097fd7c5915698c54c17c5b1b6c8
+  exact-overlap reference    ShishirPatil/gorilla, Apache-2.0, BFCL v3 at
+                             commit 1bb65c95e6dd49286eb427b308e6c91001e98ae9
+  model results and scores   HuanzhiMao/BFCL-Result, Apache-2.0
+                             commit cadd76a8dc62984e7bf15ecaf358f070bae745cc, folder 2025-12-16
+
+The rows are a selection and a re-encoding: one user request, the offered tools, one parseable
+single call by one of eight published generators named in evidence/external15/SOURCES.json,
+and the published checker's verdict mapped to this repository's class names. Rows upstream
+could not decode, decoded to another call count, conflicted with the published decode,
+contained an email-shaped string, or sat on an excluded question are structural exclusions;
+evidence/external15/eval/dropped.json counts them. One exact v3 question-text overlap is
+excluded. forge/proctor_forge/external15.py is the whole frame transformation, and
+evidence/external15/SOURCES.json has the size and SHA-256 of every source file it reads.
+eval/proctor_eval/external15.py derives the labelless decode task list, which contains only a
+task id, request, tools and call in fixed order; checker labels remain only in the separate
+scoring frame. The requests, tool schemas, calls and verdicts are the work of the BFCL authors
+and of the model vendors named in each row; the selection, mapping, exclusion rule and every
+figure computed from them are this repository's and are not endorsed by those authors.

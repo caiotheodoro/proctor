@@ -100,10 +100,26 @@ SIGN_FLIPS = 10000
 REGISTERED_DECODING = {
     "max_tokens": 200,
     "n_ctx": 4096,
+    "n_gpu_layers": 0,
     "sampler_seed": 0,
     "temperature": 0.0,
     "threads": 3,
 }
+REGISTERED_RUNTIME = {
+    "cpu_mode": "cpu_only_n_gpu_layers_0",
+    "llama_cpp_python": "0.3.38",
+    "niceness": 10,
+}
+REGISTERED_FRAME_HASHES = {
+    "dropped": "2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad",
+    "items": "f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766",
+    "traces": "b62127f9477cc943ebdbb53f235e4d26190a2cc39beaa89f728a3683037e0c87",
+}
+REGISTERED_SOURCE_MANIFEST_SHA256 = (
+    "ef91abc882cb3af73ac16689d6235ccadf3994a3dfd7ed63b5483e8c85023bdf"
+)
+DECODE_TASKS_SHA256 = "5d54abe381b0f8504853b89fc895df1d066e15dff93bc76375ef6114a6333b23"
+H16_PRIMARY_SUBSET_SHA256 = "b8505301fe9ddb40f298aae33927e334a7a6b654842723403134973e2abf413e"
 HOSTED_REPRODUCTION_THREADS = 4
 REGISTERED_EVIDENCE_ROLE = "registered_vm"
 HOSTED_EVIDENCE_ROLE = "descriptive_hosted_reproduction"
@@ -217,6 +233,85 @@ def matched_sample(rows: list[Row]) -> list[Row]:
 
 def sample(evidence: Path = EVIDENCE) -> list[Row]:
     return matched_sample(load_frame("eval", evidence))
+
+
+def h16_primary_rows(rows: list[Row]) -> list[Row]:
+    """The pre-outcome H16 subset: only frozen pairs of the same item and question.
+
+    H15 keeps the whole generator-counterbalanced task list. H16's primary semantic-reading
+    control is restricted to the subset in which the passed and failed calls answer exactly
+    the same item/question; heterogeneous pairs are outside that primary control.
+    """
+    by_cluster: dict[str, list[Row]] = {}
+    for row in rows:
+        by_cluster.setdefault(row[1]["cluster_id"], []).append(row)
+    out: list[Row] = []
+    for group in by_cluster.values():
+        if len(group) != 2:
+            continue
+        left, right = group
+        same_item = left[1]["item_id"] == right[1]["item_id"]
+        same_question = left[0]["question"] == right[0]["question"]
+        if same_item and same_question:
+            out.extend(group)
+    return out
+
+
+def aligned_subset(
+    rows: list[Row], preds: list[list[Violation]], subset: list[Row]
+) -> list[list[Violation]]:
+    """Predictions aligned to `subset`, where `preds` are aligned to all of `rows`."""
+    by_id = {trace["trace_id"]: pred for (_, trace), pred in zip(rows, preds, strict=True)}
+    return [by_id[trace["trace_id"]] for _, trace in subset]
+
+
+def decode_task_rows(rows: list[Row]) -> list[dict[str, Any]]:
+    """Labelless decode inputs in exact task order: id, request, tools and call only."""
+    return [
+        {
+            "call": trace["call"],
+            "question": item["question"],
+            "task_id": trace["trace_id"],
+            "tools": item["tools"],
+        }
+        for item, trace in rows
+    ]
+
+
+def decode_tasks_bytes(rows: list[Row]) -> bytes:
+    return "".join(
+        json.dumps(row, sort_keys=True, ensure_ascii=True, separators=(",", ":")) + "\n"
+        for row in decode_task_rows(rows)
+    ).encode()
+
+
+def write_decode_tasks(path: Path, rows: list[Row]) -> str:
+    raw = decode_tasks_bytes(rows)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(raw)
+    return hashlib.sha256(raw).hexdigest()
+
+
+def load_decode_tasks(path: Path) -> list[dict[str, Any]]:
+    """Parse the labelless frozen decode list and refuse labels or foreign fields."""
+    rows = []
+    allowed = {"call", "question", "task_id", "tools"}
+    for line_number, line in enumerate(path.read_text().splitlines(), 1):
+        row = json.loads(line)
+        if not isinstance(row, dict) or set(row) != allowed:
+            raise ValueError(
+                f"decode task line {line_number} does not have exactly the frozen fields"
+            )
+        if not isinstance(row["task_id"], str) or not isinstance(row["question"], str):
+            raise ValueError(f"decode task line {line_number} has an invalid id or request")
+        if not isinstance(row["tools"], list) or not isinstance(row["call"], dict):
+            raise ValueError(f"decode task line {line_number} has invalid tools or call")
+        rows.append(row)
+    return rows
+
+
+def decode_task_id_sha256(tasks: list[dict[str, Any]]) -> str:
+    return hashlib.sha256("\n".join(row["task_id"] for row in tasks).encode()).hexdigest()
 
 
 def sample_composition(rows: list[Row]) -> dict[str, Any]:
@@ -392,13 +487,14 @@ def _session_provenance_bound(
         "niceness",
         "peak_rss_mb",
         "prompt_tokens",
+        "runtime",
         "start_task_index",
         "started_utc",
         "tasks",
         "threads",
         "wall_seconds",
     )
-    host_required = ("cpu", "logical_cpus", "machine", "python", "system")
+    host_required = ("cpu", "logical_cpus", "machine", "node_sha256_12", "python", "system")
     for item in sessions:
         if any(key not in item for key in required):
             return False
@@ -422,7 +518,8 @@ def _session_provenance_bound(
             or not isinstance(item["git_head_end"], str)
             or not isinstance(item["git_tree_dirty_start"], bool)
             or not isinstance(item["git_tree_dirty_end"], bool)
-            or not isinstance(item["niceness"], int)
+            or item["niceness"] != REGISTERED_RUNTIME["niceness"]
+            or item["runtime"] != REGISTERED_RUNTIME
             or not _decoding_bound(item.get("decoding", {}), threads)
         ):
             return False
@@ -436,7 +533,18 @@ def _session_provenance_bound(
                 return False
         elif item["first_task_id"] is not None or item["last_task_id"] is not None:
             return False
-    return True
+    if not sessions:
+        return False
+    hosts = {json.dumps(item["host"], sort_keys=True) for item in sessions}
+    heads = {item["git_head_start"] for item in sessions} | {
+        item["git_head_end"] for item in sessions
+    }
+    return (
+        len(hosts) == 1
+        and len(heads) == 1
+        and all(not item["git_tree_dirty_start"] for item in sessions)
+        and all(not item["git_tree_dirty_end"] for item in sessions)
+    )
 
 
 def frame_hashes(evidence: Path = EVIDENCE) -> dict[str, str]:
@@ -503,6 +611,7 @@ def load_arm_with_reasons(
             isinstance(line.get("completion"), str) for line in lines if isinstance(line, dict)
         ),
         "decoding": _decoding_bound(manifest.get("decoding", {}), threads),
+        "decode_task_list_sha256": manifest.get("decode_task_list_sha256") == DECODE_TASKS_SHA256,
         "effort": isinstance(sessions, list)
         and bool(sessions)
         and _effort_bound(manifest.get("effort", {}), sessions),
@@ -518,6 +627,7 @@ def load_arm_with_reasons(
         "protocol": manifest.get("protocol") == "1.5",
         "response_schema": manifest.get("decoding", {}).get("response_schema_sha256")
         == schema_sha(prompt["schema"]),
+        "runtime": manifest.get("runtime") == REGISTERED_RUNTIME,
         "session_log": (
             session_log.is_file() and session_log_parseable and session_records == sessions
         ),
@@ -576,14 +686,23 @@ def checkpoint_block(folder: Path, rows: list[Row], arm: str) -> dict[str, Any] 
             json.loads(line) for line in sessions_path.read_text().splitlines() if line.strip()
         ]
     reconciliation = reconcile_sessions(ids, sessions, arm)
+    fail_closed = bool(reconciliation["unlogged_rows"]) or not reconciliation_is_explicit(
+        reconciliation
+    )
     return {
         "completions_sha256": hashlib.sha256(raw).hexdigest(),
+        "crash_recovery": (
+            "fail-closed: rows outside closed sessions make the checkpoint permanently unadmissible"
+            if fail_closed
+            else "closed-session exact prefix; rerun may resume"
+        ),
         "effort_reconciliation": reconciliation,
         "exact_prefix": ids == want[: len(ids)],
         "registered_rows": len(rows),
         "rows": len(lines),
         "sessions": len(sessions),
         "status": "checkpoint only; not a result and not scored",
+        "unadmissible_unlogged_rows": fail_closed,
         "unique_task_ids": len(set(ids)) == len(ids),
     }
 
@@ -621,7 +740,8 @@ def model_block(
             tests[f"h15_{name}_{key}_{comparator}"] = comparison_test(
                 model, other, clusters, comparator
             )
-    tests[f"h16_{name}"] = pair_control(rows, preds)
+    h16_rows = h16_primary_rows(rows)
+    tests[f"h16_{name}"] = pair_control(h16_rows, aligned_subset(rows, preds, h16_rows))
     return block, tests, preds
 
 
@@ -670,6 +790,49 @@ def read_audit(evidence: Path, rows: list[Row]) -> tuple[dict[str, Any] | None, 
         "first 50 rows of the frozen paired task list in SHA-256 order of 15101|<trace_id>"
     )
     return block, None
+
+
+def arm_order_reasons(first: dict[str, Any], second: dict[str, Any]) -> list[str]:
+    """Artifact-visible failures of the frozen rule that p13 completes before p14 starts.
+
+    The timestamps are self-written by the decode harness, so this is a binding on recorded
+    provenance, not independent proof of wall-clock order.
+    """
+    reasons = []
+    first_sessions = first.get("sessions")
+    second_sessions = second.get("sessions")
+    if not isinstance(first_sessions, list) or not first_sessions:
+        reasons.append("p13 has no closed session records")
+    if not isinstance(second_sessions, list) or not second_sessions:
+        reasons.append("p14 has no closed session records")
+    if reasons:
+        return reasons
+    try:
+        first_end = max(str(item["ended_utc"]) for item in first_sessions)
+        second_start = min(str(item["started_utc"]) for item in second_sessions)
+    except (KeyError, TypeError):
+        return ["session start or completion timestamps are absent"]
+    if second_start < first_end:
+        reasons.append(
+            "p14 first session start is before the strict p13 artifact's last recorded completion"
+        )
+    try:
+        hosts = {
+            json.dumps(item["host"], sort_keys=True) for item in [*first_sessions, *second_sessions]
+        }
+        heads = {
+            str(item[key])
+            for item in [*first_sessions, *second_sessions]
+            for key in ("git_head_start", "git_head_end")
+        }
+    except (KeyError, TypeError):
+        reasons.append("host or git provenance is absent across registered sessions")
+        return reasons
+    if len(hosts) != 1:
+        reasons.append("p13 and p14 registered sessions do not share one host identity")
+    if len(heads) != 1:
+        reasons.append("p13 and p14 registered sessions do not share one constant git HEAD")
+    return reasons
 
 
 def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
@@ -752,8 +915,13 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
                     for ratio in RATIOS
                 },
             }
-        controls = pair_controls(rows, arm_preds)
+        h16_rows = h16_primary_rows(rows)
+        h16_preds = {
+            name: aligned_subset(rows, preds, h16_rows) for name, preds in arm_preds.items()
+        }
+        controls = pair_controls(h16_rows, h16_preds)
 
+    loaded_arms: dict[str, tuple[dict, list[str]]] = {}
     for name in MODEL_ARMS:
         loaded, reasons = load_arm(evidence / "eval" / name, name, rows)
         if loaded is None:
@@ -763,6 +931,30 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
             if partial is not None:
                 checkpoints[name] = partial
             continue
+        loaded_arms[name] = loaded
+
+    order_block: dict[str, Any] = {
+        "rule": "p14 is admitted only after the strictly bound p13 artifact is complete",
+        "status": "not decidable before both model artifacts exist",
+        "timestamp_evidence": "self-written decode timestamps; not independent wall-clock proof",
+    }
+    p13_name = "ext15_qwen14b_q4_p13"
+    p14_name = "ext15_qwen14b_q4_p14"
+    if p14_name in loaded_arms:
+        if p13_name not in loaded_arms:
+            order_reasons = ["the strict p13 artifact is not admitted"]
+        else:
+            order_reasons = arm_order_reasons(loaded_arms[p13_name][0], loaded_arms[p14_name][0])
+        if order_reasons:
+            unmet.append(
+                "model arm ext15_qwen14b_q4_p14: prompt-order binding failed: "
+                + "; ".join(order_reasons)
+            )
+            del loaded_arms[p14_name]
+            order_block["status"] = "failed: " + "; ".join(order_reasons)
+        else:
+            order_block["status"] = "artifact timestamps satisfy the registered order"
+    for name, loaded in loaded_arms.items():
         compute_cheap_arms()
         assert comparator_preds is not None
         models[name], model_tests, _preds = model_block(
@@ -776,8 +968,35 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
     audit, audit_unmet = read_audit(evidence, rows)
     if audit_unmet:
         unmet.append(audit_unmet)
+    h16_rows = h16_primary_rows(rows)
+    if task_list_sha256(h16_rows) != H16_PRIMARY_SUBSET_SHA256:
+        unmet.append("H16 primary same-item subset does not match its pre-outcome frozen hash")
+    decode_tasks_path = evidence / "eval" / "decode_tasks.jsonl"
+    decode_tasks_raw = decode_tasks_path.read_bytes() if decode_tasks_path.is_file() else None
+    decode_inputs = {
+        "fields": ["call", "question", "task_id", "tools"],
+        "path": "evidence/external15/eval/decode_tasks.jsonl",
+        "regenerates_from_scoring_frame": decode_tasks_raw == decode_tasks_bytes(rows),
+        "sha256": hashlib.sha256(decode_tasks_raw).hexdigest() if decode_tasks_raw else None,
+        "task_id_list_sha256": (
+            decode_task_id_sha256(
+                [json.loads(line) for line in decode_tasks_raw.decode().splitlines()]
+            )
+            if decode_tasks_raw
+            else None
+        ),
+    }
+    if (
+        decode_inputs["sha256"] != DECODE_TASKS_SHA256
+        or not decode_inputs["regenerates_from_scoring_frame"]
+    ):
+        unmet.append(
+            "labelless decode task list: absent, substituted, or not reproducible "
+            "from the frozen frame"
+        )
     card.update(
         {
+            "arm_order_binding": order_block,
             "audit": audit,
             "checkpoints": checkpoints,
             "cheap_pair_controls": controls,
@@ -789,9 +1008,77 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
                 },
                 "prevalence": frame,
             },
+            "crash_recovery": {
+                "rule": "fail_closed_unlogged_rows",
+                "status": (
+                    "completion rows outside closed session records are never deleted, "
+                    "rewritten, estimated or resumed over; they make the checkpoint "
+                    "permanently unadmissible. Gracefully closed exact-prefix sessions can resume."
+                ),
+                "unrecoverable_modes": [
+                    "SIGKILL or power loss after row flush but before session close",
+                    "partial or corrupt completion/session bytes after power loss",
+                ],
+            },
+            "cost_continuity": {
+                "enforce_scale": (
+                    "ratio 0.2 loss is fp + 0.2*fn; legacy enforce is 5*fp + fn, "
+                    "exactly five times that loss. Continuity is proportional up to the "
+                    "positive scale factor 5, not equality in numeric units."
+                ),
+                "planning_units": (
+                    "enforce-like planning numbers inherited in legacy enforce units must "
+                    "be divided by 5 before comparison with ratio-0.2 losses; power in "
+                    "effect-size units is unchanged because effects scale too."
+                ),
+                "prevalence_weighting_transport": (
+                    "the marginal prevalence weights define the weighted matched-pair "
+                    "estimand only; they are not a transport correction to all admitted "
+                    "v4 rows and do not correct generator/category/failure-class mix or "
+                    "conditioning on clusters with both pass and fail."
+                ),
+            },
+            "decode_inputs": decode_inputs,
+            "execution_binding": {
+                "clean_tree_design": (
+                    "decode output is written outside the repository and copied into "
+                    "evidence only after inference, so session start/end clean-tree flags "
+                    "are not made false by the artifact bytes themselves"
+                ),
+                "loader_requirements": [
+                    "llama-cpp-python 0.3.38",
+                    "n_gpu_layers 0 CPU-only construction",
+                    "exact niceness 10",
+                    "one consistent host identity across sessions",
+                    "one constant git HEAD across session endpoints",
+                    "clean start and end git tree flags",
+                ],
+                "residual_self_attestation": (
+                    "host, git, timestamp and resource fields are written by the decode "
+                    "harness; admission binds their consistency but cannot prove an "
+                    "operator did not forge them"
+                ),
+            },
             "label_source": "the BFCL leaderboard checker; not human-validated ground truth",
+            "pre_result_deviations": [
+                (
+                    "limited pre-freeze shape/parser inspection of individual upstream rows "
+                    "is recorded in docs/DECISIONS.md on 2026-12-06; protocol 1.5 is not "
+                    "a perfectly blind prospective replication"
+                ),
+                (
+                    "post-freeze non-inspection is procedural self-attestation; artifacts "
+                    "cannot independently prove what the operator viewed"
+                ),
+            ],
             "sample": {
                 "composition": sample_composition(rows),
+                "h16_primary": {
+                    "clusters": len({trace["cluster_id"] for _, trace in h16_rows}),
+                    "rule": "same item_id and same question text inside each frozen pair",
+                    "subset_sha256": task_list_sha256(h16_rows),
+                    "tasks": len(h16_rows),
+                },
                 "labels": label_counts(rows),
                 "selection": "all eligible clusters; generator-counterbalanced greedy pairs",
                 "task_list_sha256": task_list_sha256(rows),
@@ -828,8 +1115,12 @@ def write(card: dict[str, Any], path: Path = CARD) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="proctor_eval.external15")
-    parser.add_argument("command", choices=("card", "check", "write-cases"))
+    parser.add_argument("command", choices=("card", "check", "write-cases", "write-decode-tasks"))
     args = parser.parse_args(argv)
+    if args.command == "write-decode-tasks":
+        path = EVIDENCE / "eval" / "decode_tasks.jsonl"
+        print(path, write_decode_tasks(path, sample()))
+        return
     if args.command == "write-cases":
         rows = sample()
         print(write_cases(EVIDENCE, rows))

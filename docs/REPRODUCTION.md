@@ -99,3 +99,35 @@ make external14
 ```
 
 The pinned file is `bartowski/Qwen2.5-14B-Instruct-GGUF` revision `05244aa5d871c661c80082a15d3bce44714d068d`, file `Qwen2.5-14B-Instruct-Q4_K_M.gguf`, SHA-256 `e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008`. `uv run python -m proctor_eval.external14 pin <arm>` prints the address and hash. The decode appends one raw completion at a time and can be rerun after interruption; it refuses a file that is not an exact prefix of the registered task list. The GitHub workflow is a descriptive reproduction only, not the registered VM decode. `make external14-check` fails when the committed card does not regenerate byte for byte. `uv run python -m proctor_eval.external14 dump --blind --map-out /tmp/proctor14-blind-map.json` exports task inputs under opaque ids; the private map stays outside the repository and `score --blind-map /tmp/proctor14-blind-map.json` rescores a self-reported prediction file beside the fixed comparators without calling a model. The blinding is procedural/file-level only.
+
+## Protocol 1.5
+
+`make validate` rebuilds `EXTERNAL15_CARD.json` from the committed frame and any strictly bound completion folders; at the pre-result commit there are no such folders, no audit labels, no hypothesis outcomes and no cheap-arm outcome blocks. To verify the fresh population from the pinned public bytes:
+
+```sh
+make external15-fetch SRC=/tmp/proctor15-src   # 38 files, every byte hash checked
+make external15-frame SRC=/tmp/proctor15-src   # items, traces and dropped rebuild byte for byte
+make external15-tasks
+make external15-check
+```
+
+Expected SHA-256 values:
+
+| File | SHA-256 |
+|---|---|
+| `evidence/external15/eval/items.jsonl` | `f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766` |
+| `evidence/external15/eval/traces.jsonl` | `b62127f9477cc943ebdbb53f235e4d26190a2cc39beaa89f728a3683037e0c87` |
+| `evidence/external15/eval/dropped.json` | `2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad` |
+| `evidence/external15/eval/decode_tasks.jsonl` | `5d54abe381b0f8504853b89fc895df1d066e15dff93bc76375ef6114a6333b23` |
+
+`decode_tasks.jsonl` is the labelless frozen decode input: 536 rows in fixed order, each with exactly `task_id`, `question`, `tools` and `call`. Its task-id order hash is `9dab69404a1f9f75008987aefc7de63f70b5e4a0ed54746758ca344d2d7bb15b`. Checker labels remain in `traces.jsonl`, which the decode harness does not open. The H15 scoring sample is all 536 tasks in 268 clusters. The pre-outcome H16 primary subset is the 298 same-item/same-question tasks in 149 clusters, subset hash `b8505301fe9ddb40f298aae33927e334a7a6b654842723403134973e2abf413e`; heterogeneous pairs remain in H15 and may be reported only descriptively, never as the primary semantic-reading control.
+
+The pinned model file is `bartowski/Qwen2.5-14B-Instruct-GGUF` revision `05244aa5d871c661c80082a15d3bce44714d068d`, file `Qwen2.5-14B-Instruct-Q4_K_M.gguf`, SHA-256 `e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008`. Decode is CPU-only with `n_gpu_layers=0`, `llama-cpp-python==0.3.38`, niceness 10, 3 threads, context 4096, at most 200 completion tokens, temperature 0 and sampler seed 0. Output must be outside the repository so the git tree can be clean at inference start and end:
+
+```sh
+make external15-decode ARM=ext15_qwen14b_q4_p13 GGUF=/tmp/qwen14.gguf OUT=/tmp/proctor15-evidence
+# only after the strictly bound p13 artifact is complete:
+make external15-decode ARM=ext15_qwen14b_q4_p14 GGUF=/tmp/qwen14.gguf OUT=/tmp/proctor15-evidence
+```
+
+A finished artifact is `/tmp/proctor15-evidence/eval/<arm>/` and is copied into `evidence/external15/eval/<arm>/` only after inference ends. That copy is publication, not part of the clean-tree inference interval. For registered evidence keep both arms in scratch and copy them only after p14 ends; publishing or committing p13 between the two decodes would change the git HEAD and fail the cross-arm binding. The loader requires one consistent host, one constant git HEAD, clean start/end tree flags, exact runtime and decode bindings, exact session/row reconciliation and the registered order. Timestamps are self-written, so the order binding is recorded provenance rather than independent wall-clock proof. The crash rule is fail-closed: completion rows outside closed session records are never deleted, rewritten, estimated or resumed over; they make the checkpoint permanently unadmissible. A graceful interruption that reaches the harness `finally` block closes its session and can be resumed as an exact prefix.

@@ -11,8 +11,9 @@ read, the host, and the CPU-seconds and tokens it spent. The manifest is written
 task is on disk.
 
 Temperature is 0 and the sampler seed is 0. The reply is constrained to `RESPONSE_SCHEMA_13`.
-The script scores nothing and never reads a label: it is handed the request, the tool list
-and the call.
+The script scores nothing and puts no label in a prompt: it is handed the request, the tool
+list and the call. This historical harness did parse the label-bearing frame to select and
+order tasks; that wording limitation is recorded because labels were present in process memory.
 
     python scripts/external13_decode.py --gguf PATH --arm ext_qwen7b_q4 --split eval \
         --out evidence/external13

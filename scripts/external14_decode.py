@@ -3,7 +3,9 @@
 Not part of `make validate`: it needs `llama-cpp-python` and the pinned 14B model file. The
 run is resumable exactly: each completion is appended and flushed, a rerun skips the task ids
 on disk, and a file that is not a prefix of the registered task list is refused. The script
-scores nothing and never reads a label: it is handed the request, the tool list and the call.
+scores nothing and puts no label in a prompt: it is handed the request, the tool list and
+the call. This historical harness did parse the label-bearing frame to select and order tasks;
+that wording limitation is recorded because labels were present in process memory.
 
     python scripts/external14_decode.py --gguf PATH --arm ext14_qwen14b_q4_p13 \
         --out evidence/external14

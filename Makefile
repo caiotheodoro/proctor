@@ -5,7 +5,8 @@ export PYTHONPATH := $(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)
         stress12 stress12-check stress12-decode stress12-sensitivity \
         stress12-sensitivity-check external13 external13-check external13-fetch \
         external13-frame external13-decode external14 external14-check external14-decode external14-cases \
-        external15 external15-check external15-fetch external15-frame external15-decode external15-cases
+        external15 external15-check external15-fetch external15-frame external15-decode external15-cases \
+        external15-tasks
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -145,7 +146,11 @@ external15-frame: ## Protocol 1.5. Rebuild evidence/external15/eval from SRC and
 external15-cases: ## Protocol 1.5. Write the blinded hand-audit cases after the frame is frozen.
 	uv run python -m proctor_eval.external15 write-cases
 
+external15-tasks: ## Protocol 1.5. Rewrite the labelless frozen decode task list from the scoring frame.
+	uv run python -m proctor_eval.external15 write-decode-tasks
+
 # ARM is a key of MODEL_ARMS in eval/proctor_eval/external15.py; GGUF is the pinned file on disk.
-external15-decode: ## Protocol 1.5. Decode one prompt arm on a CPU. Resumable. Needs ARM and GGUF.
-	uv run --with llama-cpp-python==0.3.38 python scripts/external15_decode.py \
-		--gguf $(GGUF) --arm $(ARM) --threads 3 --out evidence/external15
+# OUT must be outside the repository so inference can start and end with a clean git tree.
+external15-decode: ## Protocol 1.5. Decode one prompt arm on a CPU. Resumable. Needs ARM, GGUF and OUT.
+	uv run --with llama-cpp-python==0.3.38 python scripts/nice10_run.py \
+		scripts/external15_decode.py --gguf $(GGUF) --arm $(ARM) --threads 3 --out $(OUT)

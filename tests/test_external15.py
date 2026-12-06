@@ -162,6 +162,7 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
             "cpu": "cpu",
             "logical_cpus": 1,
             "machine": "x86_64",
+            "node_sha256_12": "abc123abc123",
             "python": "3",
             "system": "test",
         },
@@ -170,6 +171,7 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
         "niceness": 10,
         "peak_rss_mb": 1.0,
         "prompt_tokens": 3,
+        "runtime": external15.REGISTERED_RUNTIME,
         "start_task_index": 0,
         "started_utc": "2026-12-06T00:00:00Z",
         "tasks": 1,
@@ -207,6 +209,8 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
             "version": prompt["version"],
         },
         "protocol": "1.5",
+        "runtime": external15.REGISTERED_RUNTIME,
+        "decode_task_list_sha256": external15.DECODE_TASKS_SHA256,
         "sessions": [session],
         "source_manifest_sha256": "source-hash",
         "split": "eval",
@@ -218,6 +222,57 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
     assert reasons == []
     assert got is not None and got[1] == ['{"violations":[]}']
 
+    def load_variant(session_delta: dict, manifest_delta: dict | None = None) -> list[str]:
+        changed_session = {**session, **session_delta}
+        changed_manifest = {
+            **manifest,
+            **(manifest_delta or {}),
+            "sessions": [changed_session],
+        }
+        (folder / "manifest.json").write_text(json.dumps(changed_manifest, sort_keys=True))
+        (folder / "sessions.jsonl").write_text(json.dumps(changed_session, sort_keys=True) + "\n")
+        _got, variant_reasons = external15.load_arm(folder, "ext15_qwen14b_q4_p13", rows)
+        return variant_reasons
+
+    assert "binding failed: session_provenance" in load_variant({"niceness": 0})
+    assert "binding failed: session_provenance" in load_variant({"git_tree_dirty_start": True})
+    assert "binding failed: session_provenance" in load_variant({"git_head_end": "other"})
+    assert "binding failed: session_provenance" in load_variant(
+        {"runtime": {**external15.REGISTERED_RUNTIME, "llama_cpp_python": "0.0.0"}}
+    )
+    assert "binding failed: session_provenance" in load_variant(
+        {"runtime": {**external15.REGISTERED_RUNTIME, "cpu_mode": "gpu"}}
+    )
+    assert "binding failed: session_provenance" in load_variant(
+        {"decoding": {**external15.REGISTERED_DECODING, "n_gpu_layers": 1}}
+    )
+    assert "binding failed: session_provenance" in load_variant(
+        {"decoding": {**external15.REGISTERED_DECODING, "threads": 4}}
+    )
+    hostless = dict(session["host"])
+    hostless.pop("node_sha256_12")
+    assert "binding failed: session_provenance" in load_variant({"host": hostless})
+    assert "binding failed: runtime" in load_variant(
+        {}, {"runtime": {**external15.REGISTERED_RUNTIME, "llama_cpp_python": "0.0.0"}}
+    )
+    empty_resume_session = {
+        **session,
+        "end_task_index_exclusive": 1,
+        "first_task_id": None,
+        "last_task_id": None,
+        "start_task_index": 1,
+        "tasks": 0,
+    }
+    assert external15._session_provenance_bound(
+        [session, empty_resume_session], 3, ["t1"], frame_sha
+    )
+    other_host = {**empty_resume_session, "host": {**session["host"], "node_sha256_12": "other"}}
+    assert not external15._session_provenance_bound([session, other_host], 3, ["t1"], frame_sha)
+    other_head = {**empty_resume_session, "git_head_start": "other", "git_head_end": "other"}
+    assert not external15._session_provenance_bound([session, other_head], 3, ["t1"], frame_sha)
+
+    (folder / "manifest.json").write_text(json.dumps(manifest, sort_keys=True))
+    (folder / "sessions.jsonl").write_text(json.dumps(session, sort_keys=True) + "\n")
     original_sessions = (folder / "sessions.jsonl").read_bytes()
     (folder / "sessions.jsonl").write_text(
         json.dumps({**session, "cpu_seconds": 99.0}, sort_keys=True) + "\n"
@@ -231,3 +286,109 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
     got, reasons = external15.load_arm(folder, "ext15_qwen14b_q4_p13", rows)
     assert got is None
     assert any("foreign artifact files" in reason for reason in reasons)
+
+
+def test_h16_primary_subset_is_the_frozen_same_item_same_question_subset() -> None:
+    rows = external15.sample()
+    subset = external15.h16_primary_rows(rows)
+    assert len(subset) == 298
+    assert len({trace["cluster_id"] for _, trace in subset}) == 149
+    assert external15.task_list_sha256(subset) == external15.H16_PRIMARY_SUBSET_SHA256
+    by_cluster = {}
+    for row in subset:
+        by_cluster.setdefault(row[1]["cluster_id"], []).append(row)
+    assert all(
+        len(group) == 2
+        and group[0][1]["item_id"] == group[1][1]["item_id"]
+        and group[0][0]["question"] == group[1][0]["question"]
+        for group in by_cluster.values()
+    )
+
+
+def test_decode_tasks_are_labelless_fixed_inputs_and_match_their_hash() -> None:
+    rows = external15.sample()
+    path = external15.EVIDENCE / "eval" / "decode_tasks.jsonl"
+    raw = path.read_bytes()
+    assert raw == external15.decode_tasks_bytes(rows)
+    import hashlib
+
+    assert hashlib.sha256(raw).hexdigest() == external15.DECODE_TASKS_SHA256
+    parsed = external15.load_decode_tasks(path)
+    assert len(parsed) == 536
+    assert all(set(row) == {"call", "question", "task_id", "tools"} for row in parsed)
+    assert not any("label" in row or "generator" in row or "cluster_id" in row for row in parsed)
+    assert external15.decode_task_id_sha256(parsed) == external15.task_list_sha256(rows)
+
+
+def test_load_decode_tasks_refuses_a_label_field(tmp_path: Path) -> None:
+    path = tmp_path / "tasks.jsonl"
+    path.write_text(
+        json.dumps({"call": {}, "label": "clean", "question": "q", "task_id": "t", "tools": []})
+        + "\n"
+    )
+    try:
+        external15.load_decode_tasks(path)
+    except ValueError as exc:
+        assert "exactly the frozen fields" in str(exc)
+    else:
+        raise AssertionError("a label-bearing decode task was accepted")
+
+
+def test_unlogged_checkpoint_rows_fail_closed() -> None:
+    import external15_decode
+
+    failure = external15_decode.checkpoint_failure(["t1"], [], "ext15_qwen14b_q4_p13")
+    assert failure is not None
+    assert failure["error"] == "unlogged_rows_fail_closed"
+    assert failure["reconciliation"]["unlogged_task_ids"] == ["t1"]
+    covered = [{"start_task_index": 0, "tasks": 1}]
+    assert external15_decode.checkpoint_failure(["t1"], covered, "ext15_qwen14b_q4_p13") is None
+
+
+def test_p14_order_binding_uses_recorded_session_timestamps() -> None:
+    provenance = {
+        "host": {"node_sha256_12": "same-host"},
+        "git_head_start": "same-head",
+        "git_head_end": "same-head",
+    }
+    first = {"sessions": [{**provenance, "ended_utc": "2026-12-06T02:00:00Z"}]}
+    before = {"sessions": [{**provenance, "started_utc": "2026-12-06T01:00:00Z"}]}
+    after = {"sessions": [{**provenance, "started_utc": "2026-12-06T03:00:00Z"}]}
+    assert external15.arm_order_reasons(first, before)
+    assert external15.arm_order_reasons(first, after) == []
+    other_host = {
+        "sessions": [
+            {
+                **provenance,
+                "host": {"node_sha256_12": "other-host"},
+                "started_utc": "2026-12-06T03:00:00Z",
+            }
+        ]
+    }
+    other_head = {
+        "sessions": [
+            {**provenance, "git_head_start": "other", "started_utc": "2026-12-06T03:00:00Z"}
+        ]
+    }
+    host_reasons = external15.arm_order_reasons(first, other_host)
+    head_reasons = external15.arm_order_reasons(first, other_head)
+    assert "p13 and p14 registered sessions do not share one host identity" in host_reasons
+    assert "p13 and p14 registered sessions do not share one constant git HEAD" in head_reasons
+
+
+def test_nice10_wrapper_reaches_exact_niceness_or_fails_closed(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+
+    probe = tmp_path / "probe.py"
+    probe.write_text("import os\nprint(os.nice(0))\n")
+    run = subprocess.run(
+        [sys.executable, "scripts/nice10_run.py", str(probe)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if run.returncode == 0:
+        assert run.stdout.strip() == "10"
+    else:
+        assert "niceness_unattainable" in run.stderr
