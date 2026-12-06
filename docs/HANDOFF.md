@@ -7,7 +7,7 @@ Resume point for a fresh session. Update the state table at the end of a session
 | Item | State |
 |---|---|
 | Doc spine | committed |
-| Pre-registration | `1.0.0` frozen |
+| Pre-registration | `1.0.0` through `1.5.0` frozen; 1.5 is pre-result |
 | `schema/` | committed; read-only |
 | Generator, oracle, score, schema arm, judge client | committed; `make validate` is the gate |
 | H1–H3 | scored; all three hold. Figures in `MEASUREMENT_CARD.json` |
@@ -21,11 +21,12 @@ Resume point for a fresh session. Update the state table at the end of a session
 | Protocol 1.2 | `docs/PRE-REGISTRATION-1.2.md` frozen; both model arms decoded and committed under `evidence/stress12/`; H8 and H9 scored in `STRESS12_CARD.json`; `make stress12-check` is in `make validate`. Decision entries 2026-12-03 |
 | Second readings of 1.2 | `STRESS12_SENSITIVITY.json`, post hoc; the 7B audit verdict reads as not separated. Decision entry 2026-12-04 |
 | Protocol 1.3 | `docs/PRE-REGISTRATION-1.3.md` frozen at `6b4b988`; evaluation split built after it; both arms decoded by hosted run 47245187600 and committed under `evidence/external13/eval`; second-host folders beside them; H10 to H12 scored in `EXTERNAL13_CARD.json`; `make external13-check` is in `make validate`. Decision entries 2026-12-04 |
-| Protocol 1.4 | `docs/PRE-REGISTRATION-1.4.md` frozen before the 14B evaluation decode; audit cases and agent-generated labels committed under a dated human-reader deviation; fixed-comparator prevalence-weighted means and agreement statistics are in `EXTERNAL14_CARD.json`; H13/H14 are open; p13 is a validated 40-of-200 exact-prefix checkpoint and p14 is not started. Decision entries 2026-12-05 |
+| Protocol 1.4 | `docs/PRE-REGISTRATION-1.4.md` frozen before the 14B evaluation decode; audit cases and agent-generated labels committed under a dated human-reader deviation; both registered VM prompt arms are complete and scored in `EXTERNAL14_CARD.json`; strict hosted reproduction agreement is descriptive; the registered human audit remains unmet. Decision entries 2026-12-05 |
+| Protocol 1.5 | `docs/PRE-REGISTRATION-1.5.md` frozen before frame construction; fresh BFCL v4 live frame and labelless decode task list committed under `evidence/external15/eval/`; `EXTERNAL15_CARD.json` is pre-result with 536 paired tasks in 268 clusters and a 149-cluster same-item H16 primary subset; no completion, cheap-arm outcome block, or audit exists. Decision entries 2026-12-06 |
 
 ## Next
 
-Protocols 1.0 to 1.3 are scored and published. Protocol 1.4 is frozen and partly measured: the audit and fixed comparators are done; the two strong-reader completion files are the blocking evidence; the registered p13 checkpoint is resumable and must not be scored as partial evidence. The desk, the seed-11 adapter, and the collection are on the Hub. The rerun matched the scored loss. Do not substitute a model on a later rerun.
+Protocols 1.0 to 1.4 are scored and published, with protocol 1.4's registered human audit still unmet. Protocol 1.5 is frozen and pre-result: its next step is source/frame verification, then the full registered p13 decode into scratch output outside the repository; p14 must not start until p13 is strictly bound. Do not substitute a model on a later rerun.
 
 The harness now saves raw completions and both parse counts per seed, and the card refuses a model-arm number that does not recompute from them. The next model run has to be read against `flag_nothing` and `train_lookup`, not against `flag_everything`. Run `probe`, then one seed with `--split dev`, and read `effort` in its manifest before paying for the other three. The SFT text in `model/proctor_model/train.py` is a raw concatenation with unmasked labels while evaluation uses the chat template; that mismatch is untested here because it needs a GPU.
 

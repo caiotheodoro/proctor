@@ -1,0 +1,230 @@
+{
+  "alpha": 0.05,
+  "arm_order_binding": {
+    "rule": "p14 is admitted only after the strictly bound p13 artifact is complete",
+    "status": "not decidable before both model artifacts exist",
+    "timestamp_evidence": "self-written decode timestamps; not independent wall-clock proof"
+  },
+  "audit": null,
+  "bootstrap_resamples": 5000,
+  "bootstrap_seed": 15011,
+  "cheap_pair_controls": null,
+  "checkpoints": {},
+  "comparators": null,
+  "cost_continuity": {
+    "enforce_scale": "ratio 0.2 loss is fp + 0.2*fn; legacy enforce is 5*fp + fn, exactly five times that loss. Continuity is proportional up to the positive scale factor 5, not equality in numeric units.",
+    "planning_units": "enforce-like planning numbers inherited in legacy enforce units must be divided by 5 before comparison with ratio-0.2 losses; power in effect-size units is unchanged because effects scale too.",
+    "prevalence_weighting_transport": "the marginal prevalence weights define the weighted matched-pair estimand only; they are not a transport correction to all admitted v4 rows and do not correct generator/category/failure-class mix or conditioning on clusters with both pass and fail."
+  },
+  "crash_recovery": {
+    "rule": "fail_closed_unlogged_rows",
+    "status": "completion rows outside closed session records are never deleted, rewritten, estimated or resumed over; they make the checkpoint permanently unadmissible. Gracefully closed exact-prefix sessions can resume.",
+    "unrecoverable_modes": [
+      "SIGKILL or power loss after row flush but before session close",
+      "partial or corrupt completion/session bytes after power loss"
+    ]
+  },
+  "decode_inputs": {
+    "fields": [
+      "call",
+      "question",
+      "task_id",
+      "tools"
+    ],
+    "path": "evidence/external15/eval/decode_tasks.jsonl",
+    "regenerates_from_scoring_frame": true,
+    "sha256": "5d54abe381b0f8504853b89fc895df1d066e15dff93bc76375ef6114a6333b23",
+    "task_id_content_limitation": "task_id is not prompt content and there are no separate label/generator/item fields, but every current task_id embeds the source item id and generator in its identifier string; decode-input blindness is therefore imperfect",
+    "task_id_list_sha256": "9dab69404a1f9f75008987aefc7de63f70b5e4a0ed54746758ca344d2d7bb15b"
+  },
+  "execution_binding": {
+    "clean_tree_design": "decode output is written outside the repository and copied into evidence only after inference, so session start/end clean-tree flags are not made false by the artifact bytes themselves",
+    "loader_requirements": [
+      "llama-cpp-python 0.3.38",
+      "n_gpu_layers 0 CPU-only construction",
+      "exact niceness 10",
+      "one consistent host identity across sessions",
+      "one constant git HEAD across session endpoints",
+      "clean start and end git tree flags"
+    ],
+    "residual_self_attestation": "host, git, timestamp and resource fields are written by the decode harness; admission binds their consistency but cannot prove an operator did not forge them"
+  },
+  "frame": {
+    "eval": {
+      "dropped": {
+        "questions": {
+          "exact_v3_question_overlap": 1,
+          "question_not_one_user_turn": 48
+        },
+        "rows": {
+          "ast_decoder:decoder_failed": 1369,
+          "decode_differs_from_published_decode": 5,
+          "email_shaped_string": 94,
+          "multiple_function_checker:wrong_count": 146,
+          "result_is_not_calls": 57,
+          "row_on_excluded_question": 392,
+          "simple_function_checker:wrong_count": 11
+        }
+      },
+      "dropped_sha256": "2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad",
+      "generators_with_rows": [
+        "claude-haiku-4-5-20251001-FC",
+        "google_gemma-3-1b-it",
+        "google_gemma-3-4b-it",
+        "gpt-4.1-mini-2025-04-14-FC",
+        "meta-llama_Llama-3.1-8B-Instruct",
+        "meta-llama_Llama-3.2-3B-Instruct-FC",
+        "mistral-medium-2505-FC",
+        "tiiuae_Falcon3-3B-Instruct-FC"
+      ],
+      "items": 1248,
+      "items_sha256": "f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766",
+      "labels": {
+        "arg_mismatch": 1859,
+        "clean": 5984,
+        "schema_break": 168,
+        "wrong_tool": 403
+      },
+      "traces": 8414,
+      "traces_sha256": "b62127f9477cc943ebdbb53f235e4d26190a2cc39beaa89f728a3683037e0c87"
+    },
+    "prevalence": {
+      "clean_rows": 5984,
+      "failed_fraction_exact": [
+        1215,
+        4207
+      ],
+      "failed_rate": 0.288804374,
+      "failed_rows": 2430,
+      "rows": 8414,
+      "scaled_weight_clean": 1.422391253,
+      "scaled_weight_failed": 0.577608747,
+      "weighting": "a clean task carries 2*(1-p) and a failed task 2*p, where p is the marginal failed-call share of the whole admitted v4 frame"
+    }
+  },
+  "interval_level": 0.998077,
+  "label_source": "the BFCL leaderboard checker; not human-validated ground truth",
+  "minimum_detectable_difference_method": "normal approximation at power 0.8 over cluster-level paired differences",
+  "models": {},
+  "post_hoc_to": [
+    "1.0.0",
+    "1.1.0",
+    "1.2.0",
+    "1.3.0",
+    "1.4.0"
+  ],
+  "power_for_detectable_difference": 0.8,
+  "pre_result_deviations": [
+    "limited pre-freeze shape/parser inspection of individual upstream rows is recorded in docs/DECISIONS.md on 2026-12-06; protocol 1.5 is not a perfectly blind prospective replication",
+    "post-freeze non-inspection is procedural self-attestation; artifacts cannot independently prove what the operator viewed"
+  ],
+  "protocol": "1.5.0",
+  "published": {
+    "frame_failed_rate": 0.2888,
+    "frame_failed_rows": 2430,
+    "frame_rows": 8414,
+    "interval_level_percent": 99.81,
+    "sample_clusters": 268,
+    "sample_tasks": 536,
+    "tests": 26
+  },
+  "ratios": {
+    "ratio_0.2": {
+      "continuity_label": "enforce",
+      "fn_over_fp": 0.2
+    },
+    "ratio_0.5": {
+      "continuity_label": null,
+      "fn_over_fp": 0.5
+    },
+    "ratio_1": {
+      "continuity_label": null,
+      "fn_over_fp": 1.0
+    },
+    "ratio_2": {
+      "continuity_label": null,
+      "fn_over_fp": 2.0
+    },
+    "ratio_3": {
+      "continuity_label": null,
+      "fn_over_fp": 3.0
+    },
+    "ratio_5": {
+      "continuity_label": "audit",
+      "fn_over_fp": 5.0
+    }
+  },
+  "sample": {
+    "composition": {
+      "clusters": 268,
+      "complete_pairs": true,
+      "failed_slot_generators": {
+        "claude-haiku-4-5-20251001-FC": 11,
+        "google_gemma-3-1b-it": 32,
+        "google_gemma-3-4b-it": 39,
+        "gpt-4.1-mini-2025-04-14-FC": 42,
+        "meta-llama_Llama-3.1-8B-Instruct": 23,
+        "meta-llama_Llama-3.2-3B-Instruct-FC": 54,
+        "mistral-medium-2505-FC": 9,
+        "tiiuae_Falcon3-3B-Instruct-FC": 58
+      },
+      "passed_slot_generators": {
+        "claude-haiku-4-5-20251001-FC": 16,
+        "google_gemma-3-1b-it": 1,
+        "google_gemma-3-4b-it": 44,
+        "gpt-4.1-mini-2025-04-14-FC": 46,
+        "meta-llama_Llama-3.1-8B-Instruct": 29,
+        "meta-llama_Llama-3.2-3B-Instruct-FC": 59,
+        "mistral-medium-2505-FC": 13,
+        "tiiuae_Falcon3-3B-Instruct-FC": 60
+      },
+      "tasks": 536
+    },
+    "h16_primary": {
+      "clusters": 149,
+      "generator_covariance": "all primary pairs remain different-generator pairs; any licensed result is narrow operational checker-status discrimination, not unqualified semantic-reading evidence",
+      "rule": "same item_id and same question text inside each frozen pair",
+      "subset_sha256": "b8505301fe9ddb40f298aae33927e334a7a6b654842723403134973e2abf413e",
+      "tasks": 298
+    },
+    "labels": {
+      "arg_mismatch": 192,
+      "clean": 268,
+      "schema_break": 29,
+      "wrong_tool": 47
+    },
+    "selection": "all eligible clusters; generator-counterbalanced greedy pairs",
+    "task_list_sha256": "9dab69404a1f9f75008987aefc7de63f70b5e4a0ed54746758ca344d2d7bb15b",
+    "tasks": 536
+  },
+  "sign_flip_flips": 10000,
+  "sign_flip_seed": 15011,
+  "sources": {
+    "overlap_reference_v3": {
+      "commit": "1bb65c95e6dd49286eb427b308e6c91001e98ae9",
+      "license": "Apache-2.0",
+      "path": "berkeley-function-call-leaderboard/bfcl_eval/data",
+      "repo": "ShishirPatil/gorilla"
+    },
+    "questions_v4": {
+      "commit": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+      "license": "Apache-2.0",
+      "path": "berkeley-function-call-leaderboard/bfcl_eval/data",
+      "repo": "ShishirPatil/gorilla"
+    },
+    "results": {
+      "commit": "cadd76a8dc62984e7bf15ecaf358f070bae745cc",
+      "license": "Apache-2.0",
+      "path": "2025-12-16",
+      "repo": "HuanzhiMao/BFCL-Result"
+    }
+  },
+  "tests": {},
+  "tests_in_family": 26,
+  "unit": "inferred live-id scenario group merged across exact duplicate question texts; intervals resample whole matched cluster pairs",
+  "unmet": [
+    "model arm ext15_qwen14b_q4_p13: manifest.json and completions.jsonl are not both present",
+    "model arm ext15_qwen14b_q4_p14: manifest.json and completions.jsonl are not both present",
+    "registered human audit: cases.jsonl and labels.jsonl are not both present"
+  ]
+}

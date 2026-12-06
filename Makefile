@@ -4,7 +4,9 @@ export PYTHONPATH := $(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)
         baselines judge card posthoc mutants publish-dry stress stress-check \
         stress12 stress12-check stress12-decode stress12-sensitivity \
         stress12-sensitivity-check external13 external13-check external13-fetch \
-        external13-frame external13-decode external14 external14-check external14-decode external14-cases
+        external13-frame external13-decode external14 external14-check external14-decode external14-cases \
+        external15 external15-check external15-fetch external15-frame external15-decode external15-cases \
+        external15-tasks
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -50,6 +52,7 @@ validate: ## Exit condition.
 	$(MAKE) stress12-sensitivity-check
 	$(MAKE) external13-check
 	$(MAKE) external14-check
+	$(MAKE) external15-check
 
 baselines: ## Score the model-free arms. Check them against the committed card; write it only when no model-arm block would be lost.
 	uv run python -m proctor_eval.cli baselines
@@ -126,3 +129,28 @@ mutants: ## Apply one-line mutations in a scratch copy and list the ones the tes
 publish-dry: ## Stage the Hub cards. Uploads nothing.
 	uv run python scripts/publish_hf.py --dry-run --only dataset
 	uv run python scripts/publish_collection.py
+
+external15: ## Protocol 1.5. Rewrite EXTERNAL15_CARD.json from evidence/external15. Calls no model.
+	uv run python -m proctor_eval.external15 card
+
+external15-check: ## Protocol 1.5. Fail unless EXTERNAL15_CARD.json regenerates byte for byte.
+	uv run python -m proctor_eval.external15 check
+
+# SRC is a scratch folder outside the tree. The fetch is the one step that opens a socket.
+external15-fetch: ## Protocol 1.5. Download the pinned fresh-population files to SRC and check every hash.
+	uv run python scripts/external15_fetch.py --out $(SRC)
+
+external15-frame: ## Protocol 1.5. Rebuild evidence/external15/eval from SRC and fail on any difference.
+	uv run python -m proctor_forge.external15 --source $(SRC) --check
+
+external15-cases: ## Protocol 1.5. Write the blinded hand-audit cases after the frame is frozen.
+	uv run python -m proctor_eval.external15 write-cases
+
+external15-tasks: ## Protocol 1.5. Rewrite the labelless frozen decode task list from the scoring frame.
+	uv run python -m proctor_eval.external15 write-decode-tasks
+
+# ARM is a key of MODEL_ARMS in eval/proctor_eval/external15.py; GGUF is the pinned file on disk.
+# OUT must be outside the repository so inference can start and end with a clean git tree.
+external15-decode: ## Protocol 1.5. Decode one prompt arm on a CPU. Resumable. Needs ARM, GGUF and OUT.
+	uv run --with llama-cpp-python==0.3.38 python scripts/nice10_run.py \
+		scripts/external15_decode.py --gguf $(GGUF) --arm $(ARM) --threads 3 --out $(OUT)

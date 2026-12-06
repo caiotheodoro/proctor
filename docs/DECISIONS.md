@@ -456,6 +456,34 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 
 **Effort.** This correction used no model inference, no GPU, no paid API and no paid or human label.
 
+## 2026-12-06 — Protocol 1.5 frozen and its fresh frame is built before decode
+
+**Decision.** `docs/PRE-REGISTRATION-1.5.md` revision `1.5.0` was frozen in its own commit before the fresh frame was built, before any protocol-1.5 completion exists, and before any fresh arm outcome was scored. The frozen population is BFCL v4 `live_simple` and `live_multiple` at the pinned public commits, the bounded eight-generator continuity set, parseable single calls only, all eligible scenario/duplicate-text clusters, and generator-counterbalanced greedy pairs. The fetched input manifest is pinned in `evidence/external15/SOURCES.json`; the deterministic frame is committed under `evidence/external15/eval/`; `EXTERNAL15_CARD.json` is a pre-result card. No earlier protocol or card is amended.
+
+**Order of events.** The freeze commit contained the pre-registration only. Implementation, input fetch, frame construction and validation came after it. Aggregate frame/sample counts and the task-list hash may be printed in the pre-result card under the frozen protocol. No model inference was run, no model completion exists, and no per-row fresh outcome was inspected for design adaptation. Cheap comparator and pair-control outcomes are not computed by the card until at least one strictly bound model artifact exists; this is an implementation-side conservative ordering, not a change to any frozen estimand or hypothesis.
+
+**Implementation facts.** The pinned production frame differs from the excavation probe because the frozen narrow XML decoder is literal and because upstream structural exclusions are classified before local decode agreement. The exact frame, not the probe, is the population: 1,248 frame items, 8,414 admitted rows, 536 paired tasks in 268 clusters, task-list SHA-256 `9dab69404a1f9f75008987aefc7de63f70b5e4a0ed54746758ca344d2d7bb15b`. These are aggregate frame facts copied from `EXTERNAL15_CARD.json`, not model evidence.
+
+**Corrective scoring-relevant defects fixed in the same implementation.** A blocked judge now exits nonzero with a structured JSON error and a matching `BLOCKED.json`; a foreign intent in the oracle raises a deliberate `ValueError` instead of an incidental `KeyError`; stale protocol-1.4 completion/handoff text is corrected. These changes do not alter a frozen protocol, population, hypothesis, label, completion, or earlier card.
+
+**Open:** both protocol-1.5 model arms, the registered human audit, every H15/H16 test, and all cheap-arm outcome blocks. Trigger: the frozen frame remains byte-identical, p13 is fully decoded and strictly bound before p14 starts, both decode manifests exist, and the card regenerates.
+
+## 2026-12-06 — Protocol 1.5 deviation: limited pre-freeze row inspection is disclosed, not erased
+
+**Corrects:** the blanket knowledge statement in `docs/PRE-REGISTRATION-1.5.md` and the implementation entry above. The frozen file is not edited.
+
+**Deviation.** Before the protocol-1.5 freeze commit, the implementation agent opened a small number of pinned upstream rows directly to establish file shapes: the first `live_simple` question row, three possible-answer rows, five GPT result rows, two score rows including one detailed failure row, eight Falcon result strings, and ten `live_multiple` ids. Those inspections included individual request/call/checker content. They were shape and parser verification, not model evidence, loss scoring, hypothesis inspection, confusion analysis, sampling, or arm selection; nevertheless they make the frozen statement that no individual fresh completion or per-row outcome was inspected before freeze too broad as written.
+
+**Consequence.** Protocol 1.5 remains fresh with respect to proctor's prior analyzed model evidence, but it is not a perfectly blind prospective replication. The deviation is a limitation on every protocol-1.5 result. No population, generator, cluster, pair, prompt, arm, cost ratio, test, stopping rule, or exclusion was changed after the first post-freeze aggregate frame count was seen. Post-freeze parser debugging used aggregate counts and type/shape counters only.
+
+**Alternatives rejected.** Rewriting the local freeze commit before pushing and thereby hiding the inspection; abandoning an otherwise usable fresh population without saying why; treating the inspection as harmless because it was small. The deviation is recorded instead.
+
+## 2026-12-06 — Protocol 1.5 harness closure before first inference: session-log and dropped-frame bytes are bound too
+
+**Corrective implementation fact, still before any model inference.** The first harness draft already refused foreign files, hash mismatches, task-order mismatches and unlogged rows, but it did not compare `sessions.jsonl` byte-content semantically against the session objects embedded in `manifest.json`, and `frame_sha256` covered only `items.jsonl` and `traces.jsonl`. Those gaps were closed before the first inference: the strict loader now requires the session log to equal the manifest's session list, requires the manifest `n` and `split` fields to match the frozen row set, and binds all three frame artifacts. The dropped-exclusion artifact SHA-256 is `2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad`.
+
+This is a binding tightening, not a population, prompt, sampling, estimand, test, stopping-rule or outcome change. It is recorded because it is stricter than the first implementation entry's description.
+
 ## 2026-12-05 — Corrective, post hoc: hosted admission cannot inherit the p13 legacy waiver
 
 **Corrects:** the round-13 verification future-gate issue about the two disclosed p13 legacy session waivers. `docs/PRE-REGISTRATION-1.4.md` is not edited. No completion row, session row, label, comparator, estimand, hypothesis or registered verdict is changed.
@@ -485,3 +513,69 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 **Consequence.** `EXTERNAL14_CARD.json` is regenerated from the committed evidence. Its registered outcome is cost-profile dependent: across the eight H13 comparisons, two are supported, four reversed and two not separated; both H14 pair controls are supported. The direct-minus-rationale prompt comparison is descriptive, not multiplicity-corrected, and includes zero on both profiles. The p13 enforce second-reading disagreement and p14 enforce second-reading agreement are printed in the card rather than smoothed over. The direct prompt's four distinct completions are disclosed as a decoding-diversity limitation.
 
 **Effort.** Registered p14 inference effort is the closed-session figure above. Corrected hosted inference used 19689.0 CPU-seconds, 113332 prompt tokens and 8202 completion tokens for p13, and 19343.0 CPU-seconds, 95732 prompt tokens and 2633 completion tokens for p14, all at 0 USD and no GPU. Validation CPU effort is reported in the round report rather than as elapsed time. No paid API, no GPU, no paid label and no human label was used.
+
+## 2026-12-06 — Protocol 1.5 pre-inference amendment: H16's primary control is same-item only
+
+**Corrects:** round-15 verification blocker 2 before any protocol-1.5 inference or outcome. `docs/PRE-REGISTRATION-1.5.md` is not edited. This is a dated post-freeze amendment/deviation, and every affected future H16 table or claim carries it.
+
+**Decision.** H15 keeps the exact frozen 536-task generator-counterbalanced paired census in 268 clusters; it is not reduced. H16's primary semantic-reading control now uses only the frozen pairs in which the passed and failed rows have both the same `item_id` and the same question text. That primary analysis subset is 298 tasks in 149 clusters. The other 119 heterogeneous pairs remain inside H15. They may be reported only as descriptive, non-primary pair analyses; they cannot license the words that the reader reads the call.
+
+**Hashes.** The unchanged H15/decode task-id order SHA-256 is `9dab69404a1f9f75008987aefc7de63f70b5e4a0ed54746758ca344d2d7bb15b`. The pre-inference H16 primary subset order SHA-256 is `b8505301fe9ddb40f298aae33927e334a7a6b654842723403134973e2abf413e`. These are analysis-subset hashes, not a change to the frozen frame hashes.
+
+**Consequence.** H16 is less powerful and honestly narrower: it is a within-item semantic correctness control. Generator covariance remains partly intentional counterbalancing and cluster independence remains approximate; the amendment removes cross-request content confounding, not every limitation. No population, label, prompt, cost ratio, H15 estimand, stopping rule, completion or outcome is changed. No model inference has been run.
+
+## 2026-12-06 — Protocol 1.5 pre-inference binding correction: labelless decode input, clean-tree output, runtime and crash rule
+
+**Corrects:** round-15 verification blockers 3, 4 and 5 before any protocol-1.5 inference or outcome. `docs/PRE-REGISTRATION-1.5.md` is not edited.
+
+**Labelless input.** `evidence/external15/eval/decode_tasks.jsonl` is now the frozen decode input. It has 536 rows in the exact H15 task order, SHA-256 `5d54abe381b0f8504853b89fc895df1d066e15dff93bc76375ef6114a6333b23`, and each row has exactly `task_id`, `question`, `tools` and `call`. It has no label, generator, item id, cluster id or checker field. The decode harness reads that file for task content and does not open `items.jsonl`, `traces.jsonl`, `dropped.json` or `SOURCES.json`; labels remain in the separate scoring frame read only by scoring/admission code. Earlier broad wording that the protocol-1.5 harness “never reads a label” is corrected to this precise design. The historical protocol-1.3/1.4 harness wording is also corrected: those scripts put no label in a prompt but did parse label-bearing frames for selection/order.
+
+**Runtime and clean-tree binding.** The registered construction explicitly includes `n_gpu_layers=0`; `llama-cpp-python==0.3.38` is checked before import/use; niceness must be exactly 10. Because POSIX `nice -n 10` is an increment rather than an absolute value, the Makefile invokes `scripts/nice10_run.py`, which adjusts by the difference or fails closed when exact niceness is unattainable. The strict loader binds runtime version, CPU-only mode, every frozen decode parameter, one consistent host identity across sessions, one constant git HEAD across all session endpoints, clean start/end tree flags, and exact niceness. The p14 admission check additionally requires p13 and p14 registered sessions to share the same host identity and constant git HEAD. Because evidence written inside the repository would itself dirty the tree, inference output now must go to scratch outside the repository. Copying a finished artifact into `evidence/` is post-inference publication, not part of the inference interval. This is recorded provenance enforced by artifact admission; it is not proof against an operator deliberately falsifying self-written fields.
+
+**Crash and order rules.** The crash rule is explicitly fail-closed rather than a claim of perfect SIGKILL/power-loss recovery. A graceful interruption that reaches the harness `finally` block closes a session and can resume as an exact prefix. Rows outside closed session records are never deleted, rewritten, estimated or silently resumed over; they make the checkpoint permanently unadmissible with structured `unlogged_rows_fail_closed` accounting. A hard-kill/unlogged-row regression test binds that rule. The card admits p14 only when strict p13 admission succeeds and the first p14 session start is not before strict p13 completion as far as artifact timestamps show. Those timestamps are self-written, so ordering remains recorded provenance rather than independent wall-clock proof.
+
+**Consequence.** The implementation is stricter before inference. It still cannot prove operator non-inspection, prevent deliberate provenance forgery, or recover paid rows after every power-loss corruption mode. No model inference has been run and no outcome artifact exists.
+
+## 2026-12-06 — Protocol 1.5 pre-outcome clarification: cost continuity, planning units and prevalence transport
+
+**Corrects:** round-15 verification blocker 6 before any protocol-1.5 outcome. `docs/PRE-REGISTRATION-1.5.md` is not edited.
+
+**Decision.** Legacy `enforce` loss is `5*fp + 1*fn`. Protocol 1.5 ratio `r=0.2` loss is `1*fp + 0.2*fn`, exactly one-fifth of legacy enforce. The continuity is therefore proportionality up to the positive scale factor 5, not equality in numeric units. Enforce-like planning numbers inherited in legacy units must be divided by 5 before comparison with ratio-0.2 losses; power in effect-size units is unchanged because effects scale too. Audit ratio `r=5` is identical in scale to legacy audit.
+
+**Prevalence limitation.** The prevalence weights are marginal frame weights applied to the outcome-dependent matched-pair sample. They define the weighted matched-pair estimand only. They are not a transport correction to all admitted v4 rows and do not correct generator/category/failure-class mix or conditioning on clusters containing both pass and fail. Future cost-utility language must stay within that estimand unless a separate pre-outcome sensitivity analysis is registered.
+
+**Consequence.** `EXTERNAL15_CARD.json` carries this clarification in its machine-readable `cost_continuity` block. No hypothesis, ratio grid, weight, stopping rule, population, completion or outcome is changed. No model inference has been run.
+
+## 2026-12-06 — Protocol 1.5 provenance documentation correction before inference
+
+**Corrects:** round-15 verification blocker 7. `docs/PRE-REGISTRATION-1.5.md` is not edited.
+
+**Decision.** `NOTICE` now documents the BFCL v4 live question/result derivation, pinned commits, snapshot, transformation, exclusions, attribution and labelless decode-task derivation. `docs/REPRODUCTION.md` now gives exact external15 fetch/frame/check/decode commands and expected hashes. This is documentation only; no source bytes, frame bytes, population, completion, label, hypothesis or outcome changed. No model inference has been run.
+
+## 2026-12-06 — Protocol 1.5 pre-inference strictness correction: foreign artifacts, order resolution, decode-id wording and H16 meaning
+
+**Corrects:** corrective-1 verification blockers before any protocol-1.5 inference or outcome. `docs/PRE-REGISTRATION-1.5.md` is not edited.
+
+**Strict artifact boundary.** The manifest `decoding` object now rejects every key outside the registered decode parameters plus the two explicitly allowlisted descriptive metadata keys `prefix_cache` and `response_schema_sha256`. Arm folders reject foreign directories as well as foreign files. These are admission rules over self-written artifacts, not proof against deliberate operator forgery.
+
+**Order resolution.** Session ordering timestamps must be well-formed UTC second timestamps. Because resolution is one second and timestamps are self-written, p14 is admitted only when its first recorded session start is strictly after the last recorded p13 session end; equality is not sufficient. The decode-time predecessor gate uses the same fail-closed rule.
+
+**Decode-input wording.** `decode_tasks.jsonl` still has exactly `task_id`, `question`, `tools` and `call`, no separate label/generator/item/cluster/checker field, and the prompt does not render `task_id`. The prior wording is narrowed because every current `task_id` string embeds the source item id before the pipe and generator after it. Thus the file is labelless as fields and prompt content, but not information-free to the operator/harness. This limitation is carried in the card rather than hidden.
+
+**H16 meaning.** The primary same-item/same-question correction remains in force, but all 149 primary pairs are different-generator pairs. Any future license keyed by `reader_reads_call_claim_licensed` means only narrow operational discrimination of checker-passed from checker-failed calls within identical-request pairs beyond the enumerated surface baselines. It is not unqualified semantic-reading evidence, human-correctness evidence, or proof that the model understands the call in the ordinary causal sense.
+
+**Consequence.** No population, frame hash, prompt, cost ratio, hypothesis, stopping rule, completion or outcome is changed. No model inference has been run.
+
+## 2026-12-06 — Protocol 1.5 pre-inference evidence-boundary correction: shared strict admission, canonical timestamps, unambiguous JSON and filesystem types
+
+**Corrects:** corrective-2 verification blockers before any protocol-1.5 inference or outcome. `docs/PRE-REGISTRATION-1.5.md` is not edited.
+
+**Shared pre-inference boundary.** The p14 decode-time predecessor gate now calls the same label-free strict artifact validator used by scoring admission, rather than maintaining a weaker partial checklist. Before p14 inference it therefore rejects foreign decode keys, missing or wrong prompt/schema/model/frame/source/task bindings, manifest/session-log inconsistency, malformed session provenance, foreign files, foreign directories, symlinks, broken symlinks and nonregular filesystem entries. The arm-folder scan is recursive and type-explicit; only the three canonical root files `manifest.json`, `completions.jsonl` and `sessions.jsonl` may be regular non-symlink files. These remain bindings over self-written artifacts, not proof against deliberate operator forgery.
+
+**Unambiguous evidence parsing.** Manifest, session-log and completion JSON parsing rejects duplicate object keys at every nesting level through a strict object-pair hook. Admission no longer depends on JSON parser last-key-wins behavior. The two decoding metadata fields are constrained rather than arbitrary channels: `prefix_cache` must be exactly the fixed explanatory scalar written by the harness, and `response_schema_sha256` must be exactly the prompt arm's registered schema digest in both manifest and session provenance when present; the manifest must carry both metadata fields.
+
+**Canonical time order.** Every session `started_utc` and `ended_utc` must exactly match the fixed-width zero-padded UTC-second shape `YYYY-MM-DDTHH:MM:SSZ`; near misses that `strptime` would otherwise accept are malformed. All timestamps are parsed before endpoints are selected, and endpoints are chronological rather than lexicographic. A session may not end before it starts. A session containing tasks must end strictly after it starts at the one-second evidence resolution; an empty resume session may start and end in the same second. p14 remains admissible only when its first recorded session start is strictly after the last recorded p13 completion, with equality rejected. The pre-inference gate compares the current whole second on the same one-second resolution, so a microsecond fraction cannot turn equality into apparent ordering. Timestamps remain self-written provenance, not independent wall-clock proof.
+
+**H16 limitation carried with the license.** The generator/style covariance warning is now inside the machine-readable H16 license object itself: all 149 primary pairs are different-generator pairs. Any future license remains only narrow operational discrimination of checker-passed from checker-failed calls within identical-request same-item pairs beyond the enumerated surface baselines under the frozen sign-test/control rule. It is not human-validated correctness evidence, real-agent competence evidence, causal or unqualified semantic-reading evidence, or perfectly blind evidence. Decode-input blindness also remains imperfect because task identifiers embed source item id and generator even though identifiers are not prompt content.
+
+**Consequence.** This is a pre-result harness correction only. No frozen frame byte, population, prompt, label, cost ratio, hypothesis, stopping rule, completion or outcome is changed. No model inference has been run and no protocol-1.5 outcome artifact exists.
