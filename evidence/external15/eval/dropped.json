@@ -1,0 +1,15 @@
+{
+  "questions": {
+    "exact_v3_question_overlap": 1,
+    "question_not_one_user_turn": 48
+  },
+  "rows": {
+    "ast_decoder:decoder_failed": 1369,
+    "decode_differs_from_published_decode": 5,
+    "email_shaped_string": 94,
+    "multiple_function_checker:wrong_count": 146,
+    "result_is_not_calls": 57,
+    "row_on_excluded_question": 392,
+    "simple_function_checker:wrong_count": 11
+  }
+}

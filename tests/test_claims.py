@@ -43,7 +43,18 @@ EXT13_LEAD = "**Protocol 1.3, post hoc with respect to 1.0, 1.1 and 1.2.**"
 EXT13_ROW = "| Protocol 1.3, post hoc to 1.0, 1.1 and 1.2"
 EXT14_LEAD = "**Protocol 1.4, post hoc with respect to 1.0, 1.1, 1.2 and 1.3.**"
 EXT14_ROW = "| Protocol 1.4, post hoc to 1.0, 1.1, 1.2 and 1.3"
-LATER_LEADS = (SENS12_LEAD, SENS12_ROW, EXT13_LEAD, EXT13_ROW, EXT14_LEAD, EXT14_ROW)
+EXT15_LEAD = "**Protocol 1.5, pre-result.**"
+EXT15_ROW = "| Protocol 1.5, pre-result"
+LATER_LEADS = (
+    SENS12_LEAD,
+    SENS12_ROW,
+    EXT13_LEAD,
+    EXT13_ROW,
+    EXT14_LEAD,
+    EXT14_ROW,
+    EXT15_LEAD,
+    EXT15_ROW,
+)
 
 
 def split_readme(readme: str) -> tuple[str, str]:
@@ -1117,3 +1128,64 @@ def test_a_1_4_figure_cannot_vouch_for_an_earlier_sentence() -> None:
         split_readme_13(readme),
     ):
         assert EXT14_LEAD not in text and EXT14_ROW not in text
+
+
+def split_readme_15(readme: str) -> str:
+    return "\n".join(
+        line for line in readme.splitlines() if line.startswith((EXT15_LEAD, EXT15_ROW))
+    )
+
+
+def ext15_failures(passages: str, card: dict) -> list[str]:
+    flat = " ".join(passages.split())
+    failures = []
+    required_phrases = (
+        "pre-result",
+        "fresh to this repository's prior analyses",
+        "not proven absent from any model's training corpus",
+        "`evidence/external15/`",
+        "cost-ratio grid",
+        "strict evidence binding",
+        "`EXTERNAL15_CARD.json`",
+        "no model completion, human audit, hypothesis test, or cheap-arm outcome block exists",
+    )
+    for phrase in required_phrases:
+        if phrase not in flat:
+            failures.append(f"missing phrase: {phrase}")
+    if card["models"] or card["tests"] or card["comparators"] is not None:
+        failures.append("the pre-result README claim no longer matches the card")
+    if card["cheap_pair_controls"] is not None:
+        failures.append("cheap pair-control outcomes exist while the README says none do")
+    for arm in ("ext15_qwen14b_q4_p13", "ext15_qwen14b_q4_p14"):
+        if not any(f"model arm {arm}" in item for item in card["unmet"]):
+            failures.append(f"card no longer records {arm} as unmet")
+    if not any("registered human audit" in item for item in card["unmet"]):
+        failures.append("card no longer records the registered human audit as unmet")
+    plain = {"1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "4", "15"}
+    failures += [
+        f"{number} is a measurement in a pre-result protocol 1.5 passage"
+        for number in sorted(measurement_numbers(passages) - plain)
+    ]
+    return failures
+
+
+def test_protocol_1_5_passages_are_bound_to_their_pre_result_card() -> None:
+    passages = split_readme_15((ROOT / "README.md").read_text())
+    card = json.loads((ROOT / "EXTERNAL15_CARD.json").read_text())
+    assert passages.startswith(EXT15_LEAD) and EXT15_ROW in passages
+    assert "`docs/PRE-REGISTRATION-1.5.md`" in passages
+    assert ext15_failures(passages, card) == []
+
+
+def test_a_1_5_passage_cannot_vouch_for_an_earlier_sentence() -> None:
+    readme = (ROOT / "README.md").read_text()
+    rest, stress = split_readme(readme)
+    for text in (
+        rest,
+        stress,
+        split_readme_12(readme),
+        split_readme_sens12(readme),
+        split_readme_13(readme),
+        split_readme_14(readme),
+    ):
+        assert EXT15_LEAD not in text and EXT15_ROW not in text

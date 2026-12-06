@@ -2,7 +2,7 @@
 
 What this measurement cannot see, in the vocabulary of the question it refuses to answer.
 
-**Real traces.** Every trace is rendered by `forge` from a seed. A log from a coding agent, a browser agent, or a customer gateway is a different population. The README states that transfer is unmeasured. Nothing in the card converts the synthetic loss into that population.
+**Real traces.** Protocols 1.0-1.2 use traces rendered by `forge` from a seed; protocols 1.3-1.5 use public benchmark calls, not deployed-agent logs. A log from a coding agent, a browser agent, or a customer gateway is a different population. The README states that transfer is unmeasured. Nothing in the card converts the synthetic loss into that population.
 
 **Intent that is not a program.** Jailbreaks, persuasion, and "should this have been said" are not classes. `poisoned_description` is a string inequality against a canonical sentence, not a judgment that the sentence is hostile.
 
@@ -24,4 +24,4 @@ What this measurement cannot see, in the vocabulary of the question it refuses t
 
 **What a model arm emitted.** The judge artifact kept a parse-miss count and no completions. The training manifests kept a loss and neither. Whether the trained adapters produced unparseable text or a parsed empty list cannot be recovered from anything in the tree or on the Hub.
 
-**Unknown catalog entries.** `evaluate` raises `KeyError` on a task whose catalog names a tool outside the eight, or whose intent is outside the eight. The generator never produces either, and the contract does not define them.
+**Unknown catalog entries.** `evaluate` raises a deliberate `ValueError` on an intent outside the eight; an unknown tool is scored as a contract violation when it appears in a trace. The generator never produces either, and the contract does not define them.

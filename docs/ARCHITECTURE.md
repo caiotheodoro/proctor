@@ -115,6 +115,19 @@ The same third-party rows as protocol 1.3, a stronger pinned local reader, two p
 
 `evidence/external14/` has one writer per folder. `audit/` holds blinded cases and the deviation-labelled agent audit. `eval/<arm>/` holds raw completions, per-session resource logs and a manifest written only after all 200 rows exist. The card builder refuses a folder whose manifest, model pin or actual file hash, prompt hash, frame hash, frozen decode parameters, session provenance, effort arithmetic, session/row reconciliation, evidence role, task order or completion-file hash does not match. Registered evidence is the VM role at the frozen thread count; the hosted reproduction is a separate descriptive role at its own fixed thread count. `hosted_run_47540116665_unadmitted/` is a byte-preserved legacy archive of artifacts that predate those bindings; it is accounted for in the card but never loaded as a strict hosted reproduction or registered evidence.
 
+## Protocol 1.5
+
+A fresh BFCL v4 live population, frozen before decode. No earlier module imports these files, and they change no earlier card.
+
+| Path | Owns | May import |
+|---|---|---|
+| `forge/proctor_forge/external15.py` | the v4 live frame builder: pinned files in, `evidence/external15/eval` out; question/row exclusions, the narrow XML decode extension, inferred scenario/duplicate-text clusters | `forge`, standard library |
+| `scripts/external15_fetch.py` | downloads the files `evidence/external15/SOURCES.json` pins and refuses any byte/hash mismatch with a structured nonzero error | `forge`, `eval` |
+| `eval/proctor_eval/external15.py` | all-eligible-cluster pair selection, the cost-ratio sweep, cheap pair controls, H15/H16, strict artifact binding, `EXTERNAL15_CARD.json` | `schema`, `eval`, `baselines/judge` |
+| `scripts/external15_decode.py` | one exactly resumable CPU decode per prompt arm into `evidence/external15/eval/`; scores nothing, reads no label, and refuses p14 until p13 is strictly bound | `eval`, `baselines/judge`; needs `llama-cpp-python` |
+
+`evidence/external15/` has one writer per folder. `SOURCES.json` is the pin manifest. `evidence/external15/eval/items.jsonl`, `evidence/external15/eval/traces.jsonl` and `evidence/external15/eval/dropped.json` are the frozen frame. `eval/<arm>/` is reserved for raw completions, per-session resource logs and a manifest written only after every frozen task exists. The card loader admits no legacy or self-attested artifact: source manifest, frame hashes, task order, completion hash, model file hash, prompt/schema hashes, frozen decode parameters, evidence role, per-session host/git/resource provenance, exact session/row reconciliation and effort arithmetic all have to match. A foreign file in an arm folder or any unlogged completion row is a structured refusal. Until the first strictly bound model artifact exists the card is pre-result and does not compute cheap-arm outcome blocks.
+
 ### Scoring another arm on the 1.4 rows
 
 ```sh

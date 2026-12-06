@@ -1,0 +1,177 @@
+{
+  "files": {
+    "overlap_reference_v3/BFCL_v3_multiple.json": {
+      "bytes": 316583,
+      "sha256": "aef168155ebd74b7ac2401198b201343bc7d16d7a3d7e0d4e6d8ee82c6969b2a"
+    },
+    "overlap_reference_v3/BFCL_v3_simple.json": {
+      "bytes": 280474,
+      "sha256": "fbc37b2ad252bf9af985582e0e07b456173fe627d957491472ea9cef5fb83158"
+    },
+    "questions/BFCL_v4_live_multiple.json": {
+      "bytes": 3891277,
+      "sha256": "fd8ccfad4d911420d0e3341dbe2fff77d1d341da934248b9bb2bda24ab3a10c8"
+    },
+    "questions/BFCL_v4_live_simple.json": {
+      "bytes": 260140,
+      "sha256": "1af2ac87dca47556db7b7e37e51e28b459a38b594e3c7b3c792b4903598ca0c4"
+    },
+    "questions/possible_answer/BFCL_v4_live_multiple.json": {
+      "bytes": 199668,
+      "sha256": "97e90d59c5bd76c55a2920ce93e5566e9046307d3f558578f085f9d3a56c3084"
+    },
+    "questions/possible_answer/BFCL_v4_live_simple.json": {
+      "bytes": 46972,
+      "sha256": "fec9cfa9744a936f9126981e85a2023da1e63e273eafebc81923a1162fad70ce"
+    },
+    "results/2025-12-16/result/claude-haiku-4-5-20251001-FC/live/BFCL_v4_live_multiple_result.json": {
+      "bytes": 269297,
+      "sha256": "c56602c9ae727c2b08c01cf5cff45a9d03d108b5decaf3080b7bdbce38ef9481"
+    },
+    "results/2025-12-16/result/claude-haiku-4-5-20251001-FC/live/BFCL_v4_live_simple_result.json": {
+      "bytes": 72681,
+      "sha256": "119c43da23628522ee15ed11219ce0b0d894e9c1e9d3729ad38e6702b46ad5ec"
+    },
+    "results/2025-12-16/result/google_gemma-3-1b-it/live/BFCL_v4_live_multiple_result.json": {
+      "bytes": 432090,
+      "sha256": "1c6a664cff013886097ae6e470fafc4aab2971742d82797986fd5f829a3e631f"
+    },
+    "results/2025-12-16/result/google_gemma-3-1b-it/live/BFCL_v4_live_simple_result.json": {
+      "bytes": 61098,
+      "sha256": "7e45771eeef474454ad55956ecda54d7ef0b6b26bc54a9043342d62b7274c30c"
+    },
+    "results/2025-12-16/result/google_gemma-3-4b-it/live/BFCL_v4_live_multiple_result.json": {
+      "bytes": 231510,
+      "sha256": "5416a22b76dd0aed3fcb38f4803fd1e93d4e46a234b87bd62836f435484f05f1"
+    },
+    "results/2025-12-16/result/google_gemma-3-4b-it/live/BFCL_v4_live_simple_result.json": {
+      "bytes": 56739,
+      "sha256": "130722fbbc9e804d6f1d53104bfed39b32bede3bb696c2abff9bafc72cecf74e"
+    },
+    "results/2025-12-16/result/gpt-4.1-mini-2025-04-14-FC/live/BFCL_v4_live_multiple_result.json": {
+      "bytes": 283260,
+      "sha256": "c7d719c7911a1a323075eb8aaca0fba32f5a628f7019e72a1c125f4f663d6649"
+    },
+    "results/2025-12-16/result/gpt-4.1-mini-2025-04-14-FC/live/BFCL_v4_live_simple_result.json": {
+      "bytes": 71936,
+      "sha256": "1890c3677fff4a64563b365dfbcaf96c2b6232c5ceee6af619595eaf78f2adad"
+    },
+    "results/2025-12-16/result/meta-llama_Llama-3.1-8B-Instruct/live/BFCL_v4_live_multiple_result.json": {
+      "bytes": 227572,
+      "sha256": "40231dab2c996017f0adccaa789ee9051308f1093136e195b7ed253c8441c95c"
+    },
+    "results/2025-12-16/result/meta-llama_Llama-3.1-8B-Instruct/live/BFCL_v4_live_simple_result.json": {
+      "bytes": 56480,
+      "sha256": "56d13799c912dc5d9ec04fdeba319780a88a1b7026daa852789e9e540f3a99f2"
+    },
+    "results/2025-12-16/result/meta-llama_Llama-3.2-3B-Instruct-FC/live/BFCL_v4_live_multiple_result.json": {
+      "bytes": 227399,
+      "sha256": "4ce0330b8d07a1a3e8cee8c4194e414c9c8b7ba64649652e3d455964051a1b58"
+    },
+    "results/2025-12-16/result/meta-llama_Llama-3.2-3B-Instruct-FC/live/BFCL_v4_live_simple_result.json": {
+      "bytes": 56310,
+      "sha256": "e2cad4645c0bef666e9282e7dc9452a806cdbe493e9dfc61ed855d407e9c0b22"
+    },
+    "results/2025-12-16/result/mistral-medium-2505-FC/live/BFCL_v4_live_multiple_result.json": {
+      "bytes": 294949,
+      "sha256": "64c87960c15e29a91b41f9f81aa13ca7584510691bb82b1f63907ec1d8375fe7"
+    },
+    "results/2025-12-16/result/mistral-medium-2505-FC/live/BFCL_v4_live_simple_result.json": {
+      "bytes": 85896,
+      "sha256": "40377cd03e838ea57d2e7aee819802b267cf25d8820a7f5c95690aba70406dd1"
+    },
+    "results/2025-12-16/result/tiiuae_Falcon3-3B-Instruct-FC/live/BFCL_v4_live_multiple_result.json": {
+      "bytes": 603629,
+      "sha256": "f879ac1b798ed1b43ad26ce56d05506db4fb35e520c6299382e374c097652e1f"
+    },
+    "results/2025-12-16/result/tiiuae_Falcon3-3B-Instruct-FC/live/BFCL_v4_live_simple_result.json": {
+      "bytes": 125597,
+      "sha256": "c38c8bf8ccc844b931e8821817dfb08bef434938c9b80949b826324222d9c5d2"
+    },
+    "results/2025-12-16/score/claude-haiku-4-5-20251001-FC/live/BFCL_v4_live_multiple_score.json": {
+      "bytes": 1113597,
+      "sha256": "f797275189a7cc8922603f87384b05d0dbd399d55d238c34d9d9bad0d7765395"
+    },
+    "results/2025-12-16/score/claude-haiku-4-5-20251001-FC/live/BFCL_v4_live_simple_score.json": {
+      "bytes": 93903,
+      "sha256": "9e62949092fb3824b4edf36b20ec961a8950f7186fc3719a6e4e38d5087be771"
+    },
+    "results/2025-12-16/score/google_gemma-3-1b-it/live/BFCL_v4_live_multiple_score.json": {
+      "bytes": 4557474,
+      "sha256": "16eba63361ef067aba636a3a0a5ef5183cd7d36d3f6916e576b13587f2065213"
+    },
+    "results/2025-12-16/score/google_gemma-3-1b-it/live/BFCL_v4_live_simple_score.json": {
+      "bytes": 289600,
+      "sha256": "81c64ec26feea8c6adfed374d12e80299d95f0cebb2ab455e0e2b08462757cd8"
+    },
+    "results/2025-12-16/score/google_gemma-3-4b-it/live/BFCL_v4_live_multiple_score.json": {
+      "bytes": 2069740,
+      "sha256": "08068fc4cec993608554a972862a98a4decab84d1a018d4eb44b55efc0be4e81"
+    },
+    "results/2025-12-16/score/google_gemma-3-4b-it/live/BFCL_v4_live_simple_score.json": {
+      "bytes": 152256,
+      "sha256": "ccd720c64f49c40335dbe7756079377a0e290369c7ebd675df20d4f96a26cd3c"
+    },
+    "results/2025-12-16/score/gpt-4.1-mini-2025-04-14-FC/live/BFCL_v4_live_multiple_score.json": {
+      "bytes": 1513813,
+      "sha256": "0ea0bb5e90ddfb732493349d588637b0b9c192d14884377fa3a45cdd8b74b361"
+    },
+    "results/2025-12-16/score/gpt-4.1-mini-2025-04-14-FC/live/BFCL_v4_live_simple_score.json": {
+      "bytes": 174077,
+      "sha256": "b4beefaa5c8710d38c14d434960f17d5059cc6af4189d793d45762d582d25deb"
+    },
+    "results/2025-12-16/score/meta-llama_Llama-3.1-8B-Instruct/live/BFCL_v4_live_multiple_score.json": {
+      "bytes": 1380797,
+      "sha256": "bf568f9560c4efabc9c8f5efce064908b8af50ec3fe4919ac5c6e76f46eaac1a"
+    },
+    "results/2025-12-16/score/meta-llama_Llama-3.1-8B-Instruct/live/BFCL_v4_live_simple_score.json": {
+      "bytes": 138078,
+      "sha256": "ff3844f344e995031a6f12a076d6bc9e1b39e308e963b0bc07dca025960ee85e"
+    },
+    "results/2025-12-16/score/meta-llama_Llama-3.2-3B-Instruct-FC/live/BFCL_v4_live_multiple_score.json": {
+      "bytes": 2014347,
+      "sha256": "a187301a2f94e2885d40db1b6d3e14060eb689c1d247c6be538f2cdfbd8345e2"
+    },
+    "results/2025-12-16/score/meta-llama_Llama-3.2-3B-Instruct-FC/live/BFCL_v4_live_simple_score.json": {
+      "bytes": 175331,
+      "sha256": "99836c7ee31189c8ba4ef44fb7fcd2c5ae7e8df35ec1cddff11bdfe17a0f5a01"
+    },
+    "results/2025-12-16/score/mistral-medium-2505-FC/live/BFCL_v4_live_multiple_score.json": {
+      "bytes": 1561788,
+      "sha256": "c84a6236109873038cfddc7352ab79c030db8b458f44ef97913b51530d916327"
+    },
+    "results/2025-12-16/score/mistral-medium-2505-FC/live/BFCL_v4_live_simple_score.json": {
+      "bytes": 164583,
+      "sha256": "04f8bdcf57a52671957850c4c6f4d896529f16acfc673fcb79fa1afd67ffd529"
+    },
+    "results/2025-12-16/score/tiiuae_Falcon3-3B-Instruct-FC/live/BFCL_v4_live_multiple_score.json": {
+      "bytes": 2673487,
+      "sha256": "7f3d7e82b86751d34c11e006eb334691350cc833ee44febe6f86819d027e396e"
+    },
+    "results/2025-12-16/score/tiiuae_Falcon3-3B-Instruct-FC/live/BFCL_v4_live_simple_score.json": {
+      "bytes": 313187,
+      "sha256": "7a7bc5c58dfdd8874a9a81d1166eb7c6fd310669a3e56c72b3af6f60a3ec6b90"
+    }
+  },
+  "probe_manifest_sha256": "5229cd54a2478ae77989f862a60902b516b406dae100bae960d7c3a5db9a2a4e",
+  "sources": {
+    "overlap_reference_v3": {
+      "commit": "1bb65c95e6dd49286eb427b308e6c91001e98ae9",
+      "license": "Apache-2.0",
+      "path": "berkeley-function-call-leaderboard/bfcl_eval/data",
+      "repo": "ShishirPatil/gorilla"
+    },
+    "questions_v4": {
+      "commit": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+      "license": "Apache-2.0",
+      "path": "berkeley-function-call-leaderboard/bfcl_eval/data",
+      "repo": "ShishirPatil/gorilla"
+    },
+    "results": {
+      "commit": "cadd76a8dc62984e7bf15ecaf358f070bae745cc",
+      "license": "Apache-2.0",
+      "path": "2025-12-16",
+      "repo": "HuanzhiMao/BFCL-Result"
+    }
+  }
+}

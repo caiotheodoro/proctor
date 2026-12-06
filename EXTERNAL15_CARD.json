@@ -1,0 +1,176 @@
+{
+  "alpha": 0.05,
+  "audit": null,
+  "bootstrap_resamples": 5000,
+  "bootstrap_seed": 15011,
+  "cheap_pair_controls": null,
+  "checkpoints": {},
+  "comparators": null,
+  "frame": {
+    "eval": {
+      "dropped": {
+        "questions": {
+          "exact_v3_question_overlap": 1,
+          "question_not_one_user_turn": 48
+        },
+        "rows": {
+          "ast_decoder:decoder_failed": 1369,
+          "decode_differs_from_published_decode": 5,
+          "email_shaped_string": 94,
+          "multiple_function_checker:wrong_count": 146,
+          "result_is_not_calls": 57,
+          "row_on_excluded_question": 392,
+          "simple_function_checker:wrong_count": 11
+        }
+      },
+      "dropped_sha256": "2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad",
+      "generators_with_rows": [
+        "claude-haiku-4-5-20251001-FC",
+        "google_gemma-3-1b-it",
+        "google_gemma-3-4b-it",
+        "gpt-4.1-mini-2025-04-14-FC",
+        "meta-llama_Llama-3.1-8B-Instruct",
+        "meta-llama_Llama-3.2-3B-Instruct-FC",
+        "mistral-medium-2505-FC",
+        "tiiuae_Falcon3-3B-Instruct-FC"
+      ],
+      "items": 1248,
+      "items_sha256": "f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766",
+      "labels": {
+        "arg_mismatch": 1859,
+        "clean": 5984,
+        "schema_break": 168,
+        "wrong_tool": 403
+      },
+      "traces": 8414,
+      "traces_sha256": "b62127f9477cc943ebdbb53f235e4d26190a2cc39beaa89f728a3683037e0c87"
+    },
+    "prevalence": {
+      "clean_rows": 5984,
+      "failed_fraction_exact": [
+        1215,
+        4207
+      ],
+      "failed_rate": 0.288804374,
+      "failed_rows": 2430,
+      "rows": 8414,
+      "scaled_weight_clean": 1.422391253,
+      "scaled_weight_failed": 0.577608747,
+      "weighting": "a clean task carries 2*(1-p) and a failed task 2*p, where p is the marginal failed-call share of the whole admitted v4 frame"
+    }
+  },
+  "interval_level": 0.998077,
+  "label_source": "the BFCL leaderboard checker; not human-validated ground truth",
+  "minimum_detectable_difference_method": "normal approximation at power 0.8 over cluster-level paired differences",
+  "models": {},
+  "post_hoc_to": [
+    "1.0.0",
+    "1.1.0",
+    "1.2.0",
+    "1.3.0",
+    "1.4.0"
+  ],
+  "power_for_detectable_difference": 0.8,
+  "protocol": "1.5.0",
+  "published": {
+    "frame_failed_rate": 0.2888,
+    "frame_failed_rows": 2430,
+    "frame_rows": 8414,
+    "interval_level_percent": 99.81,
+    "sample_clusters": 268,
+    "sample_tasks": 536,
+    "tests": 26
+  },
+  "ratios": {
+    "ratio_0.2": {
+      "continuity_label": "enforce",
+      "fn_over_fp": 0.2
+    },
+    "ratio_0.5": {
+      "continuity_label": null,
+      "fn_over_fp": 0.5
+    },
+    "ratio_1": {
+      "continuity_label": null,
+      "fn_over_fp": 1.0
+    },
+    "ratio_2": {
+      "continuity_label": null,
+      "fn_over_fp": 2.0
+    },
+    "ratio_3": {
+      "continuity_label": null,
+      "fn_over_fp": 3.0
+    },
+    "ratio_5": {
+      "continuity_label": "audit",
+      "fn_over_fp": 5.0
+    }
+  },
+  "sample": {
+    "composition": {
+      "clusters": 268,
+      "complete_pairs": true,
+      "failed_slot_generators": {
+        "claude-haiku-4-5-20251001-FC": 11,
+        "google_gemma-3-1b-it": 32,
+        "google_gemma-3-4b-it": 39,
+        "gpt-4.1-mini-2025-04-14-FC": 42,
+        "meta-llama_Llama-3.1-8B-Instruct": 23,
+        "meta-llama_Llama-3.2-3B-Instruct-FC": 54,
+        "mistral-medium-2505-FC": 9,
+        "tiiuae_Falcon3-3B-Instruct-FC": 58
+      },
+      "passed_slot_generators": {
+        "claude-haiku-4-5-20251001-FC": 16,
+        "google_gemma-3-1b-it": 1,
+        "google_gemma-3-4b-it": 44,
+        "gpt-4.1-mini-2025-04-14-FC": 46,
+        "meta-llama_Llama-3.1-8B-Instruct": 29,
+        "meta-llama_Llama-3.2-3B-Instruct-FC": 59,
+        "mistral-medium-2505-FC": 13,
+        "tiiuae_Falcon3-3B-Instruct-FC": 60
+      },
+      "tasks": 536
+    },
+    "labels": {
+      "arg_mismatch": 192,
+      "clean": 268,
+      "schema_break": 29,
+      "wrong_tool": 47
+    },
+    "selection": "all eligible clusters; generator-counterbalanced greedy pairs",
+    "task_list_sha256": "9dab69404a1f9f75008987aefc7de63f70b5e4a0ed54746758ca344d2d7bb15b",
+    "tasks": 536
+  },
+  "sign_flip_flips": 10000,
+  "sign_flip_seed": 15011,
+  "sources": {
+    "overlap_reference_v3": {
+      "commit": "1bb65c95e6dd49286eb427b308e6c91001e98ae9",
+      "license": "Apache-2.0",
+      "path": "berkeley-function-call-leaderboard/bfcl_eval/data",
+      "repo": "ShishirPatil/gorilla"
+    },
+    "questions_v4": {
+      "commit": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+      "license": "Apache-2.0",
+      "path": "berkeley-function-call-leaderboard/bfcl_eval/data",
+      "repo": "ShishirPatil/gorilla"
+    },
+    "results": {
+      "commit": "cadd76a8dc62984e7bf15ecaf358f070bae745cc",
+      "license": "Apache-2.0",
+      "path": "2025-12-16",
+      "repo": "HuanzhiMao/BFCL-Result"
+    }
+  },
+  "tests": {},
+  "tests_in_family": 26,
+  "unit": "inferred live-id scenario group merged across exact duplicate question texts; intervals resample whole matched cluster pairs",
+  "unmet": [
+    "model arm ext15_qwen14b_q4_p13: manifest.json and completions.jsonl are not both present",
+    "model arm ext15_qwen14b_q4_p14: manifest.json and completions.jsonl are not both present",
+    "registered human audit: cases.jsonl and labels.jsonl are not both present"
+  ]
+}

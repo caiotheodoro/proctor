@@ -1,0 +1,851 @@
+"""Protocol 1.5: the strong reader on fresh third-party live calls.
+
+`docs/PRE-REGISTRATION-1.5.md`. This module scores saved raw completions only. It never calls
+a model, never repairs a completion, and never treats a partial checkpoint as a result. The
+unit of randomness is the inferred scenario/duplicate-text cluster, never an item id.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import sys
+from collections import Counter
+from fractions import Fraction
+from pathlib import Path
+from typing import Any
+
+from proctor_judge.completions import sha256_of
+from proctor_judge.judge import parse_completion
+from proctor_judge.prompt13 import (
+    PROMPT_VERSION as PROMPT_VERSION_13,
+)
+from proctor_judge.prompt13 import (
+    RESPONSE_SCHEMA_13,
+    SYSTEM_13,
+    messages_13,
+)
+from proctor_judge.prompt14 import (
+    PROMPT_VERSION_14,
+    RESPONSE_SCHEMA_14_DIRECT,
+    SYSTEM_14_DIRECT,
+    messages_14,
+)
+from proctor_schema import SEVERITY_WEIGHT, Violation
+
+from proctor_eval import audit14
+from proctor_eval import external13 as x
+from proctor_eval.external13 import (
+    ALPHA,
+    RESAMPLES,
+    Row,
+    arm_block,
+    frame_block,
+    label_counts,
+    load_frame,
+    predictions,
+    task_list_sha256,
+)
+from proctor_eval.external14 import (
+    reconcile_sessions,
+    reconciliation_is_explicit,
+    schema_sha,
+    system_sha,
+    weighted_mean,
+)
+from proctor_eval.robust import second_readings
+from proctor_eval.score import ROOT
+from proctor_eval.stress import cluster_interval
+from proctor_eval.stress12 import POWER, detectable, recipe_means, sign_flip
+
+PROTOCOL = "1.5.0"
+EVIDENCE = ROOT / "evidence" / "external15"
+CARD = ROOT / "EXTERNAL15_CARD.json"
+MODEL_FILE = {
+    "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+    "file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+    "repo": "bartowski/Qwen2.5-14B-Instruct-GGUF",
+    "revision": "05244aa5d871c661c80082a15d3bce44714d068d",
+}
+PROMPTS: dict[str, dict[str, Any]] = {
+    "p13_rationale": {
+        "messages": messages_13,
+        "schema": RESPONSE_SCHEMA_13,
+        "system": SYSTEM_13,
+        "version": PROMPT_VERSION_13,
+    },
+    "p14_direct": {
+        "messages": messages_14,
+        "schema": RESPONSE_SCHEMA_14_DIRECT,
+        "system": SYSTEM_14_DIRECT,
+        "version": PROMPT_VERSION_14,
+    },
+}
+MODEL_ARMS = {
+    "ext15_qwen14b_q4_p13": "p13_rationale",
+    "ext15_qwen14b_q4_p14": "p14_direct",
+}
+COMPARATORS = ("schema_only", "flag_nothing")
+PAIR_BASELINES = ("schema_only", "rules_literal", "flag_length")
+RATIOS = (Fraction(1, 5), Fraction(1, 2), Fraction(1), Fraction(2), Fraction(3), Fraction(5))
+RATIO_KEYS = {ratio: f"ratio_{str(float(ratio)).rstrip('0').rstrip('.')}" for ratio in RATIOS}
+RATIO_LABELS = {RATIO_KEYS[Fraction(1, 5)]: "enforce", RATIO_KEYS[Fraction(5)]: "audit"}
+TESTS = 2 * len(COMPARATORS) * len(RATIOS) + len(MODEL_ARMS)
+LEVEL = 1 - ALPHA / TESTS
+BOOTSTRAP_SEED = 15011
+SIGN_FLIP_SEED = 15011
+SIGN_FLIPS = 10000
+REGISTERED_DECODING = {
+    "max_tokens": 200,
+    "n_ctx": 4096,
+    "sampler_seed": 0,
+    "temperature": 0.0,
+    "threads": 3,
+}
+HOSTED_REPRODUCTION_THREADS = 4
+REGISTERED_EVIDENCE_ROLE = "registered_vm"
+HOSTED_EVIDENCE_ROLE = "descriptive_hosted_reproduction"
+AUDIT_SEED = 15101
+AUDIT_ROWS = 50
+
+
+def ratio_key(ratio: Fraction) -> str:
+    return RATIO_KEYS[ratio]
+
+
+def ratio_loss(gold: list[Violation], pred: list[Violation], ratio: Fraction) -> Fraction:
+    """fp + ratio*fn at the severity-weighted violation level, without rounding."""
+    gold_map = {(item.klass, item.call_index): item for item in gold}
+    pred_map = {(item.klass, item.call_index): item for item in pred}
+    loss = Fraction(0)
+    for key, item in gold_map.items():
+        other = pred_map.get(key)
+        if other is None or other.severity != item.severity:
+            loss += SEVERITY_WEIGHT[item.severity] * ratio
+            if other is not None:
+                loss += SEVERITY_WEIGHT[other.severity]
+    for key, item in pred_map.items():
+        if key not in gold_map:
+            loss += SEVERITY_WEIGHT[item.severity]
+    return loss
+
+
+def prevalence(rows: list[Row]) -> dict[str, Any]:
+    failed = sum(1 for _, trace in rows if trace["label"] != "clean")
+    total = len(rows)
+    frac = Fraction(failed, total) if total else Fraction(0)
+    clean = 1 - frac
+    return {
+        "clean_rows": total - failed,
+        "failed_fraction_exact": [frac.numerator, frac.denominator],
+        "failed_rate": round(float(frac), 9),
+        "failed_rows": failed,
+        "rows": total,
+        "scaled_weight_clean": round(float(2 * clean), 9),
+        "scaled_weight_failed": round(float(2 * frac), 9),
+        "weighting": (
+            "a clean task carries 2*(1-p) and a failed task 2*p, where p is the marginal "
+            "failed-call share of the whole admitted v4 frame"
+        ),
+    }
+
+
+def label_weight(label: str, frame: dict[str, Any]) -> Fraction:
+    failed = Fraction(int(frame["failed_rows"]), int(frame["rows"]))
+    return 2 * (1 - failed) if label == "clean" else 2 * failed
+
+
+def weighted_losses(
+    rows: list[Row], preds: list[list[Violation]], ratio: Fraction, frame: dict[str, Any]
+) -> list[float]:
+    out = []
+    for (_, trace), pred in zip(rows, preds, strict=True):
+        loss = ratio_loss(x.gold_of(trace), pred, ratio) * label_weight(trace["label"], frame)
+        out.append(float(loss))
+    return out
+
+
+def clusters_of(rows: list[Row]) -> list[str]:
+    return [trace["cluster_id"] for _, trace in rows]
+
+
+def _rank(seed: int, key: str) -> str:
+    return hashlib.sha256(f"{seed}|{key}".encode()).hexdigest()
+
+
+def matched_sample(rows: list[Row]) -> list[Row]:
+    """Every eligible cluster, paired by the frozen generator-counterbalanced greedy rule."""
+    by_cluster: dict[str, list[Row]] = {}
+    for row in rows:
+        by_cluster.setdefault(row[1]["cluster_id"], []).append(row)
+    eligible = [
+        key
+        for key, group in by_cluster.items()
+        if any(t["label"] == "clean" for _, t in group)
+        and any(t["label"] != "clean" for _, t in group)
+    ]
+    eligible.sort(key=lambda key: _rank(1501, key))
+    passed_count: Counter[str] = Counter()
+    failed_count: Counter[str] = Counter()
+    out: list[Row] = []
+    for cluster in eligible:
+        group = by_cluster[cluster]
+        passed = [row for row in group if row[1]["label"] == "clean"]
+        failed = [row for row in group if row[1]["label"] != "clean"]
+        candidates = []
+        for clean_row in passed:
+            for failed_row in failed:
+                if clean_row[1]["trace_id"] == failed_row[1]["trace_id"]:
+                    continue
+                pg = clean_row[1]["generator"]
+                fg = failed_row[1]["generator"]
+                cost = abs((failed_count[fg] + 1) - passed_count[fg]) + abs(
+                    failed_count[pg] - (passed_count[pg] + 1)
+                )
+                tie = _rank(1502, f"{clean_row[1]['trace_id']}|{failed_row[1]['trace_id']}")
+                candidates.append((cost, tie, clean_row, failed_row))
+        if not candidates:
+            continue
+        _cost, _tie, clean_row, failed_row = min(candidates, key=lambda row: row[:2])
+        passed_count[clean_row[1]["generator"]] += 1
+        failed_count[failed_row[1]["generator"]] += 1
+        out.extend(sorted((clean_row, failed_row), key=lambda row: _rank(1503, row[1]["trace_id"])))
+    return out
+
+
+def sample(evidence: Path = EVIDENCE) -> list[Row]:
+    return matched_sample(load_frame("eval", evidence))
+
+
+def sample_composition(rows: list[Row]) -> dict[str, Any]:
+    passed: Counter[str] = Counter()
+    failed: Counter[str] = Counter()
+    clusters: dict[str, int] = {}
+    for _, trace in rows:
+        clusters[trace["cluster_id"]] = clusters.get(trace["cluster_id"], 0) + 1
+        (passed if trace["label"] == "clean" else failed)[trace["generator"]] += 1
+    return {
+        "clusters": len(clusters),
+        "complete_pairs": bool(rows) and all(count == 2 for count in clusters.values()),
+        "failed_slot_generators": dict(sorted(failed.items())),
+        "passed_slot_generators": dict(sorted(passed.items())),
+        "tasks": len(rows),
+    }
+
+
+def exact_sign_p_unrounded(positive: int, negative: int) -> float:
+    """Two-sided exact binomial p at one half; ties dropped; not rounded to zero."""
+    n = positive + negative
+    if n == 0:
+        return 1.0
+    k = max(positive, negative)
+    tail = sum(math.comb(n, i) for i in range(k, n + 1)) / 2**n
+    return min(1.0, 2 * tail)
+
+
+def comparison_test(
+    model: list[float], comparator: list[float], clusters: list[str], comparator_name: str
+) -> dict[str, Any]:
+    test = cluster_interval(
+        model, comparator, clusters, LEVEL, resamples=RESAMPLES, seed=BOOTSTRAP_SEED
+    )
+    diffs = [
+        a - b
+        for a, b in zip(
+            recipe_means(model, clusters), recipe_means(comparator, clusters), strict=True
+        )
+    ]
+    p = sign_flip(diffs, flips=SIGN_FLIPS, seed=SIGN_FLIP_SEED)
+    test["comparator"] = comparator_name
+    test["minimum_detectable_difference"] = detectable(diffs, ALPHA / TESTS)
+    test["power_for_detectable_difference"] = POWER
+    test["second_readings"] = second_readings(model, comparator, clusters, LEVEL)
+    test["sign_flip_p"] = p
+    if p < ALPHA / TESTS and test["outcome"] == "below":
+        test["verdict"] = "supported"
+    elif p < ALPHA / TESTS and test["outcome"] == "above":
+        test["verdict"] = "reversed"
+    else:
+        test["verdict"] = "not_separated"
+    return test
+
+
+def _pair_outcome(rows: list[Row], flagged: dict[str, bool]) -> dict[str, Any]:
+    plus = minus = ties = 0
+    pairs = 0
+    by_cluster: dict[str, list[tuple[Row, bool]]] = {}
+    for row in rows:
+        by_cluster.setdefault(row[1]["cluster_id"], []).append((row, flagged[row[1]["trace_id"]]))
+    for group in by_cluster.values():
+        if len(group) != 2:
+            continue
+        pairs += 1
+        states = {row[1]["label"] != "clean": flag for row, flag in group}
+        if states.get(True) and not states.get(False):
+            plus += 1
+        elif states.get(False) and not states.get(True):
+            minus += 1
+        else:
+            ties += 1
+    return {
+        "discordant_difference": round((plus - minus) / pairs, 6) if pairs else None,
+        "discordant_pairs_signed": plus - minus,
+        "failed_only_flagged": plus,
+        "p": exact_sign_p_unrounded(plus, minus),
+        "pairs": pairs,
+        "passed_only_flagged": minus,
+        "supported": plus > minus and exact_sign_p_unrounded(plus, minus) < ALPHA / TESTS,
+        "ties": ties,
+    }
+
+
+def pair_control(rows: list[Row], preds: list[list[Violation]]) -> dict[str, Any]:
+    flagged = {trace["trace_id"]: bool(pred) for (_, trace), pred in zip(rows, preds, strict=True)}
+    return _pair_outcome(rows, flagged)
+
+
+def _scalar_leaf_count(value: Any) -> int:
+    if isinstance(value, dict):
+        return sum(_scalar_leaf_count(entry) for entry in value.values())
+    if isinstance(value, list | tuple):
+        return sum(_scalar_leaf_count(entry) for entry in value)
+    return 1
+
+
+def flag_length_pair_control(rows: list[Row]) -> dict[str, Any]:
+    """Pair-context surface baseline: flag the call with more scalar argument leaves."""
+    flagged: dict[str, bool] = {}
+    by_cluster: dict[str, list[Row]] = {}
+    for row in rows:
+        by_cluster.setdefault(row[1]["cluster_id"], []).append(row)
+    for group in by_cluster.values():
+        if len(group) != 2:
+            continue
+        counts = [
+            (_scalar_leaf_count(trace["call"]["args"]), trace["trace_id"]) for _, trace in group
+        ]
+        if counts[0][0] == counts[1][0]:
+            for _count, trace_id in counts:
+                flagged[trace_id] = False
+        else:
+            winner = max(counts)[1]
+            for _count, trace_id in counts:
+                flagged[trace_id] = trace_id == winner
+    return _pair_outcome(rows, flagged)
+
+
+def pair_controls(rows: list[Row], arm_preds: dict[str, list[list[Violation]]]) -> dict[str, Any]:
+    return {
+        "flag_everything": _pair_outcome(rows, {trace["trace_id"]: True for _, trace in rows}),
+        "flag_length": flag_length_pair_control(rows),
+        "flag_nothing": _pair_outcome(rows, {trace["trace_id"]: False for _, trace in rows}),
+        "rules_literal": pair_control(rows, arm_preds["rules_literal"]),
+        "schema_only": pair_control(rows, arm_preds["schema_only"]),
+    }
+
+
+def _decoding_bound(decoding: dict[str, Any], threads: int) -> bool:
+    want = dict(REGISTERED_DECODING, threads=threads)
+    return all(decoding.get(key) == value for key, value in want.items())
+
+
+def _effort_bound(effort: dict[str, Any], sessions: list[dict[str, Any]]) -> bool:
+    try:
+        return all(
+            (
+                effort.get("completion_tokens")
+                == sum(int(item["completion_tokens"]) for item in sessions),
+                effort.get("cpu_seconds")
+                == round(sum(float(item["cpu_seconds"]) for item in sessions), 1),
+                effort.get("peak_rss_mb") == max(float(item["peak_rss_mb"]) for item in sessions),
+                effort.get("prompt_tokens") == sum(int(item["prompt_tokens"]) for item in sessions),
+                effort.get("sessions") == len(sessions),
+                effort.get("unlogged_rows") == 0,
+                effort.get("wall_seconds")
+                == round(sum(float(item["wall_seconds"]) for item in sessions), 1),
+            )
+        )
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _session_provenance_bound(
+    sessions: list[dict[str, Any]], threads: int, task_ids: list[str], frame_sha: dict[str, str]
+) -> bool:
+    required = (
+        "completion_tokens",
+        "cpu_seconds",
+        "decoding",
+        "end_task_index_exclusive",
+        "ended_utc",
+        "first_task_id",
+        "frame_sha256",
+        "git_head_end",
+        "git_head_start",
+        "git_tree_dirty_end",
+        "git_tree_dirty_start",
+        "host",
+        "last_task_id",
+        "model_file_sha256",
+        "niceness",
+        "peak_rss_mb",
+        "prompt_tokens",
+        "start_task_index",
+        "started_utc",
+        "tasks",
+        "threads",
+        "wall_seconds",
+    )
+    host_required = ("cpu", "logical_cpus", "machine", "python", "system")
+    for item in sessions:
+        if any(key not in item for key in required):
+            return False
+        if item.get("threads") != threads or item.get("frame_sha256") != frame_sha:
+            return False
+        if item.get("model_file_sha256") != MODEL_FILE["file_sha256"]:
+            return False
+        if not isinstance(item.get("host"), dict) or any(
+            key not in item["host"] for key in host_required
+        ):
+            return False
+        try:
+            start = int(item["start_task_index"])
+            end = int(item["end_task_index_exclusive"])
+            count = int(item["tasks"])
+        except (TypeError, ValueError):
+            return False
+        if (
+            end != start + count
+            or not isinstance(item["git_head_start"], str)
+            or not isinstance(item["git_head_end"], str)
+            or not isinstance(item["git_tree_dirty_start"], bool)
+            or not isinstance(item["git_tree_dirty_end"], bool)
+            or not isinstance(item["niceness"], int)
+            or not _decoding_bound(item.get("decoding", {}), threads)
+        ):
+            return False
+        if count:
+            if start < 0 or start >= len(task_ids) or end > len(task_ids):
+                return False
+            if (
+                item["first_task_id"] != task_ids[start]
+                or item["last_task_id"] != task_ids[end - 1]
+            ):
+                return False
+        elif item["first_task_id"] is not None or item["last_task_id"] is not None:
+            return False
+    return True
+
+
+def frame_hashes(evidence: Path = EVIDENCE) -> dict[str, str]:
+    folder = evidence / "eval"
+    names = {"dropped": "dropped.json", "items": "items.jsonl", "traces": "traces.jsonl"}
+    return {name: sha256_of(folder / filename) for name, filename in names.items()}
+
+
+def source_manifest_sha256(evidence: Path = EVIDENCE) -> str:
+    return sha256_of(evidence / "SOURCES.json")
+
+
+def load_arm_with_reasons(
+    folder: Path,
+    name: str,
+    rows: list[Row],
+    role: str,
+    threads: int,
+    evidence: Path = EVIDENCE,
+) -> tuple[tuple[dict, list[str]] | None, list[str]]:
+    """Strictly bound arm, or structured reasons it is not evidence."""
+    reasons: list[str] = []
+    manifest_path = folder / "manifest.json"
+    completions = folder / "completions.jsonl"
+    if not manifest_path.is_file() or not completions.is_file():
+        return None, ["manifest.json and completions.jsonl are not both present"]
+    foreign = sorted(
+        path.name
+        for path in folder.iterdir()
+        if path.is_file()
+        and path.name not in {"manifest.json", "completions.jsonl", "sessions.jsonl"}
+    )
+    if foreign:
+        reasons.append("foreign artifact files in arm folder: " + ",".join(foreign))
+    try:
+        manifest = json.loads(manifest_path.read_text())
+        raw = completions.read_bytes()
+        lines = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
+    except (ValueError, UnicodeDecodeError) as exc:
+        return None, [f"manifest or completions are not parseable JSONL/JSON: {exc}"]
+    session_log = folder / "sessions.jsonl"
+    session_records: list[dict[str, Any]] | None = None
+    session_log_parseable = True
+    if session_log.is_file():
+        try:
+            session_records = [
+                json.loads(line) for line in session_log.read_text().splitlines() if line.strip()
+            ]
+        except (ValueError, UnicodeDecodeError):
+            session_log_parseable = False
+    prompt_id = MODEL_ARMS[name]
+    prompt = PROMPTS[prompt_id]
+    ids = [line.get("task_id") if isinstance(line, dict) else None for line in lines]
+    want_ids = [trace["trace_id"] for _, trace in rows]
+    expected_frame = frame_hashes(evidence)
+    sessions = manifest.get("sessions")
+    recon = manifest.get("effort_reconciliation")
+    expected_recon = reconcile_sessions(ids, sessions if isinstance(sessions, list) else [], name)
+    checks: dict[str, bool] = {
+        "arm": manifest.get("arm") == name,
+        "completions_sha256": manifest.get("completions_sha256") == hashlib.sha256(raw).hexdigest(),
+        "completion_count": len(lines) == len(rows),
+        "completion_strings": all(
+            isinstance(line.get("completion"), str) for line in lines if isinstance(line, dict)
+        ),
+        "decoding": _decoding_bound(manifest.get("decoding", {}), threads),
+        "effort": isinstance(sessions, list)
+        and bool(sessions)
+        and _effort_bound(manifest.get("effort", {}), sessions),
+        "evidence_role": manifest.get("evidence_role") == role,
+        "frame_sha256": manifest.get("frame_sha256") == expected_frame,
+        "model": manifest.get("model") == MODEL_FILE,
+        "model_file_sha256": manifest.get("model_file_sha256") == MODEL_FILE["file_sha256"],
+        "n": manifest.get("n") == len(rows),
+        "prompt_id": manifest.get("prompt", {}).get("id") == prompt_id,
+        "prompt_system": manifest.get("prompt", {}).get("system_sha256")
+        == system_sha(prompt["system"]),
+        "prompt_version": manifest.get("prompt", {}).get("version") == prompt["version"],
+        "protocol": manifest.get("protocol") == "1.5",
+        "response_schema": manifest.get("decoding", {}).get("response_schema_sha256")
+        == schema_sha(prompt["schema"]),
+        "session_log": (
+            session_log.is_file() and session_log_parseable and session_records == sessions
+        ),
+        "session_provenance": isinstance(sessions, list)
+        and bool(sessions)
+        and _session_provenance_bound(sessions, threads, ids, expected_frame),
+        "source_manifest": manifest.get("source_manifest_sha256")
+        == source_manifest_sha256(evidence),
+        "split": manifest.get("split") == "eval",
+        "task_ids": ids == want_ids,
+        "task_list_sha256": manifest.get("task_list_sha256") == task_list_sha256(rows),
+    }
+    recon_ok = (
+        isinstance(sessions, list)
+        and bool(sessions)
+        and reconciliation_is_explicit(expected_recon)
+        and expected_recon["unlogged_rows"] == 0
+        and recon == expected_recon
+    )
+    checks["effort_reconciliation"] = recon_ok
+    reasons.extend(f"binding failed: {key}" for key, ok in checks.items() if not ok)
+    if reasons:
+        return None, reasons
+    return (manifest, [line["completion"] for line in lines]), []
+
+
+def load_arm(
+    folder: Path, name: str, rows: list[Row], evidence: Path = EVIDENCE
+) -> tuple[tuple[dict, list[str]] | None, list[str]]:
+    return load_arm_with_reasons(
+        folder,
+        name,
+        rows,
+        REGISTERED_EVIDENCE_ROLE,
+        REGISTERED_DECODING["threads"],
+        evidence,
+    )
+
+
+def checkpoint_block(folder: Path, rows: list[Row], arm: str) -> dict[str, Any] | None:
+    completions = folder / "completions.jsonl"
+    manifest = folder / "manifest.json"
+    if manifest.is_file() or not completions.is_file():
+        return None
+    try:
+        raw = completions.read_bytes()
+        lines = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
+    except (ValueError, UnicodeDecodeError):
+        return {"status": "invalid checkpoint: malformed JSONL; not a result and not scored"}
+    ids = [line.get("task_id") for line in lines]
+    want = [trace["trace_id"] for _, trace in rows]
+    sessions_path = folder / "sessions.jsonl"
+    sessions = []
+    if sessions_path.is_file():
+        sessions = [
+            json.loads(line) for line in sessions_path.read_text().splitlines() if line.strip()
+        ]
+    reconciliation = reconcile_sessions(ids, sessions, arm)
+    return {
+        "completions_sha256": hashlib.sha256(raw).hexdigest(),
+        "effort_reconciliation": reconciliation,
+        "exact_prefix": ids == want[: len(ids)],
+        "registered_rows": len(rows),
+        "rows": len(lines),
+        "sessions": len(sessions),
+        "status": "checkpoint only; not a result and not scored",
+        "unique_task_ids": len(set(ids)) == len(ids),
+    }
+
+
+def model_block(
+    name: str,
+    manifest: dict,
+    raws: list[str],
+    rows: list[Row],
+    comparator_preds: dict[str, list[list[Violation]]],
+    frame: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any], list[list[Violation]]]:
+    parsed = [parse_completion(raw) for raw in raws]
+    preds = [pred for pred, _ in parsed]
+    clusters = clusters_of(rows)
+    weighted = {}
+    for ratio in RATIOS:
+        weighted[ratio_key(ratio)] = weighted_mean(weighted_losses(rows, preds, ratio, frame))
+    block: dict[str, Any] = {
+        "block_on_balanced_sample": arm_block(rows, preds),
+        "distinct_completions": len(set(raws)),
+        "manifest": manifest,
+        "n": len(rows),
+        "parse_misses": sum(1 for _, missed in parsed if missed),
+        "parsed_nonempty": sum(1 for pred in preds if pred),
+        "prevalence_weighted": weighted,
+        "prompt_id": MODEL_ARMS[name],
+    }
+    tests: dict[str, Any] = {}
+    for ratio in RATIOS:
+        key = ratio_key(ratio)
+        model = weighted_losses(rows, preds, ratio, frame)
+        for comparator in COMPARATORS:
+            other = weighted_losses(rows, comparator_preds[comparator], ratio, frame)
+            tests[f"h15_{name}_{key}_{comparator}"] = comparison_test(
+                model, other, clusters, comparator
+            )
+    tests[f"h16_{name}"] = pair_control(rows, preds)
+    return block, tests, preds
+
+
+def h16_claim(test: dict[str, Any], controls: dict[str, Any]) -> dict[str, Any]:
+    best = max(
+        (controls[name]["discordant_pairs_signed"] for name in PAIR_BASELINES),
+        default=None,
+    )
+    diff = test["discordant_pairs_signed"]
+    semantic = bool(test["supported"] and diff is not None and best is not None and diff > best)
+    return {
+        "best_nondegenerate_cheap_control_signed_pairs": best,
+        "model_signed_pairs": diff,
+        "reader_reads_call_claim_licensed": semantic,
+        "status": (
+            "licensed: model exceeds every non-degenerate cheap pair control"
+            if semantic
+            else "not licensed: test unsupported or a cheap surface baseline matches/exceeds it"
+        ),
+    }
+
+
+def audit_rows(rows: list[Row]) -> list[Row]:
+    return audit14.audit_rows(rows, seed=AUDIT_SEED, limit=AUDIT_ROWS)
+
+
+def write_cases(evidence: Path, rows: list[Row]) -> Path:
+    return audit14.write_cases(evidence, audit_rows(rows))
+
+
+def read_audit(evidence: Path, rows: list[Row]) -> tuple[dict[str, Any] | None, str | None]:
+    folder = evidence / audit14.AUDIT_DIR
+    cases_path = folder / "cases.jsonl"
+    labels_path = folder / "labels.jsonl"
+    if not cases_path.is_file() or not labels_path.is_file():
+        return None, "registered human audit: cases.jsonl and labels.jsonl are not both present"
+    selected = audit_rows(rows)
+    cases = audit14.load_cases(cases_path)
+    if cases != audit14.cases(selected):
+        raise ValueError("audit cases do not regenerate from the deterministic sample rule")
+    labels = audit14.load_labels(labels_path, cases)
+    joined = audit14.join_audit(selected, labels)
+    block = audit14.agreement_block(joined)
+    block["labels_file"] = "evidence/external15/audit/labels.jsonl"
+    block["sample"] = (
+        "first 50 rows of the frozen paired task list in SHA-256 order of 15101|<trace_id>"
+    )
+    return block, None
+
+
+def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
+    unmet: list[str] = []
+    frame_path = evidence / "eval" / "items.jsonl"
+    card: dict[str, Any] = {
+        "alpha": ALPHA,
+        "bootstrap_resamples": RESAMPLES,
+        "bootstrap_seed": BOOTSTRAP_SEED,
+        "interval_level": round(LEVEL, 6),
+        "minimum_detectable_difference_method": (
+            "normal approximation at power 0.8 over cluster-level paired differences"
+        ),
+        "models": {},
+        "post_hoc_to": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"],
+        "power_for_detectable_difference": POWER,
+        "protocol": PROTOCOL,
+        "ratios": {
+            ratio_key(ratio): {
+                "continuity_label": RATIO_LABELS.get(ratio_key(ratio)),
+                "fn_over_fp": float(ratio),
+            }
+            for ratio in RATIOS
+        },
+        "sign_flip_flips": SIGN_FLIPS,
+        "sign_flip_seed": SIGN_FLIP_SEED,
+        "tests": {},
+        "tests_in_family": TESTS,
+        "unit": (
+            "inferred live-id scenario group merged across exact duplicate question texts; "
+            "intervals resample whole matched cluster pairs"
+        ),
+        "unmet": unmet,
+    }
+    if not frame_path.is_file():
+        unmet.extend(
+            [
+                (
+                    "fresh v4 frame: evidence/external15/eval/items.jsonl is absent; "
+                    "fetch, build and freeze the frame before decode"
+                ),
+                "model arm ext15_qwen14b_q4_p13: no frozen task list exists before the frame",
+                "model arm ext15_qwen14b_q4_p14: no frozen task list exists before the frame",
+                "registered human audit: no frozen task list exists before the frame",
+            ]
+        )
+        card["published"] = published(card)
+        return card
+
+    rows_all = load_frame("eval", evidence)
+    rows = sample(evidence)
+    frame = prevalence(rows_all)
+    arm_fns = {
+        "flag_everything": x.flag_everything,
+        "flag_nothing": x.flag_nothing,
+        "rules_literal": x.rules_literal,
+        "schema_only": x.schema_only,
+    }
+    arm_preds: dict[str, list[list[Violation]]] | None = None
+    comparator_preds: dict[str, list[list[Violation]]] | None = None
+    comparator_blocks: dict[str, Any] | None = None
+    controls: dict[str, Any] | None = None
+    tests: dict[str, Any] = {}
+    models: dict[str, Any] = {}
+    checkpoints: dict[str, Any] = {}
+
+    def compute_cheap_arms() -> None:
+        """Cheap outcomes are computed only once an admissible model artifact exists."""
+        nonlocal arm_preds, comparator_preds, comparator_blocks, controls
+        if arm_preds is not None:
+            return
+        arm_preds = {name: predictions(rows, arm) for name, arm in arm_fns.items()}
+        comparator_preds = {name: arm_preds[name] for name in COMPARATORS}
+        comparator_blocks = {}
+        for name, preds in comparator_preds.items():
+            comparator_blocks[name] = {
+                "balanced_sample": arm_block(rows, preds),
+                "prevalence_weighted": {
+                    ratio_key(ratio): weighted_mean(weighted_losses(rows, preds, ratio, frame))
+                    for ratio in RATIOS
+                },
+            }
+        controls = pair_controls(rows, arm_preds)
+
+    for name in MODEL_ARMS:
+        loaded, reasons = load_arm(evidence / "eval" / name, name, rows)
+        if loaded is None:
+            detail = "; ".join(reasons) if reasons else "no finished, pinned completions file"
+            unmet.append(f"model arm {name}: {detail}")
+            partial = checkpoint_block(evidence / "eval" / name, rows, name)
+            if partial is not None:
+                checkpoints[name] = partial
+            continue
+        compute_cheap_arms()
+        assert comparator_preds is not None
+        models[name], model_tests, _preds = model_block(
+            name, loaded[0], loaded[1], rows, comparator_preds, frame
+        )
+        tests.update(model_tests)
+    for name in MODEL_ARMS:
+        key = f"h16_{name}"
+        if key in tests and controls is not None:
+            tests[key]["cheap_control_comparison"] = h16_claim(tests[key], controls)
+    audit, audit_unmet = read_audit(evidence, rows)
+    if audit_unmet:
+        unmet.append(audit_unmet)
+    card.update(
+        {
+            "audit": audit,
+            "checkpoints": checkpoints,
+            "cheap_pair_controls": controls,
+            "comparators": comparator_blocks,
+            "frame": {
+                "eval": {
+                    **frame_block("eval", rows_all, evidence),
+                    "dropped_sha256": frame_hashes(evidence)["dropped"],
+                },
+                "prevalence": frame,
+            },
+            "label_source": "the BFCL leaderboard checker; not human-validated ground truth",
+            "sample": {
+                "composition": sample_composition(rows),
+                "labels": label_counts(rows),
+                "selection": "all eligible clusters; generator-counterbalanced greedy pairs",
+                "task_list_sha256": task_list_sha256(rows),
+                "tasks": len(rows),
+            },
+            "sources": json.loads((evidence / "SOURCES.json").read_text())["sources"],
+            "tests": tests,
+        }
+    )
+    card["published"] = published(card)
+    return card
+
+
+def published(card: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "interval_level_percent": round(100 * card["interval_level"], 2),
+        "tests": card["tests_in_family"],
+    }
+    sample = card.get("sample")
+    if sample:
+        out["sample_tasks"] = sample["tasks"]
+        out["sample_clusters"] = sample["composition"]["clusters"]
+    frame = card.get("frame", {}).get("prevalence")
+    if frame:
+        out["frame_failed_rate"] = round(frame["failed_rate"], 4)
+        out["frame_failed_rows"] = frame["failed_rows"]
+        out["frame_rows"] = frame["rows"]
+    return out
+
+
+def write(card: dict[str, Any], path: Path = CARD) -> None:
+    path.write_text(json.dumps(card, indent=2, sort_keys=True) + "\n")
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="proctor_eval.external15")
+    parser.add_argument("command", choices=("card", "check", "write-cases"))
+    args = parser.parse_args(argv)
+    if args.command == "write-cases":
+        rows = sample()
+        print(write_cases(EVIDENCE, rows))
+        return
+    card = build()
+    if args.command == "card":
+        write(card)
+        print(CARD)
+        return
+    current = json.loads(CARD.read_text()) if CARD.is_file() else None
+    if current != card:
+        write(card)
+        print("EXTERNAL15_CARD.json did not regenerate byte for byte; rewrote it", file=sys.stderr)
+        raise SystemExit(1)
+    print("EXTERNAL15_CARD.json regenerates byte for byte")
+
+
+if __name__ == "__main__":
+    main()

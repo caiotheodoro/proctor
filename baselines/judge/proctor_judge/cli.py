@@ -60,9 +60,10 @@ def main(argv: list[str] | None = None) -> None:
     except RuntimeError as exc:
         blocked = ROOT / "artifacts" / "judge" / "BLOCKED.json"
         blocked.parent.mkdir(parents=True, exist_ok=True)
-        blocked.write_text(json.dumps({"reason": str(exc)}, indent=2) + "\n")
-        print(str(exc), file=sys.stderr)
-        raise SystemExit(0) from exc
+        payload = {"error": "judge_unavailable", "reason": str(exc)}
+        blocked.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+        print(json.dumps(payload, sort_keys=True), file=sys.stderr)
+        raise SystemExit(2) from exc
     out = ROOT / "artifacts" / "judge" / f"{split}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")

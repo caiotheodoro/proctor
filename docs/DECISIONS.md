@@ -455,3 +455,31 @@ H8, 7B: audit difference 6.767857, interval 0.267857 to 14.535714; enforce 15.55
 **Alternatives rejected.** Treating byte identity as proof of one writer or one inference; deleting the earlier entry rather than correcting it; estimating the stopped writer's cost; discarding otherwise exactly bound completion content because writer provenance is uncertain.
 
 **Effort.** This correction used no model inference, no GPU, no paid API and no paid or human label.
+
+## 2026-12-06 — Protocol 1.5 frozen and its fresh frame is built before decode
+
+**Decision.** `docs/PRE-REGISTRATION-1.5.md` revision `1.5.0` was frozen in its own commit before the fresh frame was built, before any protocol-1.5 completion exists, and before any fresh arm outcome was scored. The frozen population is BFCL v4 `live_simple` and `live_multiple` at the pinned public commits, the bounded eight-generator continuity set, parseable single calls only, all eligible scenario/duplicate-text clusters, and generator-counterbalanced greedy pairs. The fetched input manifest is pinned in `evidence/external15/SOURCES.json`; the deterministic frame is committed under `evidence/external15/eval/`; `EXTERNAL15_CARD.json` is a pre-result card. No earlier protocol or card is amended.
+
+**Order of events.** The freeze commit contained the pre-registration only. Implementation, input fetch, frame construction and validation came after it. Aggregate frame/sample counts and the task-list hash may be printed in the pre-result card under the frozen protocol. No model inference was run, no model completion exists, and no per-row fresh outcome was inspected for design adaptation. Cheap comparator and pair-control outcomes are not computed by the card until at least one strictly bound model artifact exists; this is an implementation-side conservative ordering, not a change to any frozen estimand or hypothesis.
+
+**Implementation facts.** The pinned production frame differs from the excavation probe because the frozen narrow XML decoder is literal and because upstream structural exclusions are classified before local decode agreement. The exact frame, not the probe, is the population: 1,248 frame items, 8,414 admitted rows, 536 paired tasks in 268 clusters, task-list SHA-256 `9dab69404a1f9f75008987aefc7de63f70b5e4a0ed54746758ca344d2d7bb15b`. These are aggregate frame facts copied from `EXTERNAL15_CARD.json`, not model evidence.
+
+**Corrective scoring-relevant defects fixed in the same implementation.** A blocked judge now exits nonzero with a structured JSON error and a matching `BLOCKED.json`; a foreign intent in the oracle raises a deliberate `ValueError` instead of an incidental `KeyError`; stale protocol-1.4 completion/handoff text is corrected. These changes do not alter a frozen protocol, population, hypothesis, label, completion, or earlier card.
+
+**Open:** both protocol-1.5 model arms, the registered human audit, every H15/H16 test, and all cheap-arm outcome blocks. Trigger: the frozen frame remains byte-identical, p13 is fully decoded and strictly bound before p14 starts, both decode manifests exist, and the card regenerates.
+
+## 2026-12-06 — Protocol 1.5 deviation: limited pre-freeze row inspection is disclosed, not erased
+
+**Corrects:** the blanket knowledge statement in `docs/PRE-REGISTRATION-1.5.md` and the implementation entry above. The frozen file is not edited.
+
+**Deviation.** Before the protocol-1.5 freeze commit, the implementation agent opened a small number of pinned upstream rows directly to establish file shapes: the first `live_simple` question row, three possible-answer rows, five GPT result rows, two score rows including one detailed failure row, eight Falcon result strings, and ten `live_multiple` ids. Those inspections included individual request/call/checker content. They were shape and parser verification, not model evidence, loss scoring, hypothesis inspection, confusion analysis, sampling, or arm selection; nevertheless they make the frozen statement that no individual fresh completion or per-row outcome was inspected before freeze too broad as written.
+
+**Consequence.** Protocol 1.5 remains fresh with respect to proctor's prior analyzed model evidence, but it is not a perfectly blind prospective replication. The deviation is a limitation on every protocol-1.5 result. No population, generator, cluster, pair, prompt, arm, cost ratio, test, stopping rule, or exclusion was changed after the first post-freeze aggregate frame count was seen. Post-freeze parser debugging used aggregate counts and type/shape counters only.
+
+**Alternatives rejected.** Rewriting the local freeze commit before pushing and thereby hiding the inspection; abandoning an otherwise usable fresh population without saying why; treating the inspection as harmless because it was small. The deviation is recorded instead.
+
+## 2026-12-06 — Protocol 1.5 harness closure before first inference: session-log and dropped-frame bytes are bound too
+
+**Corrective implementation fact, still before any model inference.** The first harness draft already refused foreign files, hash mismatches, task-order mismatches and unlogged rows, but it did not compare `sessions.jsonl` byte-content semantically against the session objects embedded in `manifest.json`, and `frame_sha256` covered only `items.jsonl` and `traces.jsonl`. Those gaps were closed before the first inference: the strict loader now requires the session log to equal the manifest's session list, requires the manifest `n` and `split` fields to match the frozen row set, and binds all three frame artifacts. The dropped-exclusion artifact SHA-256 is `2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad`.
+
+This is a binding tightening, not a population, prompt, sampling, estimand, test, stopping-rule or outcome change. It is recorded because it is stricter than the first implementation entry's description.
