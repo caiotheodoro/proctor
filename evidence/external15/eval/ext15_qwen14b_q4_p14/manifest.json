@@ -1,0 +1,126 @@
+{
+  "arm": "ext15_qwen14b_q4_p14",
+  "completions_sha256": "27e00282161cc4480ba4c7c263bc9999e745fc5e30309d9c568f8ec7b8f4b42d",
+  "decode_task_list_sha256": "5d54abe381b0f8504853b89fc895df1d066e15dff93bc76375ef6114a6333b23",
+  "decoding": {
+    "max_tokens": 200,
+    "n_ctx": 4096,
+    "n_gpu_layers": 0,
+    "prefix_cache": "llama.cpp reuses the longest common prompt prefix, in task order",
+    "response_schema_sha256": "755b1cf3777b3ad5bfc2cfc57f4e0d5164f237bf38f95ddbc7e7662f9c0d2d47",
+    "sampler_seed": 0,
+    "temperature": 0.0,
+    "threads": 3
+  },
+  "effort": {
+    "completion_tokens": 7161,
+    "cpu_seconds": 120663.7,
+    "gpu": null,
+    "peak_rss_mb": 15746.1,
+    "prompt_tokens": 426002,
+    "sessions": 1,
+    "unlogged_rows": 0,
+    "usd": 0,
+    "wall_seconds": 20138.5
+  },
+  "effort_reconciliation": {
+    "completion_rows": 536,
+    "out_of_range_session_indices": [],
+    "overlapping_session_indices": [],
+    "session_tasks_logged": 536,
+    "sessions": 1,
+    "status": "closed; every completion row is in a logged session",
+    "unknown_session_start_indices": [],
+    "unlogged_positions": [],
+    "unlogged_rows": 0,
+    "unlogged_task_ids": []
+  },
+  "evidence_role": "registered_vm",
+  "frame_sha256": {
+    "dropped": "2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad",
+    "items": "f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766",
+    "traces": "b62127f9477cc943ebdbb53f235e4d26190a2cc39beaa89f728a3683037e0c87"
+  },
+  "model": {
+    "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+    "file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+    "repo": "bartowski/Qwen2.5-14B-Instruct-GGUF",
+    "revision": "05244aa5d871c661c80082a15d3bce44714d068d"
+  },
+  "model_file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+  "n": 536,
+  "prompt": {
+    "id": "p14_direct",
+    "system_sha256": "d18c489e95b2f82a95bf5ebf0cec595d04b9406970353ea9de73c7266cda6c9e",
+    "version": "1.4.0-direct"
+  },
+  "protocol": "1.5",
+  "run": {
+    "github_repository": null,
+    "github_run_attempt": null,
+    "github_run_id": null,
+    "github_sha": null,
+    "github_workflow": null,
+    "imageos": null,
+    "imageversion": null,
+    "runner_arch": null,
+    "runner_os": null
+  },
+  "runtime": {
+    "cpu_mode": "cpu_only_n_gpu_layers_0",
+    "llama_cpp_python": "0.3.38",
+    "niceness": 10
+  },
+  "sessions": [
+    {
+      "completion_tokens": 7161,
+      "cpu_seconds": 120663.7,
+      "decoding": {
+        "max_tokens": 200,
+        "n_ctx": 4096,
+        "n_gpu_layers": 0,
+        "sampler_seed": 0,
+        "temperature": 0.0,
+        "threads": 3
+      },
+      "end_task_index_exclusive": 536,
+      "ended_utc": "2026-12-07T10:25:51Z",
+      "first_task_id": "live_multiple_421-141-10|google_gemma-3-4b-it",
+      "frame_sha256": {
+        "dropped": "2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad",
+        "items": "f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766",
+        "traces": "b62127f9477cc943ebdbb53f235e4d26190a2cc39beaa89f728a3683037e0c87"
+      },
+      "git_head_end": "0370682fc81eb1cbe727f6f1e056cd36bf965044",
+      "git_head_start": "0370682fc81eb1cbe727f6f1e056cd36bf965044",
+      "git_tree_dirty_end": false,
+      "git_tree_dirty_start": false,
+      "host": {
+        "cpu": "Intel(R) Xeon(R) Processor",
+        "logical_cpus": 8,
+        "machine": "x86_64",
+        "node_sha256_12": "7a9acb691b87",
+        "python": "3.12.16",
+        "system": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35"
+      },
+      "last_task_id": "live_simple_113-69-0|mistral-medium-2505-FC",
+      "model_file_sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+      "niceness": 10,
+      "peak_rss_mb": 15746.1,
+      "prompt_tokens": 426002,
+      "runtime": {
+        "cpu_mode": "cpu_only_n_gpu_layers_0",
+        "llama_cpp_python": "0.3.38",
+        "niceness": 10
+      },
+      "start_task_index": 0,
+      "started_utc": "2026-12-07T04:50:03Z",
+      "tasks": 536,
+      "threads": 3,
+      "wall_seconds": 20138.5
+    }
+  ],
+  "source_manifest_sha256": "ef91abc882cb3af73ac16689d6235ccadf3994a3dfd7ed63b5483e8c85023bdf",
+  "split": "eval",
+  "task_list_sha256": "9dab69404a1f9f75008987aefc7de63f70b5e4a0ed54746758ca344d2d7bb15b"
+}

@@ -1372,6 +1372,7 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
                 "tasks": len(rows),
             },
             "sources": json.loads((evidence / "SOURCES.json").read_text())["sources"],
+            "models": models,
             "tests": tests,
         }
     )

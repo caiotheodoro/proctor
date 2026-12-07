@@ -102,7 +102,7 @@ The pinned file is `bartowski/Qwen2.5-14B-Instruct-GGUF` revision `05244aa5d871c
 
 ## Protocol 1.5
 
-`make validate` rebuilds `EXTERNAL15_CARD.json` from the committed frame and any strictly bound completion folders; at the pre-result commit there are no such folders, no audit labels, no hypothesis outcomes and no cheap-arm outcome blocks. To verify the fresh population from the pinned public bytes:
+`make validate` rebuilds `EXTERNAL15_CARD.json` from the committed frame and the two strictly bound completion folders. At the result commit both prompt-arm folders are present and scored; blinded audit cases are present, audit labels are absent, and the registered human audit remains unmet. To verify the fresh population from the pinned public bytes:
 
 ```sh
 make external15-fetch SRC=/tmp/proctor15-src   # 38 files, every byte hash checked

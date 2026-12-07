@@ -43,8 +43,8 @@ EXT13_LEAD = "**Protocol 1.3, post hoc with respect to 1.0, 1.1 and 1.2.**"
 EXT13_ROW = "| Protocol 1.3, post hoc to 1.0, 1.1 and 1.2"
 EXT14_LEAD = "**Protocol 1.4, post hoc with respect to 1.0, 1.1, 1.2 and 1.3.**"
 EXT14_ROW = "| Protocol 1.4, post hoc to 1.0, 1.1, 1.2 and 1.3"
-EXT15_LEAD = "**Protocol 1.5, pre-result.**"
-EXT15_ROW = "| Protocol 1.5, pre-result"
+EXT15_LEAD = "**Protocol 1.5, post hoc with respect to 1.0, 1.1, 1.2, 1.3 and 1.4.**"
+EXT15_ROW = "| Protocol 1.5, post hoc to 1.0, 1.1, 1.2, 1.3 and 1.4"
 LATER_LEADS = (
     SENS12_LEAD,
     SENS12_ROW,
@@ -220,8 +220,23 @@ BINDINGS = [
 def _lookup(card: dict, path: str) -> float:
     sign = -1 if path.startswith("-") else 1
     node = card
-    for part in path.lstrip("-").split("."):
-        node = node[int(part)] if isinstance(node, list) else node[part]
+    parts = path.lstrip("-").split(".")
+    index = 0
+    while index < len(parts):
+        part = parts[index]
+        if isinstance(node, list):
+            node = node[int(part)]
+            index += 1
+        elif part in node:
+            node = node[part]
+            index += 1
+        elif index + 1 < len(parts) and f"{part}.{parts[index + 1]}" in node:
+            # Protocol 1.5 cost-ratio keys themselves contain one dot, as in ratio_0.2.
+            node = node[f"{part}.{parts[index + 1]}"]
+            index += 2
+        else:
+            node = node[part]
+            index += 1
     return sign * float(node)
 
 
@@ -1196,6 +1211,103 @@ def test_a_1_4_figure_cannot_vouch_for_an_earlier_sentence() -> None:
         assert EXT14_LEAD not in text and EXT14_ROW not in text
 
 
+# Protocol 1.5. Its passages are gated against `EXTERNAL15_CARD.json` and nothing else.
+EXT15_BINDINGS = [
+    (
+        rf"complete on {NUM} tasks in {NUM} clusters, with {NUM} unlogged rows in each arm",
+        (
+            "sample.tasks",
+            "sample.composition.clusters",
+            "models.ext15_qwen14b_q4_p13.manifest.effort.unlogged_rows",
+        ),
+    ),
+    (
+        rf"ratio-0\.2 enforce-continuity scale, `schema_only` scores {NUM} and "
+        rf"`flag_nothing` {NUM}, while `ext15_qwen14b_q4_p13` scores {NUM} and "
+        rf"`ext15_qwen14b_q4_p14` {NUM}",
+        (
+            "comparators.schema_only.prevalence_weighted.ratio_0.2.mean",
+            "comparators.flag_nothing.prevalence_weighted.ratio_0.2.mean",
+            "models.ext15_qwen14b_q4_p13.prevalence_weighted.ratio_0.2.mean",
+            "models.ext15_qwen14b_q4_p14.prevalence_weighted.ratio_0.2.mean",
+        ),
+    ),
+    (
+        rf"On ratio 5 audit, `schema_only` scores {NUM} and `flag_nothing` {NUM}, while "
+        rf"p13 scores {NUM} and p14 {NUM}",
+        (
+            "comparators.schema_only.prevalence_weighted.ratio_5.mean",
+            "comparators.flag_nothing.prevalence_weighted.ratio_5.mean",
+            "models.ext15_qwen14b_q4_p13.prevalence_weighted.ratio_5.mean",
+            "models.ext15_qwen14b_q4_p14.prevalence_weighted.ratio_5.mean",
+        ),
+    ),
+    (
+        rf"pairs, {NUM} versus {NUM} for p13 and {NUM} versus {NUM} for p14, but "
+        rf"`rules_literal` has a signed-pair excess of {NUM} while the model excess is "
+        rf"{NUM} for p13 and {NUM} for p14",
+        (
+            "tests.h16_ext15_qwen14b_q4_p13.failed_only_flagged",
+            "tests.h16_ext15_qwen14b_q4_p13.passed_only_flagged",
+            "tests.h16_ext15_qwen14b_q4_p14.failed_only_flagged",
+            "tests.h16_ext15_qwen14b_q4_p14.passed_only_flagged",
+            "cheap_pair_controls.rules_literal.discordant_pairs_signed",
+            "tests.h16_ext15_qwen14b_q4_p13.cheap_control_comparison.model_signed_pairs",
+            "tests.h16_ext15_qwen14b_q4_p14.cheap_control_comparison.model_signed_pairs",
+        ),
+    ),
+    (
+        rf"Decode effort is {NUM} CPU-seconds, {NUM} prompt tokens and {NUM} completion "
+        rf"tokens for p13, and {NUM} CPU-seconds, {NUM} prompt tokens and {NUM} completion "
+        rf"tokens for p14, at {NUM} USD",
+        (
+            "models.ext15_qwen14b_q4_p13.manifest.effort.cpu_seconds",
+            "models.ext15_qwen14b_q4_p13.manifest.effort.prompt_tokens",
+            "models.ext15_qwen14b_q4_p13.manifest.effort.completion_tokens",
+            "models.ext15_qwen14b_q4_p14.manifest.effort.cpu_seconds",
+            "models.ext15_qwen14b_q4_p14.manifest.effort.prompt_tokens",
+            "models.ext15_qwen14b_q4_p14.manifest.effort.completion_tokens",
+            "models.ext15_qwen14b_q4_p14.manifest.effort.usd",
+        ),
+    ),
+    (
+        rf"nonempty predictions on {NUM} p13 rows and {NUM} p14 rows; parse misses are "
+        rf"{NUM} and {NUM}",
+        (
+            "models.ext15_qwen14b_q4_p13.parsed_nonempty",
+            "models.ext15_qwen14b_q4_p14.parsed_nonempty",
+            "models.ext15_qwen14b_q4_p13.parse_misses",
+            "models.ext15_qwen14b_q4_p14.parse_misses",
+        ),
+    ),
+    (
+        rf"p13 emitted {NUM} distinct completions and p14 {NUM}",
+        (
+            "models.ext15_qwen14b_q4_p13.distinct_completions",
+            "models.ext15_qwen14b_q4_p14.distinct_completions",
+        ),
+    ),
+]
+
+# Protocol versions, the fixed ratio-grid parameters, and digits embedded in arm/model names.
+EXT15_PLAIN = {
+    "1.0",
+    "1.1",
+    "1.2",
+    "1.3",
+    "1.4",
+    "1.5",
+    "0.2",
+    "0.5",
+    "4",
+    "5",
+    "13",
+    "14",
+    "15",
+    "16",
+}
+
+
 def split_readme_15(readme: str) -> str:
     return "\n".join(
         line for line in readme.splitlines() if line.startswith((EXT15_LEAD, EXT15_ROW))
@@ -1204,38 +1316,88 @@ def split_readme_15(readme: str) -> str:
 
 def ext15_failures(passages: str, card: dict) -> list[str]:
     flat = " ".join(passages.split())
-    failures = []
+    failures, bound = [], set()
+    for pattern, keys in EXT15_BINDINGS:
+        match = re.search(pattern, flat)
+        if match is None:
+            failures.append(f"sentence not found: {pattern}")
+            continue
+        for text, key in zip(match.groups(), keys, strict=True):
+            bound.add(text.lstrip("-"))
+            if float(text) != round(_lookup(card, key), 6):
+                failures.append(f"{text} is not {key}")
+
+    h15_pattern = (
+        rf"Across the {NUM} H15 comparisons, {NUM} are supported, {NUM} reversed, and "
+        rf"{NUM} not separated at {NUM}% cluster intervals"
+    )
+    match = re.search(h15_pattern, flat)
+    if match is None:
+        failures.append(f"sentence not found: {h15_pattern}")
+    else:
+        h15_tests = [key for key in card["tests"] if key.startswith("h15_")]
+        verdicts = [card["tests"][key]["verdict"] for key in h15_tests]
+        observed = tuple(int(float(text)) for text in match.groups()[:4])
+        expected = (
+            len(h15_tests),
+            verdicts.count("supported"),
+            verdicts.count("reversed"),
+            verdicts.count("not_separated"),
+        )
+        if observed != expected:
+            failures.append(f"H15 count sentence is {observed}, not {expected}")
+        bound.update(text.lstrip("-") for text in match.groups()[:4])
+        bound.add(match.group(5).lstrip("-"))
+        if float(match.group(5)) != round(_lookup(card, "published.interval_level_percent"), 6):
+            failures.append(f"{match.group(5)} is not published.interval_level_percent")
+
     required_phrases = (
-        "pre-result",
+        "post hoc",
         "fresh to this repository's prior analyses",
         "not proven absent from any model's training corpus",
-        "`evidence/external15/`",
-        "cost-ratio grid",
-        "strict evidence binding",
         "`EXTERNAL15_CARD.json`",
-        "no model completion, human audit, hypothesis test, or cheap-arm outcome block exists",
+        "artifact timestamps satisfying the registered p13-before-p14 order",
+        "self-written provenance, not independent wall-clock proof",
+        "both model arms are reversed against both fixed comparators at ratios 0.2 and 0.5",
+        "both model arms are supported against both fixed comparators there",
+        "cost-ratio dependent, not a blanket win",
+        "the reader-reads-call claim is not licensed for either arm",
+        "not semantic-correctness or human-validation evidence",
+        "The registered human audit remains unmet",
+        "not human-validated ground truth",
+        "prevalence weighting is not transport to all admitted rows",
+        "every H16 primary pair is a different-generator pair",
+        "decode-input blindness is imperfect",
+        "limited pre-freeze inspection deviation",
     )
     for phrase in required_phrases:
         if phrase not in flat:
             failures.append(f"missing phrase: {phrase}")
-    if card["models"] or card["tests"] or card["comparators"] is not None:
-        failures.append("the pre-result README claim no longer matches the card")
-    if card["cheap_pair_controls"] is not None:
-        failures.append("cheap pair-control outcomes exist while the README says none do")
-    for arm in ("ext15_qwen14b_q4_p13", "ext15_qwen14b_q4_p14"):
-        if not any(f"model arm {arm}" in item for item in card["unmet"]):
-            failures.append(f"card no longer records {arm} as unmet")
+
+    arms = ("ext15_qwen14b_q4_p13", "ext15_qwen14b_q4_p14")
+    if set(card["models"]) != set(arms):
+        failures.append("the card does not carry exactly the two registered model-arm blocks")
+    if card["comparators"] is None or card["cheap_pair_controls"] is None:
+        failures.append("the card does not carry comparator and cheap-pair-control outcomes")
+    if any(item.startswith("model arm ") for item in card["unmet"]):
+        failures.append("the card still records a registered model arm as unmet")
     if not any("registered human audit" in item for item in card["unmet"]):
         failures.append("card no longer records the registered human audit as unmet")
-    plain = {"1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "4", "15"}
+    for arm in arms:
+        effort = card["models"][arm]["manifest"]["effort"]
+        if effort["unlogged_rows"] != 0 or effort["usd"] != 0:
+            failures.append(f"effort binding changed for {arm}")
+        claim = card["tests"][f"h16_{arm}"]["cheap_control_comparison"]
+        if claim["reader_reads_call_claim_licensed"]:
+            failures.append(f"README denies an H16 license that the card grants for {arm}")
     failures += [
-        f"{number} is a measurement in a pre-result protocol 1.5 passage"
-        for number in sorted(measurement_numbers(passages) - plain)
+        f"{number} is bound to no key of EXTERNAL15_CARD.json"
+        for number in sorted(measurement_numbers(passages) - bound - EXT15_PLAIN)
     ]
     return failures
 
 
-def test_protocol_1_5_passages_are_bound_to_their_pre_result_card() -> None:
+def test_protocol_1_5_passages_are_bound_to_their_card() -> None:
     passages = split_readme_15((ROOT / "README.md").read_text())
     card = json.loads((ROOT / "EXTERNAL15_CARD.json").read_text())
     assert passages.startswith(EXT15_LEAD) and EXT15_ROW in passages
