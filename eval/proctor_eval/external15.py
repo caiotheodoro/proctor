@@ -104,6 +104,7 @@ REGISTERED_DECODING = {
     "max_tokens": 200,
     "n_ctx": 4096,
     "n_gpu_layers": 0,
+    "n_threads_batch": 3,
     "sampler_seed": 0,
     "temperature": 0.0,
     "threads": 3,
@@ -114,6 +115,95 @@ REGISTERED_RUNTIME = {
     "niceness": 10,
 }
 DECODING_METADATA_KEYS = {"prefix_cache", "response_schema_sha256"}
+MODEL_LOAD_SESSION_KEYS = {"model_load_cpu_seconds", "model_load_wall_seconds"}
+SESSION_REQUIRED_KEYS = {
+    "completion_tokens",
+    "cpu_seconds",
+    "decoding",
+    "end_task_index_exclusive",
+    "ended_utc",
+    "first_task_id",
+    "frame_sha256",
+    "git_head_end",
+    "git_head_start",
+    "git_tree_dirty_end",
+    "git_tree_dirty_start",
+    "host",
+    "last_task_id",
+    "model_file_sha256",
+    "niceness",
+    "peak_rss_mb",
+    "prompt_tokens",
+    "runtime",
+    "start_task_index",
+    "started_utc",
+    "tasks",
+    "threads",
+    "wall_seconds",
+}
+HOST_REQUIRED_KEYS = {"cpu", "logical_cpus", "machine", "node_sha256_12", "python", "system"}
+EFFORT_REQUIRED_KEYS = {
+    "completion_tokens",
+    "cpu_seconds",
+    "gpu",
+    "model_load_cpu_seconds",
+    "model_load_wall_seconds",
+    "peak_rss_mb",
+    "prompt_tokens",
+    "sessions",
+    "unlogged_rows",
+    "usd",
+    "wall_seconds",
+}
+LEGACY_ROUND26_SESSION_KEYS = SESSION_REQUIRED_KEYS
+LEGACY_ROUND26_EFFORT_KEYS = EFFORT_REQUIRED_KEYS - MODEL_LOAD_SESSION_KEYS
+COMPLETION_ROW_KEYS = {"completion", "task_id"}
+ROUND26_DEMOTED_ARTIFACT_SHA256 = {
+    "ext15_qwen14b_q4_p13": {
+        "completions.jsonl": "9c6db7f589e5c0c1d98ddaf92741b9940f4a01c2e2aa8b84321e0d3de88e37cb",
+        "manifest.json": "d5d3a5aa5e71cb80af6f335eed2ee02cbf324fb76d6c0a9b996058ee355ad513",
+        "sessions.jsonl": "43c5068db6cfbca4ad998a7b725dcf170c52b52c917b5ebb2075c7b7c32cf4eb",
+    },
+    "ext15_qwen14b_q4_p14": {
+        "completions.jsonl": "27e00282161cc4480ba4c7c263bc9999e745fc5e30309d9c568f8ec7b8f4b42d",
+        "manifest.json": "ccda282692dda3215c64c53bbf4960942ea6304ec96359572a9828e874e2b741",
+        "sessions.jsonl": "f7034c4b132c471bfc80f095b262732fd8ef58dd67fb0c99fe7c465210cb45c0",
+    },
+}
+ROUND26_EVIDENCE_STATUS = "post_hoc_descriptive_non_registered"
+ROUND26_DEMOTION = {
+    "status": ROUND26_EVIDENCE_STATUS,
+    "registered_protocol_1_5_evidence": False,
+    "reason": (
+        "the decode harness set n_threads=3 but omitted n_threads_batch; in pinned "
+        "llama-cpp-python 0.3.38 the batch/prompt-processing value defaulted to the "
+        "host CPU count, 8 on the recorded VM. Protocol 1.5 froze 3 threads, so the "
+        "actual mixed configuration was generation n_threads=3 and batch "
+        "n_threads_batch=8."
+    ),
+    "consequence": (
+        "because the outputs exist and the frozen stopping rule allowed exactly one "
+        "decode per prompt, these outputs cannot license registered or confirmatory "
+        "protocol-1.5 H15/H16 evidence. They are retained only as post-hoc "
+        "descriptive non-registered evidence under the mixed thread configuration."
+    ),
+    "artifact_self_label_note": (
+        "the preserved manifests still contain their original self-written "
+        "evidence_role value because evidence bytes are not altered; that self-label "
+        "is superseded by this demotion"
+    ),
+    "effort_limitations": [
+        (
+            "recorded wall/CPU clocks start after model construction returns and therefore "
+            "omit model load"
+        ),
+        "CPU figures include the unintended 8-thread batch/prompt-processing configuration",
+        (
+            "the missing model-load effort and the batch-thread distortion cannot be "
+            "repaired after the fact; no corrected effort is estimated"
+        ),
+    ],
+}
 PREFIX_CACHE_METADATA = "llama.cpp reuses the longest common prompt prefix, in task order"
 UTC_Z_SECONDS_SHAPE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
 REGISTERED_FRAME_HASHES = {
@@ -562,10 +652,18 @@ def _decoding_bound(
     threads: int,
     schema_digest: str | None = None,
     metadata_required: bool = False,
+    legacy_round26: bool = False,
 ) -> bool:
     if not isinstance(decoding, dict):
         return False
-    want = dict(REGISTERED_DECODING, threads=threads)
+    want = dict(REGISTERED_DECODING, threads=threads, n_threads_batch=threads)
+    if legacy_round26:
+        # The preserved round-26 bytes predate explicit batch-thread provenance. Only the
+        # byte-pinned descriptive loader may use this compatibility mode; registered
+        # admission always requires n_threads_batch.
+        want.pop("n_threads_batch")
+        if "n_threads_batch" in decoding:
+            return False
     allowed = set(want) | DECODING_METADATA_KEYS
     if not set(decoding) <= allowed or not all(
         type(decoding.get(key)) is type(value) and decoding.get(key) == value
@@ -586,24 +684,43 @@ def _decoding_bound(
     return True
 
 
-def _effort_bound(effort: dict[str, Any], sessions: list[dict[str, Any]]) -> bool:
+def _effort_bound(
+    effort: dict[str, Any], sessions: list[dict[str, Any]], legacy_round26: bool = False
+) -> bool:
     if not isinstance(effort, dict):
         return False
+    required = LEGACY_ROUND26_EFFORT_KEYS if legacy_round26 else EFFORT_REQUIRED_KEYS
+    if set(effort) != required:
+        return False
+    if (
+        effort.get("gpu") is not None
+        or type(effort.get("usd")) is not int
+        or effort.get("usd") != 0
+    ):
+        return False
     try:
-        return all(
-            (
-                effort.get("completion_tokens")
-                == sum(int(item["completion_tokens"]) for item in sessions),
-                effort.get("cpu_seconds")
-                == round(sum(float(item["cpu_seconds"]) for item in sessions), 1),
-                effort.get("peak_rss_mb") == max(float(item["peak_rss_mb"]) for item in sessions),
-                effort.get("prompt_tokens") == sum(int(item["prompt_tokens"]) for item in sessions),
-                effort.get("sessions") == len(sessions),
-                effort.get("unlogged_rows") == 0,
-                effort.get("wall_seconds")
-                == round(sum(float(item["wall_seconds"]) for item in sessions), 1),
+        arithmetic = [
+            effort.get("completion_tokens")
+            == sum(int(item["completion_tokens"]) for item in sessions),
+            effort.get("cpu_seconds")
+            == round(sum(float(item["cpu_seconds"]) for item in sessions), 1),
+            effort.get("peak_rss_mb") == max(float(item["peak_rss_mb"]) for item in sessions),
+            effort.get("prompt_tokens") == sum(int(item["prompt_tokens"]) for item in sessions),
+            effort.get("sessions") == len(sessions),
+            effort.get("unlogged_rows") == 0,
+            effort.get("wall_seconds")
+            == round(sum(float(item["wall_seconds"]) for item in sessions), 1),
+        ]
+        if not legacy_round26:
+            arithmetic.extend(
+                [
+                    effort.get("model_load_cpu_seconds")
+                    == round(sum(float(item["model_load_cpu_seconds"]) for item in sessions), 1),
+                    effort.get("model_load_wall_seconds")
+                    == round(sum(float(item["model_load_wall_seconds"]) for item in sessions), 1),
+                ]
             )
-        )
+        return all(arithmetic)
     except (KeyError, TypeError, ValueError):
         return False
 
@@ -633,43 +750,18 @@ def _session_provenance_bound(
     task_ids: list[str],
     frame_sha: dict[str, str],
     schema_digest: str | None = None,
+    legacy_round26: bool = False,
 ) -> bool:
-    required = (
-        "completion_tokens",
-        "cpu_seconds",
-        "decoding",
-        "end_task_index_exclusive",
-        "ended_utc",
-        "first_task_id",
-        "frame_sha256",
-        "git_head_end",
-        "git_head_start",
-        "git_tree_dirty_end",
-        "git_tree_dirty_start",
-        "host",
-        "last_task_id",
-        "model_file_sha256",
-        "niceness",
-        "peak_rss_mb",
-        "prompt_tokens",
-        "runtime",
-        "start_task_index",
-        "started_utc",
-        "tasks",
-        "threads",
-        "wall_seconds",
-    )
-    host_required = ("cpu", "logical_cpus", "machine", "node_sha256_12", "python", "system")
+    strict_keys = SESSION_REQUIRED_KEYS | MODEL_LOAD_SESSION_KEYS
+    required = set(LEGACY_ROUND26_SESSION_KEYS if legacy_round26 else strict_keys)
     for item in sessions:
-        if not isinstance(item, dict) or any(key not in item for key in required):
+        if not isinstance(item, dict) or set(item) != required:
             return False
         if item.get("threads") != threads or item.get("frame_sha256") != frame_sha:
             return False
         if item.get("model_file_sha256") != MODEL_FILE["file_sha256"]:
             return False
-        if not isinstance(item.get("host"), dict) or any(
-            key not in item["host"] for key in host_required
-        ):
+        if not isinstance(item.get("host"), dict) or set(item["host"]) != HOST_REQUIRED_KEYS:
             return False
         try:
             start = item["start_task_index"]
@@ -691,9 +783,18 @@ def _session_provenance_bound(
             or not isinstance(item["git_tree_dirty_end"], bool)
             or item["niceness"] != REGISTERED_RUNTIME["niceness"]
             or item["runtime"] != REGISTERED_RUNTIME
-            or not _decoding_bound(item.get("decoding", {}), threads, schema_digest=schema_digest)
+            or not _decoding_bound(
+                item.get("decoding", {}),
+                threads,
+                schema_digest=schema_digest,
+                legacy_round26=legacy_round26,
+            )
         ):
             return False
+        if not legacy_round26:
+            for key in MODEL_LOAD_SESSION_KEYS:
+                if not isinstance(item[key], int | float) or isinstance(item[key], bool):
+                    return False
         if count:
             if start < 0 or start >= len(task_ids) or end > len(task_ids):
                 return False
@@ -737,6 +838,7 @@ def bound_arm_artifact(
     expected_frame: dict[str, str],
     expected_task_list_sha256: str,
     expected_source_manifest_sha256: str,
+    legacy_round26: bool = False,
 ) -> tuple[dict[str, Any] | None, list[str]]:
     """Validate one finished arm artifact against every label-free strict binding.
 
@@ -768,6 +870,20 @@ def bound_arm_artifact(
             "canonical artifact files are absent or are not regular non-symlink files: "
             + ",".join(missing_or_nonregular),
         ]
+    if legacy_round26:
+        expected_hashes = ROUND26_DEMOTED_ARTIFACT_SHA256.get(name, {})
+        drifted = sorted(
+            filename
+            for filename in canonical
+            if hashlib.sha256((folder / filename).read_bytes()).hexdigest()
+            != expected_hashes.get(filename)
+        )
+        if drifted:
+            return None, [
+                *reasons,
+                "round-26 legacy compatibility requires exact pinned artifact bytes; "
+                "drifted: " + ",".join(drifted),
+            ]
 
     manifest_path = folder / "manifest.json"
     completions_path = folder / "completions.jsonl"
@@ -799,6 +915,9 @@ def bound_arm_artifact(
         "arm": manifest.get("arm") == name,
         "completions_sha256": manifest.get("completions_sha256") == hashlib.sha256(raw).hexdigest(),
         "completion_count": len(lines) == len(want_ids),
+        "completion_row_keys": all(
+            isinstance(line, dict) and set(line) == COMPLETION_ROW_KEYS for line in lines
+        ),
         "completion_strings": all(
             isinstance(line, dict) and isinstance(line.get("completion"), str) for line in lines
         ),
@@ -807,12 +926,13 @@ def bound_arm_artifact(
             threads,
             schema_digest=schema_digest,
             metadata_required=True,
+            legacy_round26=legacy_round26,
         ),
         "decode_task_list_sha256": manifest.get("decode_task_list_sha256") == DECODE_TASKS_SHA256,
         "effort": isinstance(sessions, list)
         and bool(sessions)
         and all(isinstance(item, dict) for item in sessions)
-        and _effort_bound(manifest.get("effort", {}), sessions),
+        and _effort_bound(manifest.get("effort", {}), sessions, legacy_round26=legacy_round26),
         "evidence_role": manifest.get("evidence_role") == role,
         "frame_sha256": manifest.get("frame_sha256") == expected_frame,
         "model": manifest.get("model") == MODEL_FILE,
@@ -829,7 +949,12 @@ def bound_arm_artifact(
         and bool(sessions)
         and all(isinstance(item, dict) for item in sessions)
         and _session_provenance_bound(
-            sessions, threads, ids, expected_frame, schema_digest=schema_digest
+            sessions,
+            threads,
+            ids,
+            expected_frame,
+            schema_digest=schema_digest,
+            legacy_round26=legacy_round26,
         ),
         "source_manifest": manifest.get("source_manifest_sha256")
         == expected_source_manifest_sha256,
@@ -864,6 +989,7 @@ def load_arm_with_reasons(
     role: str,
     threads: int,
     evidence: Path = EVIDENCE,
+    legacy_round26: bool = False,
 ) -> tuple[tuple[dict, list[str]] | None, list[str]]:
     """Strictly bound arm, or structured reasons it is not evidence."""
     want_ids = [trace["trace_id"] for _, trace in rows]
@@ -876,6 +1002,7 @@ def load_arm_with_reasons(
         frame_hashes(evidence),
         task_list_sha256(rows),
         source_manifest_sha256(evidence),
+        legacy_round26=legacy_round26,
     )
     if artifact is None:
         return None, reasons
@@ -897,6 +1024,44 @@ def load_arm(
     )
 
 
+def load_round26_descriptive_arm(
+    folder: Path, name: str, rows: list[Row], evidence: Path = EVIDENCE
+) -> tuple[tuple[dict, list[str]] | None, list[str]]:
+    """Load only the byte-pinned round-26 mixed-thread artifacts as descriptive evidence.
+
+    This compatibility path is deliberately narrower than registered admission: exact
+    SHA-256 values for all three canonical files are required, and the legacy decode
+    object must omit n_threads_batch. The preserved bytes therefore cannot become a
+    generic template for future evidence.
+    """
+    expected = ROUND26_DEMOTED_ARTIFACT_SHA256.get(name)
+    if expected is None:
+        return None, ["not a byte-pinned round-26 descriptive arm"]
+    mismatched = []
+    for filename, digest in sorted(expected.items()):
+        path = folder / filename
+        try:
+            observed = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            observed = None
+        if observed != digest:
+            mismatched.append(filename)
+    if mismatched:
+        return None, [
+            "round-26 descriptive artifact bytes do not match their pinned demotion hashes: "
+            + ",".join(sorted(mismatched))
+        ]
+    return load_arm_with_reasons(
+        folder,
+        name,
+        rows,
+        REGISTERED_EVIDENCE_ROLE,
+        REGISTERED_DECODING["threads"],
+        evidence,
+        legacy_round26=True,
+    )
+
+
 def checkpoint_block(folder: Path, rows: list[Row], arm: str) -> dict[str, Any] | None:
     completions = folder / "completions.jsonl"
     manifest = folder / "manifest.json"
@@ -912,7 +1077,15 @@ def checkpoint_block(folder: Path, rows: list[Row], arm: str) -> dict[str, Any] 
     sessions_path = folder / "sessions.jsonl"
     sessions = []
     if sessions_path.is_file():
-        sessions = strict_json_lines(sessions_path.read_text(), "sessions.jsonl")
+        try:
+            sessions = strict_json_lines(sessions_path.read_text(), "sessions.jsonl")
+        except (ValueError, UnicodeDecodeError):
+            return {
+                "completions_sha256": hashlib.sha256(raw).hexdigest(),
+                "status": (
+                    "invalid checkpoint: malformed sessions.jsonl; not a result and not scored"
+                ),
+            }
     reconciliation = reconcile_sessions(ids, sessions, arm)
     fail_closed = bool(reconciliation["unlogged_rows"]) or not reconciliation_is_explicit(
         reconciliation
@@ -935,6 +1108,48 @@ def checkpoint_block(folder: Path, rows: list[Row], arm: str) -> dict[str, Any] 
     }
 
 
+def round26_effort_scope(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Artifact-derived effort-scope bounds for the demoted round-26 outputs.
+
+    The whole-second session timestamps begin before model construction; the effort
+    clocks begin after construction. Their difference is an approximate unmeasured
+    construction-scope bound, not corrected effort.
+    """
+    sessions = manifest.get("sessions", [])
+    endpoints = session_time_endpoints(sessions)
+    effort = manifest.get("effort", {})
+    span = (endpoints[1] - endpoints[0]).total_seconds() if endpoints else None
+    wall = effort.get("wall_seconds")
+    outside = round(span - float(wall), 1) if span is not None and wall is not None else None
+    decoding = manifest.get("decoding", {})
+    host = sessions[0].get("host", {}) if sessions and isinstance(sessions[0], dict) else {}
+    return {
+        "actual_thread_configuration": {
+            "batch_prompt_processing_threads": host.get("logical_cpus"),
+            "batch_prompt_processing_basis": (
+                "omitted n_threads_batch in llama-cpp-python 0.3.38 defaults to the host CPU count"
+            ),
+            "generation_threads": decoding.get("threads"),
+        },
+        "cpu_effort_distortion": (
+            "reported CPU seconds include the unintended batch/prompt-processing threads"
+        ),
+        "generation_loop_cpu_seconds": effort.get("cpu_seconds"),
+        "generation_loop_wall_seconds": wall,
+        "model_load_cpu_seconds": None,
+        "model_load_wall_seconds": None,
+        "timestamp_span_seconds_outside_measured_clock": outside,
+        "timestamp_span_basis": (
+            "self-written whole-second session timestamp span minus the rounded generation-loop "
+            "wall clock; an approximate bound, not corrected effort"
+        ),
+        "uncorrectable": (
+            "model-load effort and batch-thread distortion cannot be reconstructed; no corrected "
+            "effort is estimated"
+        ),
+    }
+
+
 def model_block(
     name: str,
     manifest: dict,
@@ -949,15 +1164,29 @@ def model_block(
     weighted = {}
     for ratio in RATIOS:
         weighted[ratio_key(ratio)] = weighted_mean(weighted_losses(rows, preds, ratio, frame))
+    card_manifest = json.loads(json.dumps(manifest))
+    had_self_written_role = card_manifest.pop("evidence_role", None) is not None
+    card_manifest["self_written_evidence_role"] = {
+        "status": "superseded_by_round26_demotion",
+        "value": (
+            "omitted from the card so the false original self-label is not restated; "
+            "the exact preserved bytes remain hash-pinned in the evidence folder"
+        ),
+        "was_present": had_self_written_role,
+    }
     block: dict[str, Any] = {
         "block_on_balanced_sample": arm_block(rows, preds),
         "distinct_completions": len(set(raws)),
-        "manifest": manifest,
+        "manifest": card_manifest,
         "n": len(rows),
         "parse_misses": sum(1 for _, missed in parsed if missed),
         "parsed_nonempty": sum(1 for pred in preds if pred),
         "prevalence_weighted": weighted,
         "prompt_id": MODEL_ARMS[name],
+        "evidence_status": ROUND26_EVIDENCE_STATUS,
+        "registered_protocol_1_5_evidence": False,
+        "artifact_self_label_superseded": True,
+        "effort_scope": round26_effort_scope(manifest),
     }
     tests: dict[str, Any] = {}
     for ratio in RATIOS:
@@ -970,6 +1199,13 @@ def model_block(
             )
     h16_rows = h16_primary_rows(rows)
     tests[f"h16_{name}"] = pair_control(h16_rows, aligned_subset(rows, preds, h16_rows))
+    for key, test in tests.items():
+        if "verdict" in test:
+            test["descriptive_verdict"] = test.pop("verdict")
+        if key.startswith("h16_") and "supported" in test:
+            test["descriptive_supported"] = test.pop("supported")
+        test["evidence_status"] = ROUND26_EVIDENCE_STATUS
+        test["registered_protocol_1_5_evidence"] = False
     return block, tests, preds
 
 
@@ -979,10 +1215,13 @@ def h16_claim(test: dict[str, Any], controls: dict[str, Any]) -> dict[str, Any]:
         default=None,
     )
     diff = test["discordant_pairs_signed"]
-    semantic = bool(test["supported"] and diff is not None and best is not None and diff > best)
+    supported = test.get("supported", test.get("descriptive_supported"))
+    semantic = bool(supported and diff is not None and best is not None and diff > best)
     return {
         "best_nondegenerate_cheap_control_signed_pairs": best,
+        "evidence_status": ROUND26_EVIDENCE_STATUS,
         "model_signed_pairs": diff,
+        "registered_protocol_1_5_evidence": False,
         "licensed_meaning": (
             "within identical-request same-item pairs, the model discriminates "
             "checker-passed from checker-failed calls beyond the enumerated surface "
@@ -1002,6 +1241,13 @@ def h16_claim(test: dict[str, Any], controls: dict[str, Any]) -> dict[str, Any]:
 
 def audit_rows(rows: list[Row]) -> list[Row]:
     return audit14.audit_rows(rows, seed=AUDIT_SEED, limit=AUDIT_ROWS)
+
+
+def audit_cases_bytes(rows: list[Row]) -> bytes:
+    return "".join(
+        json.dumps(row, sort_keys=True, ensure_ascii=True) + "\n"
+        for row in audit14.cases(audit_rows(rows))
+    ).encode()
 
 
 def write_cases(evidence: Path, rows: list[Row]) -> Path:
@@ -1144,6 +1390,13 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
         ),
         "unmet": unmet,
     }
+    unmet.append(
+        "registered H15/H16 protocol-1.5 model-arm evidence: unavailable because the "
+        "round-26 decode used generation n_threads=3 with omitted n_threads_batch, "
+        "which fell through to 8 batch/prompt-processing threads on the recorded host; "
+        "the one allowed decode is consumed and its outputs are demoted to post-hoc "
+        "descriptive non-registered evidence"
+    )
     if not frame_path.is_file():
         unmet.extend(
             [
@@ -1200,7 +1453,7 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
 
     loaded_arms: dict[str, tuple[dict, list[str]]] = {}
     for name in MODEL_ARMS:
-        loaded, reasons = load_arm(evidence / "eval" / name, name, rows)
+        loaded, reasons = load_round26_descriptive_arm(evidence / "eval" / name, name, rows)
         if loaded is None:
             detail = "; ".join(reasons) if reasons else "no finished, pinned completions file"
             unmet.append(f"model arm {name}: {detail}")
@@ -1211,7 +1464,7 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
         loaded_arms[name] = loaded
 
     order_block: dict[str, Any] = {
-        "rule": "p14 is admitted only after the strictly bound p13 artifact is complete",
+        "rule": "p14 is ordered only after the strictly bound p13 artifact is complete",
         "status": "not decidable before both model artifacts exist",
         "timestamp_evidence": "self-written decode timestamps; not independent wall-clock proof",
     }
@@ -1230,7 +1483,10 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
             del loaded_arms[p14_name]
             order_block["status"] = "failed: " + "; ".join(order_reasons)
         else:
-            order_block["status"] = "artifact timestamps satisfy the registered order"
+            order_block["status"] = (
+                "artifact timestamps satisfy the recorded p13-before-p14 order "
+                "for the demoted outputs"
+            )
     for name, loaded in loaded_arms.items():
         compute_cheap_arms()
         assert comparator_preds is not None
@@ -1321,6 +1577,7 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
                 ),
             },
             "decode_inputs": decode_inputs,
+            "evidence_status": ROUND26_DEMOTION,
             "execution_binding": {
                 "clean_tree_design": (
                     "decode output is written outside the repository and copied into "
@@ -1330,6 +1587,9 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
                 "loader_requirements": [
                     "llama-cpp-python 0.3.38",
                     "n_gpu_layers 0 CPU-only construction",
+                    "generation n_threads and n_threads_batch both exactly 3",
+                    "exact completion-row, session-object, host-object and effort-object keys",
+                    "effort gpu null and usd 0 for CPU evidence",
                     "exact niceness 10",
                     "one consistent host identity across sessions",
                     "one constant git HEAD across session endpoints",
@@ -1372,6 +1632,7 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
                 "tasks": len(rows),
             },
             "sources": json.loads((evidence / "SOURCES.json").read_text())["sources"],
+            "models": models,
             "tests": tests,
         }
     )
@@ -1382,6 +1643,8 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
 def published(card: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {
         "interval_level_percent": round(100 * card["interval_level"], 2),
+        "model_evidence_status": ROUND26_EVIDENCE_STATUS,
+        "registered_protocol_1_5_model_evidence": False,
         "tests": card["tests_in_family"],
     }
     sample = card.get("sample")
@@ -1396,8 +1659,12 @@ def published(card: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def card_bytes(card: dict[str, Any]) -> bytes:
+    return (json.dumps(card, indent=2, sort_keys=True) + "\n").encode()
+
+
 def write(card: dict[str, Any], path: Path = CARD) -> None:
-    path.write_text(json.dumps(card, indent=2, sort_keys=True) + "\n")
+    path.write_bytes(card_bytes(card))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -1417,12 +1684,27 @@ def main(argv: list[str] | None = None) -> None:
         write(card)
         print(CARD)
         return
-    current = json.loads(CARD.read_text()) if CARD.is_file() else None
-    if current != card:
+    failures = []
+    current_bytes = CARD.read_bytes() if CARD.is_file() else None
+    if current_bytes != card_bytes(card):
         write(card)
-        print("EXTERNAL15_CARD.json did not regenerate byte for byte; rewrote it", file=sys.stderr)
+        failures.append("EXTERNAL15_CARD.json did not regenerate byte for byte; rewrote it")
+    rows = sample()
+    cases_path = EVIDENCE / audit14.AUDIT_DIR / "cases.jsonl"
+    expected_cases = audit_cases_bytes(rows)
+    current_cases = cases_path.read_bytes() if cases_path.is_file() else None
+    if current_cases != expected_cases:
+        cases_path.parent.mkdir(parents=True, exist_ok=True)
+        cases_path.write_bytes(expected_cases)
+        failures.append(
+            "evidence/external15/audit/cases.jsonl did not regenerate byte for byte; rewrote it"
+        )
+    if failures:
+        for failure in failures:
+            print(failure, file=sys.stderr)
         raise SystemExit(1)
     print("EXTERNAL15_CARD.json regenerates byte for byte")
+    print("evidence/external15/audit/cases.jsonl regenerates byte for byte")
 
 
 if __name__ == "__main__":
