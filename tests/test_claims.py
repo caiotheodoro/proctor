@@ -43,7 +43,10 @@ EXT13_LEAD = "**Protocol 1.3, post hoc with respect to 1.0, 1.1 and 1.2.**"
 EXT13_ROW = "| Protocol 1.3, post hoc to 1.0, 1.1 and 1.2"
 EXT14_LEAD = "**Protocol 1.4, post hoc with respect to 1.0, 1.1, 1.2 and 1.3.**"
 EXT14_ROW = "| Protocol 1.4, post hoc to 1.0, 1.1, 1.2 and 1.3"
-EXT15_LEAD = "**Protocol 1.5, post hoc with respect to 1.0, 1.1, 1.2, 1.3 and 1.4.**"
+EXT15_LEAD = (
+    "**Protocol 1.5, post hoc with respect to 1.0, 1.1, 1.2, 1.3 and 1.4, "
+    "and descriptive only after corrective demotion.**"
+)
 EXT15_ROW = "| Protocol 1.5, post hoc to 1.0, 1.1, 1.2, 1.3 and 1.4"
 LATER_LEADS = (
     SENS12_LEAD,
@@ -1214,7 +1217,7 @@ def test_a_1_4_figure_cannot_vouch_for_an_earlier_sentence() -> None:
 # Protocol 1.5. Its passages are gated against `EXTERNAL15_CARD.json` and nothing else.
 EXT15_BINDINGS = [
     (
-        rf"complete on {NUM} tasks in {NUM} clusters, with {NUM} unlogged rows in each arm",
+        rf"cover {NUM} tasks in {NUM} clusters, with {NUM} unlogged rows in each arm",
         (
             "sample.tasks",
             "sample.composition.clusters",
@@ -1257,9 +1260,9 @@ EXT15_BINDINGS = [
         ),
     ),
     (
-        rf"Decode effort is {NUM} CPU-seconds, {NUM} prompt tokens and {NUM} completion "
-        rf"tokens for p13, and {NUM} CPU-seconds, {NUM} prompt tokens and {NUM} completion "
-        rf"tokens for p14, at {NUM} USD",
+        rf"Closed generation-loop effort is {NUM} CPU-seconds, {NUM} prompt tokens and "
+        rf"{NUM} completion tokens for p13, and {NUM} CPU-seconds, {NUM} prompt tokens "
+        rf"and {NUM} completion tokens for p14, at {NUM} USD",
         (
             "models.ext15_qwen14b_q4_p13.manifest.effort.cpu_seconds",
             "models.ext15_qwen14b_q4_p13.manifest.effort.prompt_tokens",
@@ -1268,6 +1271,21 @@ EXT15_BINDINGS = [
             "models.ext15_qwen14b_q4_p14.manifest.effort.prompt_tokens",
             "models.ext15_qwen14b_q4_p14.manifest.effort.completion_tokens",
             "models.ext15_qwen14b_q4_p14.manifest.effort.usd",
+        ),
+    ),
+    (
+        rf"generation `n_threads={NUM}`, batch/prompt processing `n_threads_batch={NUM}`",
+        (
+            "models.ext15_qwen14b_q4_p13.effort_scope.actual_thread_configuration.generation_threads",
+            "models.ext15_qwen14b_q4_p13.effort_scope.actual_thread_configuration.batch_prompt_processing_threads",
+        ),
+    ),
+    (
+        rf"approximately {NUM} seconds for p13 and {NUM} seconds for p14 outside "
+        rf"the measured clock scope",
+        (
+            "models.ext15_qwen14b_q4_p13.effort_scope.timestamp_span_seconds_outside_measured_clock",
+            "models.ext15_qwen14b_q4_p14.effort_scope.timestamp_span_seconds_outside_measured_clock",
         ),
     ),
     (
@@ -1298,7 +1316,9 @@ EXT15_PLAIN = {
     "1.4",
     "1.5",
     "0.2",
+    "0.3",
     "0.5",
+    "38",
     "4",
     "5",
     "13",
@@ -1328,15 +1348,15 @@ def ext15_failures(passages: str, card: dict) -> list[str]:
                 failures.append(f"{text} is not {key}")
 
     h15_pattern = (
-        rf"Across the {NUM} H15 comparisons, {NUM} are supported, {NUM} reversed, and "
-        rf"{NUM} not separated at {NUM}% cluster intervals"
+        rf"Across the {NUM} H15 comparisons, {NUM} carry the descriptive label supported, "
+        rf"{NUM} reversed, and {NUM} not separated at {NUM}% cluster intervals"
     )
     match = re.search(h15_pattern, flat)
     if match is None:
         failures.append(f"sentence not found: {h15_pattern}")
     else:
         h15_tests = [key for key in card["tests"] if key.startswith("h15_")]
-        verdicts = [card["tests"][key]["verdict"] for key in h15_tests]
+        verdicts = [card["tests"][key]["descriptive_verdict"] for key in h15_tests]
         observed = tuple(int(float(text)) for text in match.groups()[:4])
         expected = (
             len(h15_tests),
@@ -1356,11 +1376,16 @@ def ext15_failures(passages: str, card: dict) -> list[str]:
         "fresh to this repository's prior analyses",
         "not proven absent from any model's training corpus",
         "`EXTERNAL15_CARD.json`",
-        "artifact timestamps satisfying the registered p13-before-p14 order",
+        "not registered or confirmatory protocol-1.5 evidence",
+        "generation `n_threads=3`, batch/prompt processing `n_threads_batch=8`",
+        "exactly one decode per prompt",
+        "post-hoc descriptive non-registered evidence",
+        "Artifact timestamps satisfying the recorded p13-before-p14 order",
         "self-written provenance, not independent wall-clock proof",
         "both model arms are reversed against both fixed comparators at ratios 0.2 and 0.5",
-        "both model arms are supported against both fixed comparators there",
+        "both model arms are descriptively below both fixed comparators there",
         "cost-ratio dependent, not a blanket win",
+        "no corrected effort is estimated",
         "the reader-reads-call claim is not licensed for either arm",
         "not semantic-correctness or human-validation evidence",
         "The registered human audit remains unmet",
@@ -1374,13 +1399,27 @@ def ext15_failures(passages: str, card: dict) -> list[str]:
         if phrase not in flat:
             failures.append(f"missing phrase: {phrase}")
 
+    for key, test in card["tests"].items():
+        if "verdict" in test or (key.startswith("h16_") and "supported" in test):
+            failures.append(f"{key} carries an undemoted verdict/support field")
+        if test.get("registered_protocol_1_5_evidence") is not False:
+            failures.append(f"{key} no longer denies registered protocol evidence")
     arms = ("ext15_qwen14b_q4_p13", "ext15_qwen14b_q4_p14")
     if set(card["models"]) != set(arms):
-        failures.append("the card does not carry exactly the two registered model-arm blocks")
+        failures.append("the card does not carry exactly the two demoted model-arm blocks")
     if card["comparators"] is None or card["cheap_pair_controls"] is None:
         failures.append("the card does not carry comparator and cheap-pair-control outcomes")
-    if any(item.startswith("model arm ") for item in card["unmet"]):
-        failures.append("the card still records a registered model arm as unmet")
+    if card["published"].get("model_evidence_status") != "post_hoc_descriptive_non_registered":
+        failures.append("the published summary no longer carries the demotion status")
+    if card["published"].get("registered_protocol_1_5_model_evidence") is not False:
+        failures.append("the published summary no longer denies registered model evidence")
+    if "registered_vm" in json.dumps(card["models"], sort_keys=True):
+        failures.append("the card restates a superseded self-written registered role label")
+    if not any(
+        "registered H15/H16 protocol-1.5 model-arm evidence: unavailable" in item
+        for item in card["unmet"]
+    ):
+        failures.append("card no longer records the registered model-arm evidence as unavailable")
     if not any("registered human audit" in item for item in card["unmet"]):
         failures.append("card no longer records the registered human audit as unmet")
     for arm in arms:

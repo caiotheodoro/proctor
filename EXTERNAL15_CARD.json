@@ -1,8 +1,8 @@
 {
   "alpha": 0.05,
   "arm_order_binding": {
-    "rule": "p14 is admitted only after the strictly bound p13 artifact is complete",
-    "status": "artifact timestamps satisfy the registered order",
+    "rule": "p14 is ordered only after the strictly bound p13 artifact is complete",
+    "status": "artifact timestamps satisfy the recorded p13-before-p14 order for the demoted outputs",
     "timestamp_evidence": "self-written decode timestamps; not independent wall-clock proof"
   },
   "audit": null,
@@ -207,11 +207,26 @@
     "task_id_content_limitation": "task_id is not prompt content and there are no separate label/generator/item fields, but every current task_id embeds the source item id and generator in its identifier string; decode-input blindness is therefore imperfect",
     "task_id_list_sha256": "9dab69404a1f9f75008987aefc7de63f70b5e4a0ed54746758ca344d2d7bb15b"
   },
+  "evidence_status": {
+    "artifact_self_label_note": "the preserved manifests still contain their original self-written evidence_role value because evidence bytes are not altered; that self-label is superseded by this demotion",
+    "consequence": "because the outputs exist and the frozen stopping rule allowed exactly one decode per prompt, these outputs cannot license registered or confirmatory protocol-1.5 H15/H16 evidence. They are retained only as post-hoc descriptive non-registered evidence under the mixed thread configuration.",
+    "effort_limitations": [
+      "recorded wall/CPU clocks start after model construction returns and therefore omit model load",
+      "CPU figures include the unintended 8-thread batch/prompt-processing configuration",
+      "the missing model-load effort and the batch-thread distortion cannot be repaired after the fact; no corrected effort is estimated"
+    ],
+    "reason": "the decode harness set n_threads=3 but omitted n_threads_batch; in pinned llama-cpp-python 0.3.38 the batch/prompt-processing value defaulted to the host CPU count, 8 on the recorded VM. Protocol 1.5 froze 3 threads, so the actual mixed configuration was generation n_threads=3 and batch n_threads_batch=8.",
+    "registered_protocol_1_5_evidence": false,
+    "status": "post_hoc_descriptive_non_registered"
+  },
   "execution_binding": {
     "clean_tree_design": "decode output is written outside the repository and copied into evidence only after inference, so session start/end clean-tree flags are not made false by the artifact bytes themselves",
     "loader_requirements": [
       "llama-cpp-python 0.3.38",
       "n_gpu_layers 0 CPU-only construction",
+      "generation n_threads and n_threads_batch both exactly 3",
+      "exact completion-row, session-object, host-object and effort-object keys",
+      "effort gpu null and usd 0 for CPU evidence",
       "exact niceness 10",
       "one consistent host identity across sessions",
       "one constant git HEAD across session endpoints",
@@ -277,6 +292,7 @@
   "minimum_detectable_difference_method": "normal approximation at power 0.8 over cluster-level paired differences",
   "models": {
     "ext15_qwen14b_q4_p13": {
+      "artifact_self_label_superseded": true,
       "block_on_balanced_sample": {
         "audit": {
           "mean": 3.052239,
@@ -309,6 +325,22 @@
         "rows_wrong": 203
       },
       "distinct_completions": 471,
+      "effort_scope": {
+        "actual_thread_configuration": {
+          "batch_prompt_processing_basis": "omitted n_threads_batch in llama-cpp-python 0.3.38 defaults to the host CPU count",
+          "batch_prompt_processing_threads": 8,
+          "generation_threads": 3
+        },
+        "cpu_effort_distortion": "reported CPU seconds include the unintended batch/prompt-processing threads",
+        "generation_loop_cpu_seconds": 176778.4,
+        "generation_loop_wall_seconds": 36974.9,
+        "model_load_cpu_seconds": null,
+        "model_load_wall_seconds": null,
+        "timestamp_span_basis": "self-written whole-second session timestamp span minus the rounded generation-loop wall clock; an approximate bound, not corrected effort",
+        "timestamp_span_seconds_outside_measured_clock": 39.1,
+        "uncorrectable": "model-load effort and batch-thread distortion cannot be reconstructed; no corrected effort is estimated"
+      },
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "manifest": {
         "arm": "ext15_qwen14b_q4_p13",
         "completions_sha256": "9c6db7f589e5c0c1d98ddaf92741b9940f4a01c2e2aa8b84321e0d3de88e37cb",
@@ -346,7 +378,6 @@
           "unlogged_rows": 0,
           "unlogged_task_ids": []
         },
-        "evidence_role": "registered_vm",
         "frame_sha256": {
           "dropped": "2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad",
           "items": "f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766",
@@ -381,6 +412,11 @@
           "cpu_mode": "cpu_only_n_gpu_layers_0",
           "llama_cpp_python": "0.3.38",
           "niceness": 10
+        },
+        "self_written_evidence_role": {
+          "status": "superseded_by_round26_demotion",
+          "value": "omitted from the card so the false original self-label is not restated; the exact preserved bytes remain hash-pinned in the evidence folder",
+          "was_present": true
         },
         "sessions": [
           {
@@ -464,9 +500,11 @@
           "n": 536
         }
       },
-      "prompt_id": "p13_rationale"
+      "prompt_id": "p13_rationale",
+      "registered_protocol_1_5_evidence": false
     },
     "ext15_qwen14b_q4_p14": {
+      "artifact_self_label_superseded": true,
       "block_on_balanced_sample": {
         "audit": {
           "mean": 3.274254,
@@ -499,6 +537,22 @@
         "rows_wrong": 226
       },
       "distinct_completions": 4,
+      "effort_scope": {
+        "actual_thread_configuration": {
+          "batch_prompt_processing_basis": "omitted n_threads_batch in llama-cpp-python 0.3.38 defaults to the host CPU count",
+          "batch_prompt_processing_threads": 8,
+          "generation_threads": 3
+        },
+        "cpu_effort_distortion": "reported CPU seconds include the unintended batch/prompt-processing threads",
+        "generation_loop_cpu_seconds": 120663.7,
+        "generation_loop_wall_seconds": 20138.5,
+        "model_load_cpu_seconds": null,
+        "model_load_wall_seconds": null,
+        "timestamp_span_basis": "self-written whole-second session timestamp span minus the rounded generation-loop wall clock; an approximate bound, not corrected effort",
+        "timestamp_span_seconds_outside_measured_clock": 9.5,
+        "uncorrectable": "model-load effort and batch-thread distortion cannot be reconstructed; no corrected effort is estimated"
+      },
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "manifest": {
         "arm": "ext15_qwen14b_q4_p14",
         "completions_sha256": "27e00282161cc4480ba4c7c263bc9999e745fc5e30309d9c568f8ec7b8f4b42d",
@@ -536,7 +590,6 @@
           "unlogged_rows": 0,
           "unlogged_task_ids": []
         },
-        "evidence_role": "registered_vm",
         "frame_sha256": {
           "dropped": "2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad",
           "items": "f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766",
@@ -571,6 +624,11 @@
           "cpu_mode": "cpu_only_n_gpu_layers_0",
           "llama_cpp_python": "0.3.38",
           "niceness": 10
+        },
+        "self_written_evidence_role": {
+          "status": "superseded_by_round26_demotion",
+          "value": "omitted from the card so the false original self-label is not restated; the exact preserved bytes remain hash-pinned in the evidence folder",
+          "was_present": true
         },
         "sessions": [
           {
@@ -654,7 +712,8 @@
           "n": 536
         }
       },
-      "prompt_id": "p14_direct"
+      "prompt_id": "p14_direct",
+      "registered_protocol_1_5_evidence": false
     }
   },
   "post_hoc_to": [
@@ -675,6 +734,8 @@
     "frame_failed_rows": 2430,
     "frame_rows": 8414,
     "interval_level_percent": 99.81,
+    "model_evidence_status": "post_hoc_descriptive_non_registered",
+    "registered_protocol_1_5_model_evidence": false,
     "sample_clusters": 268,
     "sample_tasks": 536,
     "tests": 26
@@ -774,12 +835,15 @@
     "h15_ext15_qwen14b_q4_p13_ratio_0.2_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "reversed",
       "diff": 0.202612,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.302833,
       "lo": 0.100141,
       "minimum_detectable_difference": 0.124233,
       "outcome": "above",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.31171,
@@ -807,18 +871,20 @@
           "outcome": "above"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "reversed"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p13_ratio_0.2_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "reversed",
       "diff": 0.197951,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.295303,
       "lo": 0.101366,
       "minimum_detectable_difference": 0.125174,
       "outcome": "above",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.308329,
@@ -846,18 +912,20 @@
           "outcome": "above"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "reversed"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p13_ratio_0.5_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "reversed",
       "diff": 0.136984,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.237367,
       "lo": 0.039618,
       "minimum_detectable_difference": 0.125675,
       "outcome": "above",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.247605,
@@ -885,18 +953,20 @@
           "outcome": "above"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "reversed"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p13_ratio_0.5_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "reversed",
       "diff": 0.141376,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.236909,
       "lo": 0.04498,
       "minimum_detectable_difference": 0.128119,
       "outcome": "above",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.251754,
@@ -924,18 +994,20 @@
           "outcome": "above"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "reversed"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p13_ratio_1_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "not_separated",
       "diff": 0.027605,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.127449,
       "lo": -0.078529,
       "minimum_detectable_difference": 0.134862,
       "outcome": "includes_zero",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.146832,
@@ -963,18 +1035,20 @@
           "outcome": "includes_zero"
         }
       },
-      "sign_flip_p": 0.417058,
-      "verdict": "not_separated"
+      "sign_flip_p": 0.417058
     },
     "h15_ext15_qwen14b_q4_p13_ratio_1_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "not_separated",
       "diff": 0.047083,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.151561,
       "lo": -0.053986,
       "minimum_detectable_difference": 0.140952,
       "outcome": "includes_zero",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.169301,
@@ -1002,18 +1076,20 @@
           "outcome": "includes_zero"
         }
       },
-      "sign_flip_p": 0.182582,
-      "verdict": "not_separated"
+      "sign_flip_p": 0.182582
     },
     "h15_ext15_qwen14b_q4_p13_ratio_2_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "supported",
       "diff": -0.191154,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": -0.067535,
       "lo": -0.325548,
       "minimum_detectable_difference": 0.172328,
       "outcome": "below",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": -0.041416,
@@ -1041,18 +1117,20 @@
           "outcome": "below"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "supported"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p13_ratio_2_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "not_separated",
       "diff": -0.141502,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.000436,
       "lo": -0.284599,
       "minimum_detectable_difference": 0.187241,
       "outcome": "includes_zero",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.020992,
@@ -1082,18 +1160,20 @@
           "outcome": "includes_zero"
         }
       },
-      "sign_flip_p": 0.0029,
-      "verdict": "not_separated"
+      "sign_flip_p": 0.0029
     },
     "h15_ext15_qwen14b_q4_p13_ratio_3_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "supported",
       "diff": -0.409912,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": -0.24898,
       "lo": -0.586334,
       "minimum_detectable_difference": 0.223985,
       "outcome": "below",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": -0.221151,
@@ -1121,18 +1201,20 @@
           "outcome": "below"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "supported"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p13_ratio_3_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "supported",
       "diff": -0.330087,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": -0.137851,
       "lo": -0.532695,
       "minimum_detectable_difference": 0.247585,
       "outcome": "below",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": -0.116394,
@@ -1160,18 +1242,20 @@
           "outcome": "below"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "supported"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p13_ratio_5_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "supported",
       "diff": -0.847429,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": -0.592126,
       "lo": -1.122561,
       "minimum_detectable_difference": 0.343517,
       "outcome": "below",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": -0.558611,
@@ -1199,18 +1283,20 @@
           "outcome": "below"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "supported"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p13_ratio_5_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "supported",
       "diff": -0.707257,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": -0.41709,
       "lo": -1.013317,
       "minimum_detectable_difference": 0.3833,
       "outcome": "below",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": -0.373757,
@@ -1238,18 +1324,20 @@
           "outcome": "below"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "supported"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p14_ratio_0.2_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "reversed",
       "diff": 0.318081,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.433632,
       "lo": 0.201992,
       "minimum_detectable_difference": 0.150002,
       "outcome": "above",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.446819,
@@ -1277,18 +1365,20 @@
           "outcome": "above"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "reversed"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p14_ratio_0.2_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "reversed",
       "diff": 0.31342,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.425913,
       "lo": 0.201345,
       "minimum_detectable_difference": 0.149724,
       "outcome": "above",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.442536,
@@ -1316,18 +1406,20 @@
           "outcome": "above"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "reversed"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p14_ratio_0.5_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "reversed",
       "diff": 0.25601,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.375467,
       "lo": 0.132498,
       "minimum_detectable_difference": 0.153662,
       "outcome": "above",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.387241,
@@ -1355,18 +1447,20 @@
           "outcome": "above"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "reversed"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p14_ratio_0.5_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "reversed",
       "diff": 0.260401,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.376329,
       "lo": 0.139759,
       "minimum_detectable_difference": 0.154722,
       "outcome": "above",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.39349,
@@ -1394,18 +1488,20 @@
           "outcome": "above"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "reversed"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p14_ratio_1_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "reversed",
       "diff": 0.152558,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.276366,
       "lo": 0.018889,
       "minimum_detectable_difference": 0.164993,
       "outcome": "above",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.295668,
@@ -1433,18 +1529,20 @@
           "outcome": "above"
         }
       },
-      "sign_flip_p": 0.0006,
-      "verdict": "reversed"
+      "sign_flip_p": 0.0006
     },
     "h15_ext15_qwen14b_q4_p14_ratio_1_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "reversed",
       "diff": 0.172036,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.296395,
       "lo": 0.0324,
       "minimum_detectable_difference": 0.169257,
       "outcome": "above",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.314581,
@@ -1472,18 +1570,20 @@
           "outcome": "above"
         }
       },
-      "sign_flip_p": 0.0003,
-      "verdict": "reversed"
+      "sign_flip_p": 0.0003
     },
     "h15_ext15_qwen14b_q4_p14_ratio_2_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "not_separated",
       "diff": -0.054347,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.093801,
       "lo": -0.219656,
       "minimum_detectable_difference": 0.202573,
       "outcome": "includes_zero",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.123988,
@@ -1511,18 +1611,20 @@
           "outcome": "includes_zero"
         }
       },
-      "sign_flip_p": 0.293771,
-      "verdict": "not_separated"
+      "sign_flip_p": 0.293771
     },
     "h15_ext15_qwen14b_q4_p14_ratio_2_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "not_separated",
       "diff": -0.004695,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.154067,
       "lo": -0.178963,
       "minimum_detectable_difference": 0.214972,
       "outcome": "includes_zero",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.170246,
@@ -1550,18 +1652,20 @@
           "outcome": "includes_zero"
         }
       },
-      "sign_flip_p": 0.933607,
-      "verdict": "not_separated"
+      "sign_flip_p": 0.933607
     },
     "h15_ext15_qwen14b_q4_p14_ratio_3_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "supported",
       "diff": -0.261252,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": -0.066766,
       "lo": -0.469841,
       "minimum_detectable_difference": 0.252267,
       "outcome": "below",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": -0.04819,
@@ -1589,18 +1693,20 @@
           "outcome": "below"
         }
       },
-      "sign_flip_p": 0.0002,
-      "verdict": "supported"
+      "sign_flip_p": 0.0002
     },
     "h15_ext15_qwen14b_q4_p14_ratio_3_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "not_separated",
       "diff": -0.181426,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": 0.025397,
       "lo": -0.408497,
       "minimum_detectable_difference": 0.273206,
       "outcome": "includes_zero",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": 0.044985,
@@ -1628,18 +1734,20 @@
           "outcome": "includes_zero"
         }
       },
-      "sign_flip_p": 0.009799,
-      "verdict": "not_separated"
+      "sign_flip_p": 0.009799
     },
     "h15_ext15_qwen14b_q4_p14_ratio_5_flag_nothing": {
       "clusters": 268,
       "comparator": "flag_nothing",
+      "descriptive_verdict": "supported",
       "diff": -0.675061,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": -0.400817,
       "lo": -0.97599,
       "minimum_detectable_difference": 0.367713,
       "outcome": "below",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": -0.370268,
@@ -1667,18 +1775,20 @@
           "outcome": "below"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "supported"
+      "sign_flip_p": 0.0001
     },
     "h15_ext15_qwen14b_q4_p14_ratio_5_schema_only": {
       "clusters": 268,
       "comparator": "schema_only",
+      "descriptive_verdict": "supported",
       "diff": -0.534889,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "hi": -0.230176,
       "lo": -0.867567,
       "minimum_detectable_difference": 0.405077,
       "outcome": "below",
       "power_for_detectable_difference": 0.8,
+      "registered_protocol_1_5_evidence": false,
       "second_readings": {
         "bootstrap_other_seeds": {
           "max_hi": -0.202466,
@@ -1706,47 +1816,55 @@
           "outcome": "below"
         }
       },
-      "sign_flip_p": 0.0001,
-      "verdict": "supported"
+      "sign_flip_p": 0.0001
     },
     "h16_ext15_qwen14b_q4_p13": {
       "cheap_control_comparison": {
         "best_nondegenerate_cheap_control_signed_pairs": 56,
+        "evidence_status": "post_hoc_descriptive_non_registered",
         "licensed_meaning": "within identical-request same-item pairs, the model discriminates checker-passed from checker-failed calls beyond the enumerated surface baselines; all 149 primary pairs are different-generator pairs, so generator/style covariance is total in this primary subset; this is not unqualified semantic-reading or human-correctness evidence",
         "model_signed_pairs": 44,
         "reader_reads_call_claim_licensed": false,
+        "registered_protocol_1_5_evidence": false,
         "status": "not licensed: test unsupported or a cheap surface baseline matches/exceeds it"
       },
+      "descriptive_supported": true,
       "discordant_difference": 0.295302,
       "discordant_pairs_signed": 44,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "failed_only_flagged": 52,
       "p": 5.205691473372798e-09,
       "pairs": 149,
       "passed_only_flagged": 8,
-      "supported": true,
+      "registered_protocol_1_5_evidence": false,
       "ties": 89
     },
     "h16_ext15_qwen14b_q4_p14": {
       "cheap_control_comparison": {
         "best_nondegenerate_cheap_control_signed_pairs": 56,
+        "evidence_status": "post_hoc_descriptive_non_registered",
         "licensed_meaning": "within identical-request same-item pairs, the model discriminates checker-passed from checker-failed calls beyond the enumerated surface baselines; all 149 primary pairs are different-generator pairs, so generator/style covariance is total in this primary subset; this is not unqualified semantic-reading or human-correctness evidence",
         "model_signed_pairs": 35,
         "reader_reads_call_claim_licensed": false,
+        "registered_protocol_1_5_evidence": false,
         "status": "not licensed: test unsupported or a cheap surface baseline matches/exceeds it"
       },
+      "descriptive_supported": true,
       "discordant_difference": 0.234899,
       "discordant_pairs_signed": 35,
+      "evidence_status": "post_hoc_descriptive_non_registered",
       "failed_only_flagged": 45,
       "p": 2.0572645155203517e-06,
       "pairs": 149,
       "passed_only_flagged": 10,
-      "supported": true,
+      "registered_protocol_1_5_evidence": false,
       "ties": 94
     }
   },
   "tests_in_family": 26,
   "unit": "inferred live-id scenario group merged across exact duplicate question texts; intervals resample whole matched cluster pairs",
   "unmet": [
+    "registered H15/H16 protocol-1.5 model-arm evidence: unavailable because the round-26 decode used generation n_threads=3 with omitted n_threads_batch, which fell through to 8 batch/prompt-processing threads on the recorded host; the one allowed decode is consumed and its outputs are demoted to post-hoc descriptive non-registered evidence",
     "registered human audit: cases.jsonl and labels.jsonl are not both present"
   ]
 }

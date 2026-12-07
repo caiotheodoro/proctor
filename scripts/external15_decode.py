@@ -141,7 +141,7 @@ def _inside_repository(path: Path) -> bool:
 
 
 def _decoding(threads: int) -> dict[str, Any]:
-    return {**REGISTERED_DECODING, "threads": threads}
+    return {**REGISTERED_DECODING, "threads": threads, "n_threads_batch": threads}
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -345,14 +345,19 @@ def main() -> None:
                 git_head=start_head,
             )
         session_start = len(done)
+        model_load_wall_start = time.monotonic()
+        model_load_cpu_start = time.process_time()
         llm = llama_cpp.Llama(
             model_path=str(args.gguf),
             n_ctx=REGISTERED_DECODING["n_ctx"],
             n_gpu_layers=REGISTERED_DECODING["n_gpu_layers"],
             n_threads=args.threads,
+            n_threads_batch=args.threads,
             seed=REGISTERED_DECODING["sampler_seed"],
             verbose=False,
         )
+        model_load_wall = round(time.monotonic() - model_load_wall_start, 1)
+        model_load_cpu = round(time.process_time() - model_load_cpu_start, 1)
         wall = time.monotonic()
         cpu = time.process_time()
         prompt_tokens = 0
@@ -395,6 +400,8 @@ def main() -> None:
                             "host": _host(),
                             "last_task_id": want[end_index - 1] if count else None,
                             "model_file_sha256": model_file_sha256,
+                            "model_load_cpu_seconds": model_load_cpu,
+                            "model_load_wall_seconds": model_load_wall,
                             "niceness": os.nice(0),
                             "peak_rss_mb": round(
                                 resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1
@@ -450,6 +457,12 @@ def main() -> None:
             "completion_tokens": sum(item["completion_tokens"] for item in logs),
             "cpu_seconds": round(sum(item["cpu_seconds"] for item in logs), 1),
             "gpu": None,
+            "model_load_cpu_seconds": round(
+                sum(item["model_load_cpu_seconds"] for item in logs), 1
+            ),
+            "model_load_wall_seconds": round(
+                sum(item["model_load_wall_seconds"] for item in logs), 1
+            ),
             "peak_rss_mb": max(item["peak_rss_mb"] for item in logs),
             "prompt_tokens": sum(item["prompt_tokens"] for item in logs),
             "sessions": len(logs),

@@ -133,7 +133,7 @@ publish-dry: ## Stage the Hub cards. Uploads nothing.
 external15: ## Protocol 1.5. Rewrite EXTERNAL15_CARD.json from evidence/external15. Calls no model.
 	uv run python -m proctor_eval.external15 card
 
-external15-check: ## Protocol 1.5. Fail unless EXTERNAL15_CARD.json regenerates byte for byte.
+external15-check: ## Protocol 1.5. Fail unless EXTERNAL15_CARD.json and audit cases regenerate byte for byte.
 	uv run python -m proctor_eval.external15 check
 
 # SRC is a scratch folder outside the tree. The fetch is the one step that opens a socket.

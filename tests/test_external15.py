@@ -170,6 +170,8 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
         },
         "last_task_id": "t1",
         "model_file_sha256": external15.MODEL_FILE["file_sha256"],
+        "model_load_cpu_seconds": 0.1,
+        "model_load_wall_seconds": 0.1,
         "niceness": 10,
         "peak_rss_mb": 1.0,
         "prompt_tokens": 3,
@@ -194,10 +196,14 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
         "effort": {
             "completion_tokens": 2,
             "cpu_seconds": 1.0,
+            "gpu": None,
+            "model_load_cpu_seconds": 0.1,
+            "model_load_wall_seconds": 0.1,
             "peak_rss_mb": 1.0,
             "prompt_tokens": 3,
             "sessions": 1,
             "unlogged_rows": 0,
+            "usd": 0,
             "wall_seconds": 1.0,
         },
         "effort_reconciliation": reconciliation,
@@ -349,6 +355,8 @@ def _write_strict_p13_artifact(folder: Path) -> tuple[list, dict, dict]:
         },
         "last_task_id": task_id,
         "model_file_sha256": external15.MODEL_FILE["file_sha256"],
+        "model_load_cpu_seconds": 0.1,
+        "model_load_wall_seconds": 0.1,
         "niceness": 10,
         "peak_rss_mb": 1.0,
         "prompt_tokens": 3,
@@ -374,10 +382,14 @@ def _write_strict_p13_artifact(folder: Path) -> tuple[list, dict, dict]:
         "effort": {
             "completion_tokens": 2,
             "cpu_seconds": 1.0,
+            "gpu": None,
+            "model_load_cpu_seconds": 0.1,
+            "model_load_wall_seconds": 0.1,
             "peak_rss_mb": 1.0,
             "prompt_tokens": 3,
             "sessions": 1,
             "unlogged_rows": 0,
+            "usd": 0,
             "wall_seconds": 1.0,
         },
         "effort_reconciliation": reconciliation,
@@ -588,6 +600,7 @@ def test_registered_decoding_parameters_require_exact_scalar_types(tmp_path: Pat
         ("sampler_seed", False),
         ("temperature", 0),
         ("threads", 3.0),
+        ("n_threads_batch", 3.0),
     ):
         folder = tmp_path / f"type-{key}"
         rows, manifest, _session = _write_strict_p13_artifact(folder)
@@ -664,6 +677,8 @@ def test_predecessor_gate_cannot_hide_a_malformed_final_session_timestamp(tmp_pa
     }
     sessions = [session, empty_final]
     manifest["effort"]["sessions"] = 2
+    manifest["effort"]["model_load_cpu_seconds"] = 0.2
+    manifest["effort"]["model_load_wall_seconds"] = 0.2
     manifest["effort_reconciliation"] = external15.reconcile_sessions(
         ["t1"], sessions, "ext15_qwen14b_q4_p13", allow_legacy=False
     )
@@ -714,6 +729,8 @@ def test_actual_p14_decode_main_gates_foreign_predecessors_before_any_import(
             }
             sessions = [session, empty_final]
             manifest["effort"]["sessions"] = 2
+            manifest["effort"]["model_load_cpu_seconds"] = 0.2
+            manifest["effort"]["model_load_wall_seconds"] = 0.2
             manifest["effort_reconciliation"] = external15.reconcile_sessions(
                 ["t1"], sessions, "ext15_qwen14b_q4_p13", allow_legacy=False
             )
@@ -976,3 +993,178 @@ def test_nice10_wrapper_reaches_exact_niceness_or_fails_closed(tmp_path: Path) -
         assert run.stdout.strip() == "10"
     else:
         assert "niceness_unattainable" in run.stderr
+
+
+def test_completion_rows_reject_foreign_keys_even_when_hashes_are_updated(tmp_path: Path) -> None:
+    folder = tmp_path / "foreign-completion-key"
+    rows, manifest, _session = _write_strict_p13_artifact(folder)
+    row = {"completion": '{"violations":[]}', "operator_channel": "foreign", "task_id": "t1"}
+    raw = (json.dumps(row, sort_keys=True) + "\n").encode()
+    (folder / "completions.jsonl").write_bytes(raw)
+    manifest["completions_sha256"] = hashlib.sha256(raw).hexdigest()
+    _rewrite_strict_p13_artifact(folder, manifest, manifest["sessions"])
+    loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+    assert "binding failed: completion_row_keys" in loader_reasons
+    assert any("binding failed: completion_row_keys" in reason for reason in predecessor_reasons)
+
+
+def test_sessions_reject_foreign_keys_even_when_logs_are_consistent(tmp_path: Path) -> None:
+    folder = tmp_path / "foreign-session-key"
+    rows, manifest, session = _write_strict_p13_artifact(folder)
+    changed = {**session, "operator_channel": "foreign"}
+    _rewrite_strict_p13_artifact(folder, manifest, [changed])
+    loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+    assert "binding failed: session_provenance" in loader_reasons
+    assert any("binding failed: session_provenance" in reason for reason in predecessor_reasons)
+
+
+def test_cpu_effort_rejects_false_gpu_usd_and_foreign_keys(tmp_path: Path) -> None:
+    for case, delta in (
+        ("gpu", {"gpu": "H100"}),
+        ("usd", {"usd": 999}),
+        ("usd-bool", {"usd": False}),
+        ("foreign", {"operator_channel": "foreign"}),
+    ):
+        folder = tmp_path / f"effort-{case}"
+        rows, manifest, _session = _write_strict_p13_artifact(folder)
+        manifest["effort"] = {**manifest["effort"], **delta}
+        _rewrite_strict_p13_artifact(folder, manifest, manifest["sessions"])
+        loader_reasons, predecessor_reasons = _loader_and_predecessor_reasons(folder, rows)
+        assert "binding failed: effort" in loader_reasons
+        assert any("binding failed: effort" in reason for reason in predecessor_reasons)
+
+
+def test_checkpoint_malformed_session_json_is_structured_not_raised(tmp_path: Path) -> None:
+    folder = tmp_path / "checkpoint"
+    folder.mkdir()
+    (folder / "completions.jsonl").write_text(
+        json.dumps({"completion": '{"violations":[]}', "task_id": "t1"}, sort_keys=True) + "\n"
+    )
+    (folder / "sessions.jsonl").write_text("{not json\n")
+    rows = [({}, {"trace_id": "t1"})]
+    block = external15.checkpoint_block(folder, rows, "ext15_qwen14b_q4_p13")
+    assert block is not None
+    assert block["status"] == (
+        "invalid checkpoint: malformed sessions.jsonl; not a result and not scored"
+    )
+    assert "completions_sha256" in block
+
+
+def test_decode_constructor_passes_exact_thread_batch_kwargs_without_inference(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import sys
+    import types
+
+    import external15_decode
+
+    root = tmp_path / "constructor"
+    out = root / "out"
+    tasks_path = root / "tasks.jsonl"
+    tasks_path.parent.mkdir(parents=True)
+    tasks_path.write_text(
+        json.dumps({"call": {}, "question": "q", "task_id": "t1", "tools": []}, sort_keys=True)
+        + "\n"
+    )
+    gguf = root / "model.gguf"
+    gguf.write_bytes(b"synthetic-no-inference")
+    calls = []
+
+    class FakeLlama:
+        def __init__(self, **kwargs):
+            calls.append(kwargs)
+
+        def create_chat_completion(self, **_kwargs):
+            return {
+                "choices": [{"message": {"content": '{"violations":[]}'}}],
+                "usage": {"completion_tokens": 1, "prompt_tokens": 1},
+            }
+
+    fake_module = types.SimpleNamespace(Llama=FakeLlama)
+    monkeypatch.setitem(sys.modules, "llama_cpp", fake_module)
+    monkeypatch.setattr(
+        external15_decode,
+        "_llama_cpp_version",
+        lambda: external15.REGISTERED_RUNTIME["llama_cpp_python"],
+    )
+    monkeypatch.setattr(
+        external15_decode,
+        "require_registered_gguf",
+        lambda _path: external15.MODEL_FILE["file_sha256"],
+    )
+    monkeypatch.setattr(
+        external15_decode, "_file_sha256", lambda _path: external15.DECODE_TASKS_SHA256
+    )
+    monkeypatch.setattr(external15_decode, "_git_state", lambda: ("h", False))
+    monkeypatch.setattr(os, "nice", lambda _increment: 10)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "external15_decode.py",
+            "--gguf",
+            str(gguf),
+            "--arm",
+            "ext15_qwen14b_q4_p13",
+            "--tasks",
+            str(tasks_path),
+            "--out",
+            str(out),
+        ],
+    )
+    external15_decode.main()
+    assert len(calls) == 1
+    assert calls[0] == {
+        "model_path": str(gguf),
+        "n_ctx": external15.REGISTERED_DECODING["n_ctx"],
+        "n_gpu_layers": 0,
+        "n_threads": 3,
+        "n_threads_batch": 3,
+        "seed": 0,
+        "verbose": False,
+    }
+    session = json.loads((out / "eval" / "ext15_qwen14b_q4_p13" / "sessions.jsonl").read_text())
+    assert "model_load_cpu_seconds" in session
+    assert "model_load_wall_seconds" in session
+
+
+def test_committed_round26_bytes_are_descriptive_only_and_not_strictly_admitted() -> None:
+    rows = external15.sample()
+    for name in external15.MODEL_ARMS:
+        folder = external15.EVIDENCE / "eval" / name
+        strict, strict_reasons = external15.load_arm(folder, name, rows)
+        assert strict is None
+        assert strict_reasons
+        descriptive, descriptive_reasons = external15.load_round26_descriptive_arm(
+            folder, name, rows
+        )
+        assert descriptive is not None
+        assert descriptive_reasons == []
+        scope = external15.round26_effort_scope(descriptive[0])
+        assert scope["actual_thread_configuration"] == {
+            "batch_prompt_processing_basis": (
+                "omitted n_threads_batch in llama-cpp-python 0.3.38 defaults to the host CPU count"
+            ),
+            "batch_prompt_processing_threads": 8,
+            "generation_threads": 3,
+        }
+        assert scope["model_load_cpu_seconds"] is None
+        assert scope["model_load_wall_seconds"] is None
+
+
+def test_round26_descriptive_loader_refuses_one_byte_drift(tmp_path: Path) -> None:
+    rows = external15.sample()
+    source = external15.EVIDENCE / "eval" / "ext15_qwen14b_q4_p13"
+    target = tmp_path / "drifted"
+    target.mkdir()
+    for filename in ("completions.jsonl", "sessions.jsonl"):
+        (target / filename).write_bytes((source / filename).read_bytes())
+    (target / "manifest.json").write_bytes((source / "manifest.json").read_bytes() + b" ")
+    got, reasons = external15.load_round26_descriptive_arm(target, "ext15_qwen14b_q4_p13", rows)
+    assert got is None
+    assert any("pinned demotion hashes" in reason for reason in reasons)
+
+
+def test_audit_cases_byte_shape_is_exactly_checked() -> None:
+    rows = external15.sample()
+    path = external15.EVIDENCE / "audit" / "cases.jsonl"
+    assert path.read_bytes() == external15.audit_cases_bytes(rows)
