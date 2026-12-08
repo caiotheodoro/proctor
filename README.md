@@ -87,6 +87,13 @@ Each later protocol in full, oldest first. The Status table below gives the verd
 
 </details>
 
+<details>
+<summary>Frozen tau trajectories: a feasible census, then a read-only stop</summary>
+
+**Protocol 1.6, post hoc with respect to 1.0, 1.1, 1.2, 1.3, 1.4 and 1.5, and read-only after post-hoc corrective review.** `docs/PRE-REGISTRATION-1.6.md` froze a narrow paired tau-bench trajectory-outcome measurement before outcome inspection. The stage-0 artifact `evidence/external16/FEASIBILITY.json` records 1980 pinned records, 1854 admitted records, 116 pair-eligible clusters against a powered requirement of 83, and 0 missing task/trial combinations, with verdict `FEASIBLE`. That verdict means only that the frozen design passed its implementation feasibility gate: it is not model evidence, a discrimination result, a cost endpoint, human-validated wrongness evidence, or validation of proctor's trained detector. A post-hoc corrective review then identified canonical task-content duplication inside the frozen retail asset, so the frozen cluster unit and powered-sample arithmetic are not valid as written. That finding is a post-hoc corrective-review boundary, not registered protocol-1.6 evidence. Protocol 1.6 is therefore held read-only: no adapter frame, decode task list, completion, comparator output, confusion table, or `EXTERNAL16_CARD.json` is admitted. `make external16-check` verifies byte hashes of the frozen protocol and the two committed stage-0 files, the absence of every other external16 evidence file, and the artifact's aggregate-only shape without opening cached trajectories, rerunning the census, calling a model, or opening a socket.
+
+</details>
+
 ## Status
 
 | Item | State |
@@ -104,6 +111,7 @@ Each later protocol in full, oldest first. The Status table below gives the verd
 | Protocol 1.3, post hoc to 1.0, 1.1 and 1.2 | third-party calls; H10 is supported on both profiles; H11 is reversed for `ext_qwen7b_q4` and for `ext_phi4mini_q4` on both profiles; the registered dev-chosen-arm reading disagrees with the reversed verdict on enforce for both files; H12 is supported for `ext_qwen7b_q4` and not supported for `ext_phi4mini_q4` (`EXTERNAL13_CARD.json`) |
 | Protocol 1.4, post hoc to 1.0, 1.1, 1.2 and 1.3 | both registered VM prompt arms complete; H13 is cost-profile dependent; H14 is supported for both arms; the descriptive prompt comparison includes zero on both profiles; strict hosted reproduction agreement is reported; registered human audit unmet (`EXTERNAL14_CARD.json`) |
 | Protocol 1.5, post hoc to 1.0, 1.1, 1.2, 1.3 and 1.4 | no registered H15/H16 model-arm evidence: the only decode mixed generation 3 threads with batch/prompt-processing 8 threads and is demoted to descriptive non-registered evidence; descriptively H15 is cost-ratio dependent and H16's reader-reads-call claim is not licensed because a cheap surface control exceeds both models; registered human audit unmet (`EXTERNAL15_CARD.json`) |
+| Protocol 1.6, post hoc to 1.0, 1.1, 1.2, 1.3, 1.4 and 1.5 | stage-0 census is `FEASIBLE` with 116 pair-eligible clusters against a requirement of 83, but the tau lane is read-only after post-hoc duplicate-unit review; feasibility is not model or wrongness evidence and no decode or final card exists (`evidence/external16/FEASIBILITY.json`) |
 
 ## Run
 
@@ -113,7 +121,7 @@ make validate
 make baselines
 ```
 
-`make validate` needs no key and no GPU, and it includes `make stress-check`, which rebuilds `STRESS_CARD.json` from the tree and the saved completions under `evidence/stress/` and fails on any difference. `make baselines` rescores the model-free arms and compares them with the committed card. It leaves the card alone when they match and exits non-zero when one drifted. It does not recompute the judge or the trained arm: `artifacts/` is not in the tree, so those two blocks cannot be regenerated from a clone. The hypotheses, the cells, and the stopping rule are in `docs/PRE-REGISTRATION.md`. The conflict is in `docs/ETHICS.md`: the author works on an AI gateway, and no hypothesis calls one.
+`make validate` needs no key and no GPU, and it includes `make stress-check`, which rebuilds `STRESS_CARD.json` from the tree and the saved completions under `evidence/stress/` and fails on any difference. It also includes the read-only tau census boundary gate: that check writes nothing and does not rerun the census or inference. `make baselines` rescores the model-free arms and compares them with the committed card. It leaves the card alone when they match and exits non-zero when one drifted. It does not recompute the judge or the trained arm: `artifacts/` is not in the tree, so those two blocks cannot be regenerated from a clone. The hypotheses, the cells, and the stopping rule are in `docs/PRE-REGISTRATION.md`. The conflict is in `docs/ETHICS.md`: the author works on an AI gateway, and no hypothesis calls one.
 
 ## Limits
 

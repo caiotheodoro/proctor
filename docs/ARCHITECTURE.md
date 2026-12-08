@@ -140,3 +140,16 @@ uv run python -m proctor_eval.external14 score mine.jsonl --blind-map /tmp/proct
 ```
 
 `score` accepts any subset of the 200 registered tasks and prints the submitted arm beside only the two fixed comparators, on the balanced rows and under the registered prevalence weights. It is descriptive and self-reported; nothing checks which model wrote the file and no hypothesis reads it. The blind export uses opaque task ids and writes its scoring map outside the repository. That is file/procedural blinding only: the underlying public benchmark rows remain public, so it is not cryptographic secrecy. If a submitted subset does not consist of complete matched pairs, the prevalence-weighted block carries an explicit warning.
+
+## Protocol 1.6
+
+Frozen tau-bench stage-0 machinery, now held read-only after the post-hoc duplicate-unit review. No earlier module imports these files, and there is no adapter, decode, scorer or final card implementation for this lane.
+
+| Path | Owns | May import |
+|---|---|---|
+| `forge/proctor_forge/external16.py` | the frozen asset pins, strict parsing, structural census rules, canonical pair/order construction and aggregate-only feasibility object | standard library |
+| `scripts/external16_fetch.py` | fetch/verification of the pinned public tau-bench bytes into a cache outside the repository | `forge` |
+| `scripts/external16_feasibility.py` | the already-executed stage-0 census command; not part of validation and not authorization to continue the lane | `forge` |
+| `scripts/check_external16_readonly.py` | the read-only validation gate: pinned protocol/evidence bytes, exact evidence file set, no final card, aggregate-only artifact shape | standard library |
+
+`evidence/external16/` contains exactly `SOURCES.json` and `FEASIBILITY.json`, both read-only evidence inputs to validation. `make external16-check` writes nothing and does not open cached trajectories, rerun the census, open a socket or run inference. The `FEASIBLE` verdict means only that the frozen design passed its implementation feasibility gate. It is not model evidence or wrongness evidence, and protocol 1.6 is not an active measurement lane. A corrected tau measurement is separate pre-registered work, not an edit inside this section.
