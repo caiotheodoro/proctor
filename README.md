@@ -19,7 +19,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
-    <img src="docs/assets/hero-light.svg" alt="Illustration: price tags hanging from two strings. One arm hangs a tag on every call of a trace, the other hangs a single small tag." width="1000">
+    <img src="docs/assets/hero-light.svg" alt="Price tags on two strings, one row per arm and one column per kind of wrong call. A tag is as long as the arm's errors cost on one task when a false block is expensive: flag everything hangs six long tags, schema only hangs six stubs, one of them with no body at all." width="1000">
   </picture>
 </p>
 

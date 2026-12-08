@@ -6,7 +6,8 @@
 Writes `docs/assets/fig-loss-light.svg` and `docs/assets/fig-loss-dark.svg`. Every printed
 figure is the card's own two-place value, taken from `results.published` and
 `results.post_hoc.published`; nothing is typed here and nothing is rounded again. Bars in
-both panels share one scale, so a bar's length is comparable across the two profiles.
+both panels share one scale, so a bar's length is comparable across the two profiles, and
+the figures sit right-aligned in one column.
 """
 
 from __future__ import annotations
@@ -18,8 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 CARD = ROOT / "MEASUREMENT_CARD.json"
 OUT = ROOT / "docs" / "assets"
 
-# Ink and muted for each ground. Protocol arms are ink; post hoc arms are muted.
-THEMES = {"light": ("#111111", "#666660"), "dark": ("#fffff5", "#9a9a90")}
+# Loud, mid, muted and hairline for each ground. Protocol arms are loud; post hoc arms are mid
+# bars with muted text. Hairlines take the second mass step.
+THEMES = {
+    "light": ("#111111", "#b9b8ab", "#666660", "#d9d8cb"),
+    "dark": ("#fffff5", "#4d5662", "#9a9a90", "#2f3742"),
+}
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 
 # (label, block, key stem, post hoc). The block is `published` or `post_hoc.published`.
@@ -40,7 +45,7 @@ WIDTH = 640
 BAR_X = 214
 BAR_MAX = 350
 ROW = 31
-BAR_H = 15
+BAR_H = 9
 SIZE = 18
 
 
@@ -59,7 +64,7 @@ def rows(card: dict, profile: str) -> list[tuple[str, float, bool]]:
 
 
 def render(card: dict, theme: str) -> str:
-    ink, muted = THEMES[theme]
+    loud, mid, muted, hair = THEMES[theme]
     panels = [(name, note, rows(card, name)) for name, note in PANELS]
     top = max(value for _, _, found in panels for _, value, _ in found)
     parts = []
@@ -67,28 +72,28 @@ def render(card: dict, theme: str) -> str:
     for name, note, found in panels:
         y += 24
         parts.append(
-            f'<text x="0" y="{y}" fill="{ink}" font-weight="600">{name}'
+            f'<text x="0" y="{y}" fill="{loud}" font-weight="600">{name}'
             f'<tspan fill="{muted}" font-weight="400">: {note}</tspan></text>'
         )
         y += 12
-        first = y
         for label, value, post_hoc in found:
-            fill = muted if post_hoc else ink
+            text, bar = (muted, mid) if post_hoc else (loud, loud)
             width = round(BAR_MAX * value / top, 2)
             base = y + ROW // 2 + 6
-            tag = f'<tspan fill="{muted}"> post hoc</tspan>' if post_hoc else ""
-            parts.append(f'<text x="0" y="{base}" fill="{ink}">{label}{tag}</text>')
+            mid_y = y + ROW // 2
+            tag = " post hoc" if post_hoc else ""
+            parts.append(f'<text x="0" y="{base}" fill="{text}">{label}{tag}</text>')
             parts.append(
-                f'<rect x="{BAR_X}" y="{y + (ROW - BAR_H) // 2}" width="{width}" '
-                f'height="{BAR_H}" fill="{fill}"/>'
+                f'<rect x="{BAR_X}" y="{mid_y}" width="{BAR_MAX}" height="1" fill="{hair}"/>'
             )
             parts.append(
-                f'<text x="{round(BAR_X + width + 8, 2)}" y="{base}" fill="{fill}">{value}</text>'
+                f'<rect x="{BAR_X}" y="{mid_y - BAR_H // 2}" width="{width}" '
+                f'height="{BAR_H}" fill="{bar}"/>'
+            )
+            parts.append(
+                f'<text x="{WIDTH}" y="{base}" fill="{text}" text-anchor="end">{value}</text>'
             )
             y += ROW
-        parts.append(
-            f'<rect x="{BAR_X - 1}" y="{first}" width="1" height="{y - first}" fill="{muted}"/>'
-        )
         y += 14
     height = y - 6
     title = "Expected loss by arm on the test split, under the enforce and audit cost profiles"
