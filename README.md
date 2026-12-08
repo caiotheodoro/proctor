@@ -9,7 +9,7 @@
 <p align="center"><strong>A gateway can prove an agent was allowed to call a tool. Proctor prices whether the call was the right one.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/caiotheodoro/proctor/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/caiotheodoro/proctor/validate.yml?branch=main&amp;label=validate&amp;style=flat-square&amp;labelColor=111111&amp;color=666660" alt="validate workflow status"></a>
+  <a href="https://github.com/caiotheodoro/proctor/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/caiotheodoro/proctor/validate.yml?branch=main&amp;label=validate&amp;style=flat-square&amp;labelColor=111111" alt="validate workflow status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-666660?style=flat-square&amp;labelColor=111111" alt="license: Apache"></a>
   <a href="https://huggingface.co/datasets/caiotheodoro/proctor-desk"><img src="https://img.shields.io/badge/dataset-proctor--desk-666660?style=flat-square&amp;labelColor=111111" alt="dataset: proctor-desk on Hugging Face"></a>
 </p>
