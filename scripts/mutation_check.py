@@ -455,7 +455,18 @@ def copy_tree(dest: Path) -> None:
 
 def run_tests(tree: Path, suite: str) -> bool:
     """True when the suite passes in `tree`."""
-    command = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"]
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-q",
+        "-x",
+        "-p",
+        "no:cacheprovider",
+        # Packaging tests belong to the real checkout's editable install; a scratch copy
+        # has no independent install of its own and is only a mutation substrate.
+        "--ignore=tests/test_packaging.py",
+    ]
     if suite == "base":
         command += BASE_SUITE
         for name in BASE_DESELECT:
