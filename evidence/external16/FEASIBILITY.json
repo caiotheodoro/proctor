@@ -1,0 +1,84 @@
+{
+  "census": {
+    "admitted_records": 1854,
+    "clusters": 156,
+    "coverage": {
+      "missing_combinations": 0,
+      "powered_sample_clusters": 83
+    },
+    "duplicates": {
+      "excluded": 0
+    },
+    "exclusions": {
+      "reasons": {
+        "actions_not_nonempty_list": 108,
+        "no_nonempty_assistant_tool_calls": 20
+      },
+      "total": 126
+    },
+    "mixed_clusters": 117,
+    "pair_eligible_clusters": 116,
+    "records": 1980
+  },
+  "construction_hashes": {
+    "cluster_order_sha256": "3bf20d7a9276a75af55495f8f3fd45fead8a361f5121e8eb4d120aa5fc2bd78c",
+    "pair_selection_sha256": "810a64f2ded6ae0b6007642d001ccbbf9e3b2769baa7a8e69cd552df4db3f2d9",
+    "pairselect_order_sha256": "52251ed81813937cd8cd5ba1e87196dc5ca6814575143a6bb69b017e2240e12a"
+  },
+  "feasibility": {
+    "admitted_records": 1854,
+    "clusters": 156,
+    "duplicates": 0,
+    "exclusion_reasons": [
+      {
+        "count": 108,
+        "reason": "actions_not_nonempty_list"
+      },
+      {
+        "count": 20,
+        "reason": "no_nonempty_assistant_tool_calls"
+      }
+    ],
+    "exclusions_total": 126,
+    "missing_combinations": [],
+    "pair_eligible_clusters": 116,
+    "proceeded": true
+  },
+  "protocol": "1.6.0",
+  "sources": {
+    "commit": "7362a1708d720a4d697d042f21fd8637ea144c3b",
+    "files": [
+      {
+        "bytes": 4114038,
+        "git_blob_sha1": "a5f0d91569e740b949b37a181993b3f1822a86f4",
+        "path": "gpt-4o-airline.json",
+        "sha256": "e9e6c0297660c537f83d4fd9c476ce7a9a86ecd2784874b7bfc13be598e37bfa"
+      },
+      {
+        "bytes": 10813408,
+        "git_blob_sha1": "27f588d9157513c3ad11de3db9e824021152d580",
+        "path": "gpt-4o-retail.json",
+        "sha256": "df01707894836168ff0ec9616b0bf08f66c7e5afcf313e5fe4f7a2f5c2ec938b"
+      },
+      {
+        "bytes": 10888682,
+        "git_blob_sha1": "303ee85957d7c49d73a438179f35f062e51a1491",
+        "path": "sonnet-35-new-airline.json",
+        "sha256": "fe62fcd514b855b36f156dd4c3c7748597b392b006aff739b53337a9f3ba94d1"
+      },
+      {
+        "bytes": 26544890,
+        "git_blob_sha1": "f2296500688950bac6c54578752ef134961aee06",
+        "path": "sonnet-35-new-retail.json",
+        "sha256": "0df526398e9d2720c32d340815cffb04fe8c4f8a61b1f4f84bf3bb558f760131"
+      }
+    ],
+    "license": {
+      "bytes": 1063,
+      "sha256": "243d23d45b80122b5ac575586ccef352fdc9c45e6d7d2605449aca8a17478b42"
+    }
+  },
+  "stage": "external16-stage0",
+  "status": null,
+  "verdict": "FEASIBLE"
+}
