@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -82,6 +85,7 @@ def test_committed_source_manifest_is_the_frozen_pin_plus_mechanical_sha256() ->
     assert manifest["protocol"] == x.PROTOCOL
     assert manifest["commit"] == x.COMMIT
     assert set(manifest["files"]) == set(FILES)
+    assert x.validate_manifest_immutable_pins(manifest) is None
     for name, pin in FILES.items():
         got = manifest["files"][name]
         assert got["bytes"] == pin["bytes"]
@@ -90,6 +94,85 @@ def test_committed_source_manifest_is_the_frozen_pin_plus_mechanical_sha256() ->
         int(got["sha256"], 16)
     for key, value in LICENSE_PIN.items():
         assert manifest["license"][key] == value
+
+
+def test_manifest_pin_validator_rejects_every_immutable_pin_substitution() -> None:
+    path = Path(__file__).resolve().parents[1] / "evidence" / "external16" / "SOURCES.json"
+    original = json.loads(path.read_text())
+    name = "gpt-4o-airline.json"
+
+    for mutate in (
+        lambda m: m["files"][name].update(bytes=m["files"][name]["bytes"] - 1),
+        lambda m: m["files"][name].update(git_blob_sha1="0" * 40),
+        lambda m: m["license"].update(bytes=LICENSE_PIN["bytes"] - 1),
+        lambda m: m["license"].update(git_blob_sha1="0" * 40),
+        lambda m: m["license"].update(sha256="0" * 64),
+    ):
+        mutated = json.loads(json.dumps(original))
+        mutate(mutated)
+        assert x.validate_manifest_immutable_pins(mutated) is not None
+
+
+def test_census_cli_rejects_synthetic_substituted_manifest_pins(tmp_path: Path) -> None:
+    """Regression test for the round-1 substitution proof: reject before reading rows."""
+
+    root = Path(__file__).resolve().parents[1]
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    synthetic = b"[]"
+    synthetic_pin = {
+        "bytes": len(synthetic),
+        "git_blob_sha1": x.git_blob_sha1(synthetic),
+        "sha256": hashlib.sha256(synthetic).hexdigest(),
+    }
+    manifest = {
+        "protocol": x.PROTOCOL,
+        "commit": x.COMMIT,
+        "files": {name: dict(synthetic_pin) for name in FILES},
+        "license": dict(LICENSE_PIN),
+    }
+    for name in FILES:
+        (cache / name).write_bytes(synthetic)
+    (cache / "LICENSE").write_bytes(b"not-the-license")
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest))
+    out = tmp_path / "out.json"
+
+    pythonpath = os.pathsep.join(
+        str(root / part)
+        for part in (
+            "schema",
+            "forge",
+            "oracle",
+            "eval",
+            "baselines/schema_check",
+            "baselines/judge",
+            "model",
+            "scripts",
+        )
+    )
+    env = {**os.environ, "PYTHONPATH": pythonpath}
+    run = subprocess.run(
+        [
+            sys.executable,
+            str(root / "scripts" / "external16_feasibility.py"),
+            "--manifest",
+            str(manifest_path),
+            "--cache",
+            str(cache),
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        env=env,
+        text=True,
+        check=False,
+    )
+    assert run.returncode == 2
+    assert '"error": "manifest_pin_mismatch"' in run.stderr
+    assert "file byte or git object pin differs" in run.stderr
+    assert run.stdout == ""
+    assert not out.exists()
 
 
 # --- identifiers and structural rules -----------------------------------------------------

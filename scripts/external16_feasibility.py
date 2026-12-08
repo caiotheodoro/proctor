@@ -25,6 +25,7 @@ from proctor_forge.external16 import (
     default_cache_dir,
     feasibility_object,
     strict_json_array,
+    validate_manifest_immutable_pins,
     verify_asset_bytes,
 )
 
@@ -45,15 +46,18 @@ def main() -> None:
         manifest = json.loads(args.manifest.read_text())
     except (OSError, ValueError) as exc:
         fail("manifest_unreadable", str(exc), path=str(args.manifest))
-    if manifest.get("commit") != COMMIT or set(manifest.get("files", {})) != set(FILES):
-        fail("manifest_pin_mismatch", "manifest does not name exactly the frozen four-file asset")
+    pin_error = validate_manifest_immutable_pins(manifest)
+    if pin_error is not None:
+        fail("manifest_pin_mismatch", pin_error)
 
     parsed: dict[str, list] = {}
     source_files = []
     for name in sorted(FILES):
-        pin = manifest["files"][name]
-        if "sha256" not in pin:
+        supplied_pin = manifest["files"][name]
+        if "sha256" not in supplied_pin:
             fail("manifest_incomplete", "fetch must record SHA-256 before census", file=name)
+        pin = dict(FILES[name])
+        pin["sha256"] = supplied_pin["sha256"]
         path = args.cache / name
         try:
             raw = path.read_bytes()

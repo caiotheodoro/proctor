@@ -20,12 +20,12 @@ from pathlib import Path
 
 from proctor_forge.external16 import (
     BASE_URL,
-    COMMIT,
     FILES,
     LICENSE_PIN,
     AssetMismatch,
     default_cache_dir,
     strict_json_array,
+    validate_manifest_immutable_pins,
     verify_asset_bytes,
 )
 
@@ -40,15 +40,9 @@ def read_manifest(path: Path) -> dict:
         manifest = json.loads(path.read_text())
     except (OSError, ValueError) as exc:
         fail("manifest_unreadable", str(exc), path=str(path))
-    if manifest.get("commit") != COMMIT or set(manifest.get("files", {})) != set(FILES):
-        fail("manifest_pin_mismatch", "manifest does not name exactly the frozen four-file asset")
-    for name, pin in FILES.items():
-        for key in ("bytes", "git_blob_sha1"):
-            if manifest["files"][name].get(key) != pin[key]:
-                fail("manifest_pin_mismatch", "file byte or git object pin differs", file=name)
-    for key in ("bytes", "git_blob_sha1", "sha256"):
-        if manifest.get("license", {}).get(key) != LICENSE_PIN[key]:
-            fail("manifest_pin_mismatch", "license pin differs", key=key)
+    pin_error = validate_manifest_immutable_pins(manifest)
+    if pin_error is not None:
+        fail("manifest_pin_mismatch", pin_error)
     return manifest
 
 

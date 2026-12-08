@@ -127,6 +127,36 @@ def verify_asset_bytes(data: bytes, pin: dict[str, Any]) -> dict[str, Any]:
     return got
 
 
+def validate_manifest_immutable_pins(manifest: Any) -> str | None:
+    """Return None only when every mutable manifest pin matches the compiled pin.
+
+    The trajectory-file byte counts and git blob object ids, together with the license
+    byte/git/SHA-256 pins, are immutable protocol inputs. A manifest may additionally
+    carry mechanically computed trajectory SHA-256 values, but it may never redefine the
+    immutable pins used to admit bytes into the census.
+    """
+
+    if not isinstance(manifest, dict):
+        return "manifest is not an object"
+    files = manifest.get("files")
+    if manifest.get("commit") != COMMIT or not isinstance(files, dict) or set(files) != set(FILES):
+        return "manifest does not name exactly the frozen four-file asset"
+    for name, immutable in FILES.items():
+        supplied = files.get(name)
+        if not isinstance(supplied, dict):
+            return f"file pin is not an object: {name}"
+        for key in ("bytes", "git_blob_sha1"):
+            if supplied.get(key) != immutable[key]:
+                return f"file byte or git object pin differs: {name}"
+    license_pin = manifest.get("license")
+    if not isinstance(license_pin, dict):
+        return "license pin is not an object"
+    for key in ("bytes", "git_blob_sha1", "sha256"):
+        if license_pin.get(key) != LICENSE_PIN[key]:
+            return f"license pin differs: {key}"
+    return None
+
+
 def file_domain(file_stem: str) -> str:
     if file_stem.endswith("-airline"):
         return "airline"
