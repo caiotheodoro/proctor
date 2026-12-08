@@ -9,6 +9,7 @@ explicit `packages` list exists, so the explicit list and a matching tree are th
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text())
 
 PACKAGES = [
+    "proctor_cli",
     "proctor_schema",
     "proctor_forge",
     "proctor_oracle",
@@ -30,6 +32,7 @@ PACKAGES = [
 
 # Where each package lives in the multi-root layout, owner directory first.
 PACKAGE_DIRS = {
+    "proctor_cli": "cli/proctor_cli",
     "proctor_schema": "schema/proctor_schema",
     "proctor_forge": "forge/proctor_forge",
     "proctor_oracle": "oracle/proctor_oracle",
@@ -78,7 +81,7 @@ def test_every_proctor_package_in_the_tree_is_declared() -> None:
     # A new proctor_* package that is not in the explicit list would build an incomplete
     # distribution: the declared set must cover every package directory in the tree.
     found = set()
-    for owner in ("schema", "forge", "oracle", "eval", "model", "baselines"):
+    for owner in ("cli", "schema", "forge", "oracle", "eval", "model", "baselines"):
         owner_path = ROOT / owner
         if not owner_path.is_dir():
             continue
@@ -116,3 +119,103 @@ def test_editable_resolution_is_inside_the_tree(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
     assert Path(result.stdout.strip()) == ROOT
+
+
+def test_wheel_installed_console_script_runs_outside_the_tree(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    build = subprocess.run(
+        ["uv", "build", "--wheel", "--out-dir", str(dist)],
+        cwd=ROOT,
+        env=clean_env(),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert build.returncode == 0, build.stderr
+    wheels = list(dist.glob("proctor-0.2.0-*.whl"))
+    assert len(wheels) == 1
+
+    venv = tmp_path / "venv"
+    created = subprocess.run(
+        ["uv", "venv", str(venv)],
+        cwd=tmp_path,
+        env=clean_env(),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert created.returncode == 0, created.stderr
+    python = venv / "bin" / "python"
+    installed = subprocess.run(
+        ["uv", "pip", "install", "--python", str(python), str(wheels[0])],
+        cwd=tmp_path,
+        env=clean_env(),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert installed.returncode == 0, installed.stderr
+
+    proctor = venv / "bin" / "proctor"
+    version = subprocess.run(
+        [str(proctor), "--version"],
+        cwd=tmp_path,
+        env=clean_env(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert version.returncode == 0, version.stderr
+    assert version.stdout.strip() == "proctor 0.2.0"
+
+    output = tmp_path / "wheel-dump.jsonl"
+    dump = subprocess.run(
+        [
+            str(proctor),
+            "dump",
+            "stress12",
+            "--workspace",
+            str(ROOT),
+            "--output",
+            str(output),
+        ],
+        cwd=tmp_path,
+        env=clean_env(),
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert dump.returncode == 0, dump.stderr
+    first = json.loads(output.read_text().splitlines()[0])
+    assert sorted(first) == ["messages", "task_id"]
+
+    external = tmp_path / "wheel-external13.jsonl"
+    external_dump = subprocess.run(
+        [
+            str(proctor),
+            "dump",
+            "external13",
+            "--workspace",
+            str(ROOT),
+            "--output",
+            str(external),
+            "--sample",
+        ],
+        cwd=tmp_path,
+        env=clean_env(),
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert external_dump.returncode == 0, external_dump.stderr
+    external_first = json.loads(external.read_text().splitlines()[0])
+    assert sorted(external_first) == ["call", "request", "task_id", "tools"]
+
+
+def test_makefile_development_gates_cover_the_cli_and_examples() -> None:
+    text = (ROOT / "Makefile").read_text()
+    pythonpath = next(line for line in text.splitlines() if line.startswith("export PYTHONPATH"))
+    assert "$(CURDIR)/cli" in pythonpath
+    lint_loop = next(line for line in text.splitlines() if line.strip().startswith("for d in "))
+    for owner in ("cli", "examples"):
+        assert owner in lint_loop.split()

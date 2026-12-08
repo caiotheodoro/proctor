@@ -12,6 +12,8 @@
 | `baselines/judge/` | prompt, parse, stub transport, live transport, the completions file and its rescoring, the pinned model revision | `schema`; the CLI and `completions` also import `forge` and `eval` to score |
 | `model/` | SFT then GRPO, seed exclusion, the decode, the effort meter | `schema`, `forge`, `oracle`, `eval`, `baselines/judge` |
 | `cloud/` | Modal L4 entry point that calls `model/` | `model` |
+| `cli/` | the versioned read-only `proctor` console interface for self-reported dump/score workflows | `eval`, `baselines/judge` |
+| `examples/` | provider examples that demonstrate the external adapter boundary | nothing in this repo |
 | `tests/` | one file per owner, plus integration | the package under test |
 
 `schema/` is read-only after the wave that introduces it. `docs/PRE-REGISTRATION.md` is read-only after the freeze commit. `docs/DECISIONS.md` is append-only.
@@ -21,6 +23,10 @@ The generator and the oracle meet only at types and at the self-check. The gener
 `flag_everything` lives in `eval/` because it is the floor of the score, not a baseline someone might forget to run. `schema_only` lives under `baselines/` because it is the incumbent.
 
 No package reads the environment except `baselines/judge/` (the live server) and `model/` (to refuse the laptop). Tests use a stub transport and never a network.
+
+The console interface is documented in `docs/CLI.md`. It is additive packaging only: card
+creation, evidence admission, inference and protocol-specific check commands remain in the
+owning protocol modules.
 
 ## Protocol 1.1
 

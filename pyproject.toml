@@ -1,10 +1,13 @@
 [project]
 name = "proctor"
-version = "0.0.0"
+version = "0.2.0"
 description = "Prices agent tool-call violations against a deterministic oracle, and reports every arm beside the cheap arms it has to beat."
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
 dependencies = ["pydantic>=2.7"]
+
+[project.scripts]
+proctor = "proctor_cli.main:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.5"]
@@ -19,6 +22,7 @@ build-backend = "setuptools.build_meta"
 # fails on the flat layout's many top-level directories, and it is the
 # complete set of packages the Makefile puts on PYTHONPATH.
 packages = [
+    "proctor_cli",
     "proctor_schema",
     "proctor_forge",
     "proctor_oracle",
@@ -29,6 +33,7 @@ packages = [
 ]
 
 [tool.setuptools.package-dir]
+proctor_cli = "cli/proctor_cli"
 proctor_schema = "schema/proctor_schema"
 proctor_forge = "forge/proctor_forge"
 proctor_oracle = "oracle/proctor_oracle"
@@ -48,6 +53,7 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [
+    "cli",
     "schema",
     "forge",
     "oracle",
