@@ -1,6 +1,7 @@
 """Run the aggregate-only protocol-1.6 stage-0 census feasibility artifact.
 
-    python scripts/external16_feasibility.py \
+    PYTHONPATH=schema:forge:oracle:eval:baselines/schema_check:baselines/judge \
+        uv run python scripts/external16_feasibility.py \
         --manifest evidence/external16/SOURCES.json --out evidence/external16/FEASIBILITY.json
 
 The command verifies the pinned bytes and strict JSON shape, computes the mechanical census,

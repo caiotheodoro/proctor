@@ -1,6 +1,7 @@
 """Fetch and integrity-pin the four frozen tau-bench trajectory assets for protocol 1.6.
 
-    python scripts/external16_fetch.py --manifest evidence/external16/SOURCES.json
+    PYTHONPATH=schema:forge:oracle:eval:baselines/schema_check:baselines/judge \
+        uv run python scripts/external16_fetch.py --manifest evidence/external16/SOURCES.json
 
 The assets are written outside the repository to ~/.cache/proctor/external16/<commit> unless
 `--cache` is given. Byte count, git blob object id, UTF-8, and strict top-level JSON-array
