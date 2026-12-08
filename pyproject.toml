@@ -9,8 +9,33 @@ dependencies = ["pydantic>=2.7"]
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.5"]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+# The tree is a multi-root layout: each importable package lives one level
+# under its owner directory. The explicit list replaces auto-discovery, which
+# fails on the flat layout's many top-level directories, and it is the
+# complete set of packages the Makefile puts on PYTHONPATH.
+packages = [
+    "proctor_schema",
+    "proctor_forge",
+    "proctor_oracle",
+    "proctor_eval",
+    "proctor_model",
+    "proctor_judge",
+    "proctor_schema_check",
+]
+
+[tool.setuptools.package-dir]
+proctor_schema = "schema/proctor_schema"
+proctor_forge = "forge/proctor_forge"
+proctor_oracle = "oracle/proctor_oracle"
+proctor_eval = "eval/proctor_eval"
+proctor_model = "model/proctor_model"
+proctor_judge = "baselines/judge/proctor_judge"
+proctor_schema_check = "baselines/schema_check/proctor_schema_check"
 
 [tool.ruff]
 line-length = 100
