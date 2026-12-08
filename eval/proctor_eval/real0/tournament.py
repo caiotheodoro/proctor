@@ -139,9 +139,25 @@ def loss_count(gold: tuple[str, ...], predicted: tuple[str, ...], ratio: Fractio
     return Fraction(fp) + ratio * Fraction(fn)
 
 
-def fold_index(cluster_id: str, seed: int = CV_SEED, folds: int = CV_FOLDS) -> int:
-    digest = hashlib.sha256(f"{seed}|{cluster_id}".encode()).hexdigest()
-    return int(digest, 16) % folds
+def fold_assignments(
+    cluster_order: list[str], seed: int = CV_SEED, folds: int = CV_FOLDS
+) -> dict[str, int]:
+    """Assign clusters by seeded hash order, round-robin across folds.
+
+    Unlike raw hash-modulo binning, this construction is balanced by design when
+    there are at least as many clusters as folds.  The tournament still verifies
+    the operative shape below rather than trusting the construction.
+    """
+
+    if folds <= 0:
+        raise ValueError("cross-validation fold count must be positive")
+    if len(cluster_order) < folds:
+        raise ValueError("degenerate cross-validation: fewer clusters than folds")
+    keyed = sorted(
+        cluster_order,
+        key=lambda cluster: (hashlib.sha256(f"{seed}|{cluster}".encode()).hexdigest(), cluster),
+    )
+    return {cluster: index % folds for index, cluster in enumerate(keyed)}
 
 
 def _ratio_name(ratio: Fraction) -> str:
@@ -181,9 +197,7 @@ def tournament_result(
     labels = {row["opaque_id"]: tuple(row["violations"]) for row in label_rows}
     clusters = {row["opaque_id"]: row["cluster_id"] for row in linkage_rows}
     cluster_order = sorted(set(clusters.values()))
-    assignments = {
-        cluster: fold_index(cluster, seed=seed, folds=folds) for cluster in cluster_order
-    }
+    assignments = fold_assignments(cluster_order, seed=seed, folds=folds)
     templates = frozen_comparators()
     comparator_ids = sorted(item.comparator_id for item in templates)
     if "flag_everything" not in comparator_ids or "flag_nothing" not in comparator_ids:
@@ -193,14 +207,28 @@ def tournament_result(
         item.comparator_id: {ratio: Fraction(0) for ratio in RATIOS} for item in templates
     }
     event_total = 0
+    fold_counts: list[dict[str, int]] = []
     for fold in range(folds):
+        fold_clusters = {cluster for cluster, assigned in assignments.items() if assigned == fold}
         test_ids = {
             row["opaque_id"] for row in rows if assignments[clusters[row["opaque_id"]]] == fold
         }
         train_rows = [row for row in rows if row["opaque_id"] not in test_ids]
         test_rows = [row for row in rows if row["opaque_id"] in test_ids]
+        train_clusters = {clusters[row["opaque_id"]] for row in train_rows}
         train_labels = {key: value for key, value in labels.items() if key not in test_ids}
+        if not fold_clusters or not test_rows or not train_clusters or not train_rows:
+            raise ValueError(f"degenerate cross-validation fold: {fold}")
         event_total += len(test_rows)
+        fold_counts.append(
+            {
+                "clusters": len(fold_clusters),
+                "events": len(test_rows),
+                "fold": fold,
+                "training_clusters": len(train_clusters),
+                "training_events": len(train_rows),
+            }
+        )
         for template in templates:
             comparator = _fresh_comparator(template)
             comparator.fit(train_rows, train_labels)
@@ -248,6 +276,11 @@ def tournament_result(
         "cv_folds": folds,
         "event_count": len(rows),
         "fold_assignments": {key: assignments[key] for key in cluster_order},
+        "fold_counts": fold_counts,
+        "fold_shape_rule": (
+            "every fold has at least one cluster and event and leaves at least one "
+            "cluster and event for fitting"
+        ),
         "schema": "proctor.real0.comparator-freeze.v1",
         "seed": seed,
     }

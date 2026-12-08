@@ -131,9 +131,10 @@ def run_readiness(
         pure = not impure and not structural
         checks.append(
             _check(
-                "decode_input_purity",
+                "decode_input_lexical_shape_admission",
                 pure,
-                "no scoring-side fields present"
+                "no denylisted key spelling or frozen-envelope violation detected; "
+                "lexical scanning cannot prove meaning-based absence"
                 if pure
                 else "; ".join(sorted(set(impure + structural))),
             )
@@ -170,7 +171,17 @@ def run_readiness(
                 _check(
                     "decode_lane_label_separation",
                     True,
-                    "labels and linkage remained unopened until completion admission finished",
+                    "parent-ordering only: labels and linkage were unopened by the parent "
+                    "until completion admission finished; the unsandboxed child can still "
+                    "read files",
+                )
+            )
+            checks.append(
+                _check(
+                    "completion_scoring_boundary",
+                    True,
+                    "completions are shape, join, and reproducibility checked but are not "
+                    "consumed by the tournament or scored",
                 )
             )
         except (ArtifactRejection, ValueError) as exc:
@@ -260,6 +271,7 @@ def run_readiness(
         tournament_block = {
             "champions": parsed["champions"],
             "comparator_count": parsed["comparator_count"],
+            "fold_counts": parsed["fold_counts"],
             "freeze_sha256": parsed["freeze_sha256"],
             "seed": parsed["seed"],
             "status": "frozen",
@@ -281,8 +293,15 @@ def run_readiness(
             "no real-population transport",
             "no deployment-economics inference",
             "artifact admission does not prove non-inspection",
+            "label separation is parent-ordering only rather than sandboxing",
+            "completions are shape, join, and reproducibility checked but not scored",
+            "the decode-input scan is lexical and envelope-bound rather than proof of "
+            "meaning-based absence",
         ],
         "power_gate": {
+            "distinct_difference_count": power.distinct_difference_count,
+            "minimum_required_sessions": power.minimum_required_sessions,
+            "off_modal_difference_count": power.off_modal_difference_count,
             "required_sessions": power.required_sessions,
             "status": power.status,
             "variance_upper": power.variance_upper,
@@ -302,13 +321,17 @@ def run_readiness(
             _check("claim_language_boundary", True, "prohibited claim terms absent")
         )
     if completion_data:
-        (out_root / "completions.jsonl.sha256").write_text(
-            sha256_bytes(completion_data) + "\n", encoding="utf-8"
-        )
+        completion_hash_path = out_root / "completions.jsonl.sha256"
+        completion_hash_path.write_text(sha256_bytes(completion_data) + "\n", encoding="utf-8")
+        completion_hash_path.chmod(0o644)
     if tournament_data:
-        (out_root / "comparator_freeze.json").write_bytes(tournament_data)
+        tournament_path = out_root / "comparator_freeze.json"
+        tournament_path.write_bytes(tournament_data)
+        tournament_path.chmod(0o644)
     card_bytes = canonical_bytes(card)
-    (out_root / "readiness_card.json").write_bytes(card_bytes)
+    card_path = out_root / "readiness_card.json"
+    card_path.write_bytes(card_bytes)
+    card_path.chmod(0o644)
     return card
 
 

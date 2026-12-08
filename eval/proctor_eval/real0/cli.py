@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import os
+import stat
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
+from proctor_eval.real0.artifacts import ArtifactRejection, load_artifact
 from proctor_eval.real0.canaries import generate_corpus
 from proctor_eval.real0.harness import run_readiness
 
@@ -16,8 +20,52 @@ def build(corpus: Path, out: Path) -> None:
     run_readiness(corpus, out)
 
 
+def _tree_snapshot(root: Path, prefix: str) -> dict[str, tuple[str, int, Any]]:
+    """Snapshot object type, permission bits, and bytes without following links."""
+
+    result: dict[str, tuple[str, int, Any]] = {}
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        with os.scandir(directory) as entries:
+            children = sorted(entries, key=lambda entry: entry.name)
+        for entry in children:
+            path = Path(entry.path)
+            relative = f"{prefix}/{path.relative_to(root).as_posix()}"
+            info = entry.stat(follow_symlinks=False)
+            mode = stat.S_IMODE(info.st_mode)
+            if stat.S_ISREG(info.st_mode):
+                result[relative] = ("regular", mode, path.read_bytes())
+            elif stat.S_ISLNK(info.st_mode):
+                result[relative] = ("symlink", mode, os.readlink(path))
+            elif stat.S_ISDIR(info.st_mode):
+                pending.append(path)
+            else:
+                result[relative] = ("other", mode, None)
+    return result
+
+
+def _admit_committed_artifacts(corpus: Path, out: Path) -> str | None:
+    try:
+        for directory, kind in (
+            (corpus / "decode_inputs", "real0.decode_inputs"),
+            (corpus / "labels", "real0.labels"),
+            (corpus / "linkage", "real0.linkage"),
+            (out / "completions", "real0.completions"),
+        ):
+            load_artifact(directory, kind)
+    except ArtifactRejection as exc:
+        return str(exc)
+    return None
+
+
 def check(corpus: Path, out: Path) -> int:
-    """Regenerate in scratch and fail unless every committed byte is identical."""
+    """Strictly admit evidence, then compare deterministic regeneration byte/type/mode."""
+
+    rejection = _admit_committed_artifacts(corpus, out)
+    if rejection is not None:
+        print(f"real0-check artifact admission rejection: {rejection}", file=sys.stderr)
+        return 1
 
     with tempfile.TemporaryDirectory(prefix="proctor-real0-check-") as tmp:
         scratch = Path(tmp)
@@ -25,15 +73,8 @@ def check(corpus: Path, out: Path) -> int:
         scratch_out = scratch / "run"
         build(scratch_corpus, scratch_out)
 
-        def tree_bytes(root: Path, prefix: str) -> dict[str, bytes]:
-            return {
-                f"{prefix}/{path.relative_to(root).as_posix()}": path.read_bytes()
-                for path in sorted(root.rglob("*"))
-                if path.is_file()
-            }
-
-        expected = tree_bytes(corpus, "corpus") | tree_bytes(out, "run")
-        actual = tree_bytes(scratch_corpus, "corpus") | tree_bytes(scratch_out, "run")
+        expected = _tree_snapshot(corpus, "corpus") | _tree_snapshot(out, "run")
+        actual = _tree_snapshot(scratch_corpus, "corpus") | _tree_snapshot(scratch_out, "run")
         if expected != actual:
             missing = sorted(set(expected) - set(actual))
             foreign = sorted(set(actual) - set(expected))

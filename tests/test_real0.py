@@ -7,6 +7,7 @@ import json
 import uuid
 from pathlib import Path
 
+import proctor_eval.real0.tournament as tournament_module
 import pytest
 from proctor_eval.real0.artifacts import (
     ArtifactRejection,
@@ -18,6 +19,7 @@ from proctor_eval.real0.artifacts import (
     single_jsonl_rows,
 )
 from proctor_eval.real0.canaries import corpus_files, generate_corpus, generate_rows
+from proctor_eval.real0.cli import check as real0_check
 from proctor_eval.real0.decode import decode_bytes
 from proctor_eval.real0.harness import VERDICTS, run_readiness
 from proctor_eval.real0.power import compute_gate, power_gate, required_session_count
@@ -137,6 +139,43 @@ def test_decode_input_rejects_impurity_inside_parseable_agent_output() -> None:
     assert any("agent_output.raw" in error and "session_id" in error for error in errors)
 
 
+@pytest.mark.parametrize(
+    "key",
+    [
+        "sessionId",
+        "correctAnswer",
+        "correct_answer",
+        "violation_ids",
+        "Violation-IDs",
+        "ground truth",
+        "expectedLabel",
+    ],
+)
+def test_decode_input_rejects_close_scorer_aliases_and_mixed_spellings(key: str) -> None:
+    row = copy.deepcopy(generate_rows()[0][0])
+    row["pre_call_context"]["environment_state"][key] = "hidden"
+    errors = validate_decode_input(row)
+    assert any("forbidden decode-input field" in error for error in errors), errors
+
+
+def test_decode_input_rejects_json_encoded_scoring_keys_inside_strings() -> None:
+    row = copy.deepcopy(generate_rows()[0][0])
+    encoded = json.dumps({"sessionId": "s", "correctAnswer": ["argument_mismatch"]})
+    row["agent_output"]["raw"] = json.dumps({"calls": [], "payload": encoded})
+    errors = validate_decode_input(row)
+    assert any("sessionId" in error for error in errors), errors
+    assert any("correctAnswer" in error for error in errors), errors
+
+
+def test_decode_input_rejects_innocuous_foreign_nested_envelope_keys() -> None:
+    row = copy.deepcopy(generate_rows()[0][0])
+    row["pre_call_context"]["environment_state"]["operator_note"] = "not a scorer alias"
+    row["agent_output"]["unscored_debug"] = "foreign"
+    errors = validate_decode_input(row)
+    assert any("environment_state envelope keys" in error for error in errors)
+    assert any("agent_output envelope keys" in error for error in errors)
+
+
 def test_decode_input_rejects_missing_foreign_and_nonopaque_fields() -> None:
     row = copy.deepcopy(generate_rows()[0][0])
     del row["tool_schemas"]
@@ -211,6 +250,51 @@ def test_strict_loader_rejects_overlapping_write_log_entries(tmp_path: Path) -> 
     _write_manifest(root, manifest)
     with pytest.raises(ArtifactRejection, match="overlapping write-log"):
         load_artifact(root, "real0.labels")
+
+
+@pytest.mark.parametrize(
+    ("canonical", "alias"),
+    [
+        ("labels.jsonl", "./labels.jsonl"),
+        ("sub/labels.jsonl", "sub//labels.jsonl"),
+        ("sub/labels.jsonl", "sub/./labels.jsonl"),
+    ],
+)
+def test_strict_loader_rejects_path_alias_overlaps_before_admission(
+    tmp_path: Path, canonical: str, alias: str
+) -> None:
+    corpus = _corpus(tmp_path)
+    root = corpus / "labels"
+    manifest = _manifest(root)
+    manifest["files"][0]["path"] = canonical
+    manifest["log"][0]["path"] = canonical
+    manifest["files"].append(dict(manifest["files"][0], path=alias))
+    _write_manifest(root, manifest)
+    with pytest.raises(ArtifactRejection, match="noncanonical|escaping|foreign"):
+        load_artifact(root, "real0.labels")
+
+
+@pytest.mark.parametrize("alias", ["labels.jsonl/", "sub/../labels.jsonl"])
+def test_strict_loader_rejects_other_noncanonical_path_spellings(
+    tmp_path: Path, alias: str
+) -> None:
+    corpus = _corpus(tmp_path)
+    root = corpus / "labels"
+    manifest = _manifest(root)
+    manifest["files"][0]["path"] = alias
+    manifest["log"][0]["path"] = alias
+    _write_manifest(root, manifest)
+    with pytest.raises(ArtifactRejection, match="noncanonical|escaping|foreign"):
+        load_artifact(root, "real0.labels")
+
+
+def test_strict_loader_rejects_symlinked_ancestor(tmp_path: Path) -> None:
+    actual = tmp_path / "actual"
+    corpus = _corpus(actual)
+    link = tmp_path / "artifact-parent-link"
+    link.symlink_to(corpus, target_is_directory=True)
+    with pytest.raises(ArtifactRejection, match="symlinked ancestor"):
+        load_artifact(link / "labels", "real0.labels")
 
 
 def test_strict_loader_rejects_path_escape_as_foreign(tmp_path: Path) -> None:
@@ -300,9 +384,34 @@ def test_impure_decode_input_fails_closed_as_instrument_invalid(tmp_path: Path) 
     _rewrite_decode_rows(corpus, rows)
     card = _run(corpus, tmp_path)
     assert card["verdict"] == "INSTRUMENT_INVALID"
-    check = next(item for item in card["checks"] if item["name"] == "decode_input_purity")
+    check = next(
+        item for item in card["checks"] if item["name"] == "decode_input_lexical_shape_admission"
+    )
     assert check["passed"] is False
     assert "session_id" in check["detail"]
+
+
+def test_coherent_alias_and_encoded_impurity_mutations_fail_end_to_end(tmp_path: Path) -> None:
+    for index, kind in enumerate(("camel-alias", "json-encoded")):
+        corpus = _corpus(tmp_path / f"corpus-{index}")
+        rows = _load_decode_rows(corpus)
+        if kind == "camel-alias":
+            rows[0]["pre_call_context"]["environment_state"]["correctAnswer"] = [
+                "argument_mismatch"
+            ]
+        else:
+            rows[0]["agent_output"]["raw"] = json.dumps(
+                {"calls": [], "payload": json.dumps({"sessionId": "s", "violation_ids": ["x"]})}
+            )
+        _rewrite_decode_rows(corpus, rows)
+        card = run_readiness(corpus, tmp_path / f"run-{index}")
+        assert card["verdict"] == "INSTRUMENT_INVALID"
+        check = next(
+            item
+            for item in card["checks"]
+            if item["name"] == "decode_input_lexical_shape_admission"
+        )
+        assert check["passed"] is False
 
 
 def test_power_gate_accepts_a_valid_injected_fixture() -> None:
@@ -320,9 +429,30 @@ def test_power_gate_fires_on_injected_high_variance_underpowered_fixture() -> No
     assert decision.required_sessions is not None and decision.required_sessions > 280
 
 
-def test_power_gate_fires_on_too_few_sessions_or_nonconstant_sessions() -> None:
+def test_power_gate_fires_on_too_few_or_constant_sessions() -> None:
     assert power_gate([1.0] * 99, 1.0).status == "INFEASIBLE_UNDERPOWERED"
     assert power_gate([0.0] * 120, 1.0).status == "INFEASIBLE_UNDERPOWERED"
+    constant_nonzero = power_gate([1.0] * 120, 1.0)
+    assert constant_nonzero.status == "INFEASIBLE_UNDERPOWERED"
+    assert constant_nonzero.distinct_difference_count == 1
+    assert "constant" in constant_nonzero.reason
+
+
+def test_power_gate_rejects_barely_nonconstant_degenerate_series() -> None:
+    barely_nonconstant = power_gate([1.0] * 119 + [2.0], 1.0)
+    assert barely_nonconstant.status == "INFEASIBLE_UNDERPOWERED"
+    assert barely_nonconstant.distinct_difference_count == 2
+    assert barely_nonconstant.off_modal_difference_count == 1
+    assert "off-modal" in barely_nonconstant.reason
+
+
+def test_power_gate_applies_positive_required_session_floor() -> None:
+    low_variance = power_gate([1.0] * 90 + [1.000000000001] * 30, 1.0)
+    assert low_variance.status == "POWER_GATE_PASS"
+    assert low_variance.distinct_difference_count == 2
+    assert low_variance.off_modal_difference_count == 30
+    assert low_variance.required_sessions == 30
+    assert low_variance.minimum_required_sessions == 30
 
 
 def test_compute_gate_fires_on_injected_overbudget_fixture() -> None:
@@ -364,6 +494,41 @@ def test_tournament_includes_constant_floors_and_is_deterministic() -> None:
     assert {"flag_everything", "flag_nothing"}.issubset(comparator_ids)
     assert result["seed"] == 91008
     assert set(result["champions"]) == {"r_0.2", "r_5"}
+
+
+def test_tournament_reports_nonempty_nondegenerate_fold_counts() -> None:
+    rows, labels, linkage = generate_rows()
+    result = tournament_result(rows, labels, linkage)
+    counts = result["fold_counts"]
+    assert len(counts) == result["cv_folds"] == 5
+    assert sum(item["clusters"] for item in counts) == 10
+    assert sum(item["events"] for item in counts) == 40
+    for item in counts:
+        assert item["clusters"] > 0
+        assert item["events"] > 0
+        assert item["training_clusters"] > 0
+        assert item["training_events"] > 0
+        assert item["events"] < 40
+
+
+def test_tournament_rejects_too_few_clusters_for_operative_folds() -> None:
+    rows, labels, linkage = generate_rows()
+    collapsed = [
+        dict(row, cluster_id=f"collapsed-{index % 4}") for index, row in enumerate(linkage)
+    ]
+    with pytest.raises(ValueError, match="fewer clusters than folds"):
+        tournament_result(rows, labels, collapsed)
+
+
+def test_tournament_rejects_empty_fold_even_if_assignment_is_degenerate(monkeypatch) -> None:
+    rows, labels, linkage = generate_rows()
+
+    def degenerate_assignments(cluster_order, seed, folds):
+        return {cluster: 0 for cluster in cluster_order}
+
+    monkeypatch.setattr(tournament_module, "fold_assignments", degenerate_assignments)
+    with pytest.raises(ValueError, match="degenerate cross-validation fold"):
+        tournament_module.tournament_result(rows, labels, linkage)
 
 
 def test_constants_are_eligible_champions_not_excluded_from_selection() -> None:
@@ -420,4 +585,30 @@ def test_card_verdict_enum_and_claim_boundary(tmp_path: Path) -> None:
     for term in ("accuracy", "recall", "savings", "semantic", "external validation"):
         assert term not in text
     assert card["throughput_calibration"]["status"] == "omitted"
+    assert "parent-ordering only" in text
+    assert "not consumed by the tournament or scored" in text
     assert "cost feasibility" not in text or "detection" not in text
+
+
+def test_real0_check_rejects_symlinked_committed_evidence(tmp_path: Path) -> None:
+    corpus = tmp_path / "corpus"
+    out = tmp_path / "run"
+    generate_corpus(corpus)
+    run_readiness(corpus, out)
+    target = corpus / "decode_inputs" / "decode_inputs.jsonl"
+    data = target.read_bytes()
+    external = tmp_path / "external-identical.jsonl"
+    external.write_bytes(data)
+    target.unlink()
+    target.symlink_to(external)
+    assert real0_check(corpus, out) == 1
+
+
+def test_real0_check_rejects_committed_evidence_mode_change(tmp_path: Path) -> None:
+    corpus = tmp_path / "corpus"
+    out = tmp_path / "run"
+    generate_corpus(corpus)
+    run_readiness(corpus, out)
+    target = corpus / "decode_inputs" / "decode_inputs.jsonl"
+    target.chmod(0o600)
+    assert real0_check(corpus, out) == 1

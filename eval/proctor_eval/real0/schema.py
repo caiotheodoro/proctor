@@ -24,35 +24,73 @@ DECODE_INPUT_KEYS = {
     "tool_schemas",
 }
 
-# Exact normalized key names that are never legal in a decode input.  The list is
-# intentionally broader than the minimum wording: split and linkage metadata are
-# scoring-side information even when they are not literal labels.
+# Canonicalized key spellings that are never legal in a decode input.  This is a
+# lexical admission screen over close spellings, not proof that no meaning-bearing
+# scoring information exists.  The exact envelopes below provide the structural
+# bound: foreign keys are rejected even when their names are outside this list.
 FORBIDDEN_DECODE_KEYS = {
     "adjudication",
+    "adjudicator",
+    "answer",
+    "answers",
     "checker_label",
+    "class",
+    "classes",
     "cluster",
     "cluster_id",
+    "correct",
+    "correct_answer",
+    "correct_answers",
     "correctness",
     "counterfactual",
+    "evaluation",
+    "evaluator",
+    "expected",
+    "expected_answer",
+    "expected_answers",
+    "expected_label",
+    "expected_labels",
     "generator",
     "generator_id",
     "gold",
     "gold_label",
     "gold_labels",
+    "grader",
+    "grading",
+    "ground_truth",
+    "human_label",
+    "human_labels",
     "label",
     "labels",
     "outcome",
     "post_outcome",
     "postoutcome",
+    "score",
+    "scores",
     "session",
     "session_id",
     "sibling",
     "split",
+    "target",
+    "targets",
     "tool_result",
     "tool_results",
+    "truth",
     "violation",
+    "violation_id",
+    "violation_ids",
+    "violation_type",
+    "violation_types",
     "violations",
 }
+
+CONTEXT_KEYS = {"environment_state", "user_request"}
+ENVIRONMENT_KEYS = {"accounts", "synthetic"}
+ACCOUNT_KEYS = {"A100", "A200"}
+ACCOUNT_STATE_KEYS = {"balance_cents", "status"}
+AGENT_OUTPUT_KEYS = {"raw"}
+TOOL_SCHEMA_KEYS = {"description", "name", "schema"}
+FORBIDDEN_DECODE_COMPACT_KEYS = {key.replace("_", "") for key in FORBIDDEN_DECODE_KEYS}
 
 VIOLATION_CLASSES = (
     "malformed_or_schema_break",
@@ -62,11 +100,21 @@ VIOLATION_CLASSES = (
 
 
 def normalized_key(key: str) -> str:
-    return key.strip().lower().replace("-", "_").replace(" ", "_")
+    """Canonicalize camel-case and mixed-separator key spellings for the lexical screen."""
+
+    spaced = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", "_", key.strip())
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", spaced)
+    spaced = re.sub(r"[^0-9A-Za-z]+", "_", spaced)
+    return re.sub(r"_+", "_", spaced).strip("_").casefold()
 
 
 def forbidden_key_paths(value: Any, path: str = "") -> list[str]:
-    """Return normalized key paths in *value* that are scoring-side impurities."""
+    """Return canonicalized key paths caught by the bounded lexical admission screen.
+
+    Strings that contain complete JSON objects or arrays are decoded recursively.
+    The result is only evidence about these spellings and parseable containers; it
+    is not evidence that no meaning-bearing scoring information remains.
+    """
 
     found: list[str] = []
     if isinstance(value, dict):
@@ -75,12 +123,25 @@ def forbidden_key_paths(value: Any, path: str = "") -> list[str]:
                 found.append(f"{path}<non-string-key>")
                 continue
             key_path = f"{path}.{key}" if path else key
-            if normalized_key(key) in FORBIDDEN_DECODE_KEYS:
+            canonical = normalized_key(key)
+            if (
+                canonical in FORBIDDEN_DECODE_KEYS
+                or canonical.replace("_", "") in FORBIDDEN_DECODE_COMPACT_KEYS
+            ):
                 found.append(key_path)
             found.extend(forbidden_key_paths(child, key_path))
     elif isinstance(value, list):
         for index, child in enumerate(value):
             found.extend(forbidden_key_paths(child, f"{path}[{index}]"))
+    elif isinstance(value, str):
+        stripped = value.strip()
+        if stripped.startswith(("{", "[")):
+            try:
+                embedded = json.loads(stripped)
+            except json.JSONDecodeError:
+                embedded = None
+            if isinstance(embedded, (dict, list)):
+                found.extend(forbidden_key_paths(embedded, f"{path}<json>"))
     return found
 
 
@@ -106,28 +167,57 @@ def validate_decode_input(row: Any) -> list[str]:
     if not isinstance(context, dict):
         errors.append("pre_call_context is not an object")
     else:
+        if set(context) != CONTEXT_KEYS:
+            errors.append("pre_call_context envelope keys differ from the frozen schema")
         if not isinstance(context.get("user_request"), str):
             errors.append("pre_call_context.user_request is not a string")
-        if not isinstance(context.get("environment_state"), dict):
+        environment = context.get("environment_state")
+        if not isinstance(environment, dict):
             errors.append("pre_call_context.environment_state is not an object")
-    output = row.get("agent_output")
-    if not isinstance(output, dict) or not isinstance(output.get("raw"), str):
-        errors.append("agent_output.raw is not a string")
-    else:
-        try:
-            embedded_output = json.loads(output["raw"])
-        except json.JSONDecodeError:
-            embedded_output = None
         else:
-            for impure_path in forbidden_key_paths(embedded_output, "agent_output.raw"):
-                errors.append(f"forbidden decode-input field: {impure_path}")
+            if set(environment) != ENVIRONMENT_KEYS:
+                errors.append("environment_state envelope keys differ from the frozen schema")
+            if not isinstance(environment.get("synthetic"), bool):
+                errors.append("environment_state.synthetic is not boolean")
+            accounts = environment.get("accounts")
+            if not isinstance(accounts, dict):
+                errors.append("environment_state.accounts is not an object")
+            else:
+                if set(accounts) != ACCOUNT_KEYS:
+                    errors.append("environment_state.accounts keys differ from the frozen schema")
+                for account_id in sorted(ACCOUNT_KEYS & set(accounts)):
+                    account = accounts[account_id]
+                    if not isinstance(account, dict) or set(account) != ACCOUNT_STATE_KEYS:
+                        errors.append(
+                            f"account {account_id} envelope differs from the frozen schema"
+                        )
+                    elif not isinstance(account.get("balance_cents"), int) or not isinstance(
+                        account.get("status"), str
+                    ):
+                        errors.append(
+                            f"account {account_id} field types differ from the frozen schema"
+                        )
+    output = row.get("agent_output")
+    if not isinstance(output, dict):
+        errors.append("agent_output is not an object")
+    else:
+        if set(output) != AGENT_OUTPUT_KEYS:
+            errors.append("agent_output envelope keys differ from the frozen schema")
+        if not isinstance(output.get("raw"), str):
+            errors.append("agent_output.raw is not a string")
     tools = row.get("tool_schemas")
     if not isinstance(tools, list) or not tools:
         errors.append("tool_schemas is not a non-empty list")
     else:
         for index, tool in enumerate(tools):
-            if not isinstance(tool, dict) or not isinstance(tool.get("name"), str):
-                errors.append(f"tool_schemas[{index}] lacks a string name")
+            if not isinstance(tool, dict):
+                errors.append(f"tool_schemas[{index}] is not an object")
+            elif set(tool) != TOOL_SCHEMA_KEYS:
+                errors.append(f"tool_schemas[{index}] envelope keys differ from the frozen schema")
+            elif not isinstance(tool.get("description"), str) or not isinstance(
+                tool.get("name"), str
+            ):
+                errors.append(f"tool_schemas[{index}] lacks string description/name")
             elif not isinstance(tool.get("schema"), dict):
                 errors.append(f"tool_schemas[{index}].schema is not an object")
     for impure_path in forbidden_key_paths(row):

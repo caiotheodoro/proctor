@@ -64,12 +64,38 @@ def _reject(reason: str) -> None:
 
 
 def _safe_relative(path: str) -> Path:
+    """Return the canonical relative path or reject its spelling.
+
+    Canonical POSIX spelling is required lexically: no empty, current, parent, or
+    repeated-separator component can be normalized into a second name for a file.
+    """
+
     if not path or path.startswith("/") or "\\" in path:
-        _reject(f"foreign or non-portable artifact path: {path!r}")
-    rel = Path(path)
-    if any(part in {"", ".", ".."} for part in rel.parts):
-        _reject(f"foreign or escaping artifact path: {path!r}")
-    return rel
+        _reject(f"foreign, non-portable, or noncanonical artifact path: {path!r}")
+    parts = path.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        _reject(f"foreign, escaping, or noncanonical artifact path: {path!r}")
+    canonical = "/".join(parts)
+    if canonical != path:
+        _reject(f"noncanonical artifact path spelling: {path!r}")
+    return Path(*parts)
+
+
+def _assert_no_symlink_ancestors(root: Path) -> None:
+    """Reject the root and every ancestor reached through a symlink.
+
+    ``Path.resolve`` would hide the very traversal being rejected, so the lexical
+    absolute path is inspected component by component without resolving it first.
+    Parent/current components in the root spelling are rejected before absolute-path
+    normalization because lexical ``..`` collapse is not safe across symlinks.
+    """
+
+    if any(part in {".", ".."} for part in root.parts):
+        _reject(f"noncanonical artifact root spelling: {root}")
+    absolute = Path(os.path.abspath(os.fspath(root)))
+    for candidate in (absolute, *absolute.parents):
+        if candidate.is_symlink():
+            _reject(f"artifact path has a symlinked ancestor: {candidate}")
 
 
 def _assert_no_symlink_components(root: Path, rel: Path) -> None:
@@ -85,6 +111,7 @@ def _assert_no_symlink_components(root: Path, rel: Path) -> None:
 def write_artifact(root: Path, kind: str, files: dict[str, bytes]) -> dict[str, Any]:
     """Write a deterministic manifestged artifact and return its manifest."""
 
+    _assert_no_symlink_ancestors(root)
     root.mkdir(parents=True, exist_ok=False)
     entries = []
     log = []
@@ -96,6 +123,7 @@ def write_artifact(root: Path, kind: str, files: dict[str, bytes]) -> dict[str, 
         if target.exists() or target.is_symlink():
             _reject(f"overlapping artifact output path: {path}")
         target.write_bytes(data)
+        target.chmod(0o644)
         entry = {"bytes": len(data), "path": path, "sha256": sha256_bytes(data)}
         entries.append(entry)
         log.append({"event": "write", **entry})
@@ -105,7 +133,9 @@ def write_artifact(root: Path, kind: str, files: dict[str, bytes]) -> dict[str, 
         "log": log,
         "schema": MANIFEST_SCHEMA,
     }
-    (root / "manifest.json").write_bytes(canonical_bytes(manifest))
+    manifest_path = root / "manifest.json"
+    manifest_path.write_bytes(canonical_bytes(manifest))
+    manifest_path.chmod(0o644)
     return manifest
 
 
@@ -113,6 +143,7 @@ def load_artifact(root: Path, expected_kind: str) -> AdmittedArtifact:
     """Strictly admit one artifact directory before its contents are consumed."""
 
     root = Path(root)
+    _assert_no_symlink_ancestors(root)
     if root.is_symlink():
         _reject(f"artifact root is a symlink: {root}")
     manifest_path = root / "manifest.json"
@@ -143,10 +174,11 @@ def load_artifact(root: Path, expected_kind: str) -> AdmittedArtifact:
         path = item["path"]
         if not isinstance(path, str):
             _reject("manifest path is not a string")
-        if path in seen:
-            _reject(f"overlapping manifest file entry: {path}")
-        seen.add(path)
-        entries[path] = item
+        canonical_path = _safe_relative(path).as_posix()
+        if canonical_path in seen:
+            _reject(f"overlapping manifest file entry: {canonical_path}")
+        seen.add(canonical_path)
+        entries[canonical_path] = item
 
     logged_paths: set[str] = set()
     for item in raw_log:

@@ -7,6 +7,7 @@ scientific power or performance evidence.
 from __future__ import annotations
 
 import math
+from collections import Counter
 from dataclasses import dataclass
 from statistics import variance
 
@@ -14,6 +15,10 @@ Z_ALPHA_002 = 2.326348
 Z_POWER_090 = 1.281552
 POWER_MULTIPLIER = (Z_ALPHA_002 + Z_POWER_090) ** 2
 DEFAULT_VARIANCE_INFLATION = 1.25
+# The floor is an operational guard, not a statistically derived constant: this
+# rehearsal treats fewer than 30 required sessions as too little information for
+# a readiness plan even when the simplified variance arithmetic produces less.
+MINIMUM_REQUIRED_SESSIONS = 30
 
 
 @dataclass(frozen=True)
@@ -22,6 +27,9 @@ class PowerDecision:
     status: str
     variance_upper: float | None
     reason: str
+    distinct_difference_count: int | None = None
+    off_modal_difference_count: int | None = None
+    minimum_required_sessions: int = MINIMUM_REQUIRED_SESSIONS
 
 
 def required_session_count(variance_upper: float, minimum_important_difference: float) -> int:
@@ -37,28 +45,80 @@ def power_gate(
     minimum_important_difference: float,
     cap_sessions: int = 280,
     minimum_sessions: int = 100,
-    minimum_nonconstant: int = 30,
+    minimum_distinct_values: int = 2,
+    minimum_off_modal_sessions: int = 30,
+    minimum_required_sessions: int = MINIMUM_REQUIRED_SESSIONS,
     variance_inflation: float = DEFAULT_VARIANCE_INFLATION,
 ) -> PowerDecision:
-    """Apply the registered-shaped underpowered stop to session-level differences."""
+    """Apply the registered-shaped underpowered stop to session-level differences.
 
+    The variability screen is genuinely nonconstant and nondegenerate for this
+    rehearsal: the series must contain at least ``minimum_distinct_values``
+    distinct finite differences and at least ``minimum_off_modal_sessions``
+    observations differing from the modal value.  Passing those screens is not
+    enough to pass the gate; the resulting requirement is bounded below by a
+    deliberately conservative operational floor of 30 sessions.
+    """
+
+    if minimum_distinct_values < 2:
+        raise ValueError("minimum distinct-value screen must require at least two values")
+    if minimum_off_modal_sessions < 1:
+        raise ValueError("minimum off-modal session screen must be positive")
+    if minimum_required_sessions < 1:
+        raise ValueError("minimum required-session floor must be positive")
+    if any(not math.isfinite(value) for value in development_differences):
+        raise ValueError("development differences must be finite")
     if len(development_differences) < minimum_sessions:
         return PowerDecision(None, "INFEASIBLE_UNDERPOWERED", None, "too few development sessions")
-    nonconstant = sum(1 for value in development_differences if value != 0)
-    if nonconstant < minimum_nonconstant:
+    value_counts = Counter(development_differences)
+    distinct_count = len(value_counts)
+    modal_count = max(value_counts.values())
+    off_modal_count = len(development_differences) - modal_count
+    if distinct_count < minimum_distinct_values:
         return PowerDecision(
-            None, "INFEASIBLE_UNDERPOWERED", None, "too few nonconstant development sessions"
+            None,
+            "INFEASIBLE_UNDERPOWERED",
+            None,
+            "development differences are constant or too degenerate",
+            distinct_difference_count=distinct_count,
+            off_modal_difference_count=off_modal_count,
+            minimum_required_sessions=minimum_required_sessions,
+        )
+    if off_modal_count < minimum_off_modal_sessions:
+        return PowerDecision(
+            None,
+            "INFEASIBLE_UNDERPOWERED",
+            None,
+            "too few off-modal development sessions",
+            distinct_difference_count=distinct_count,
+            off_modal_difference_count=off_modal_count,
+            minimum_required_sessions=minimum_required_sessions,
         )
     if variance_inflation < 1 or not math.isfinite(variance_inflation):
         raise ValueError("variance inflation must be finite and at least one")
     sample_variance = variance(development_differences)
     upper = sample_variance * variance_inflation
-    required = required_session_count(upper, minimum_important_difference)
+    raw_required = required_session_count(upper, minimum_important_difference)
+    required = max(raw_required, minimum_required_sessions)
     if required > cap_sessions:
         return PowerDecision(
-            required, "INFEASIBLE_UNDERPOWERED", upper, "required sessions exceed cap"
+            required,
+            "INFEASIBLE_UNDERPOWERED",
+            upper,
+            "required sessions exceed cap",
+            distinct_difference_count=distinct_count,
+            off_modal_difference_count=off_modal_count,
+            minimum_required_sessions=minimum_required_sessions,
         )
-    return PowerDecision(required, "POWER_GATE_PASS", upper, "within cap")
+    return PowerDecision(
+        required,
+        "POWER_GATE_PASS",
+        upper,
+        "within cap after positive required-session floor",
+        distinct_difference_count=distinct_count,
+        off_modal_difference_count=off_modal_count,
+        minimum_required_sessions=minimum_required_sessions,
+    )
 
 
 @dataclass(frozen=True)
