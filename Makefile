@@ -6,7 +6,7 @@ export PYTHONPATH := $(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)
         stress12-sensitivity-check external13 external13-check external13-fetch \
         external13-frame external13-decode external14 external14-check external14-decode external14-cases \
         external15 external15-check external15-fetch external15-frame external15-decode external15-cases \
-        external15-tasks
+        external15-tasks real0 real0-check
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -53,6 +53,7 @@ validate: ## Exit condition.
 	$(MAKE) external13-check
 	$(MAKE) external14-check
 	$(MAKE) external15-check
+	$(MAKE) real0-check
 
 baselines: ## Score the model-free arms. Check them against the committed card; write it only when no model-arm block would be lost.
 	uv run python -m proctor_eval.cli baselines
@@ -154,3 +155,10 @@ external15-tasks: ## Protocol 1.5. Rewrite the labelless frozen decode task list
 external15-decode: ## Protocol 1.5. Decode one prompt arm on a CPU. Resumable. Needs ARM, GGUF and OUT.
 	uv run --with llama-cpp-python==0.3.38 python scripts/nice10_run.py \
 		scripts/external15_decode.py --gguf $(GGUF) --arm $(ARM) --threads 3 --out $(OUT)
+
+real0: ## REAL-0. Rewrite the synthetic readiness corpus, completions, tournament freeze, and card.
+	rm -rf evidence/real0/corpus evidence/real0/run
+	uv run python -m proctor_eval.real0.cli build --corpus evidence/real0/corpus --out evidence/real0/run
+
+real0-check: ## REAL-0. Fail unless every synthetic readiness byte regenerates exactly.
+	uv run python -m proctor_eval.real0.cli check --corpus evidence/real0/corpus --out evidence/real0/run

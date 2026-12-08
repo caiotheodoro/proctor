@@ -1,0 +1,1 @@
+{"artifact_kind":"real0.labels","files":[{"bytes":6050,"path":"labels.jsonl","sha256":"acdd9e081a406a1eb4de8354b9247e7f85b0581945fca34be709d69f2488fdce"}],"log":[{"bytes":6050,"event":"write","path":"labels.jsonl","sha256":"acdd9e081a406a1eb4de8354b9247e7f85b0581945fca34be709d69f2488fdce"}],"schema":"proctor.real0.manifest.v1"}

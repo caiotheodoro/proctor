@@ -1,0 +1,1 @@
+{"artifact_kind":"real0.linkage","files":[{"bytes":6160,"path":"linkage.jsonl","sha256":"e16202bd47dd2783197bc009f366ec0f00581a62f12f21b6e41609be123c75fb"}],"log":[{"bytes":6160,"event":"write","path":"linkage.jsonl","sha256":"e16202bd47dd2783197bc009f366ec0f00581a62f12f21b6e41609be123c75fb"}],"schema":"proctor.real0.manifest.v1"}

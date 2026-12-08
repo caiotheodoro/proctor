@@ -1,0 +1,1 @@
+{"artifact_kind":"real0.completions","files":[{"bytes":8530,"path":"completions.jsonl","sha256":"95f8a453b4b56037c0caa186cbaa8288d67386a885527c5e78880aa7d413e6ea"}],"log":[{"bytes":8530,"event":"write","path":"completions.jsonl","sha256":"95f8a453b4b56037c0caa186cbaa8288d67386a885527c5e78880aa7d413e6ea"}],"schema":"proctor.real0.manifest.v1"}

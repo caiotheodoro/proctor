@@ -1,0 +1,1 @@
+{"artifact_kind":"real0.decode_inputs","files":[{"bytes":50130,"path":"decode_inputs.jsonl","sha256":"1c410fb6dd3e14bf253dd28d1234c64fc2fa19b7684dfe341e4fa8af723af94e"}],"log":[{"bytes":50130,"event":"write","path":"decode_inputs.jsonl","sha256":"1c410fb6dd3e14bf253dd28d1234c64fc2fa19b7684dfe341e4fa8af723af94e"}],"schema":"proctor.real0.manifest.v1"}

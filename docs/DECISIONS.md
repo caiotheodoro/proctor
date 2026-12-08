@@ -613,3 +613,11 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Alternatives rejected.** Silently rerunning under protocol 1.5; estimating corrected effort; treating a later bit-identical output as retroactively registered; deleting negative outcomes; editing evidence bytes to say the correct thread count; weakening provenance gates because the deviation was discovered late.
 
 **Effort.** This correction used no model inference, no GPU, no paid API and no paid or human label. Validation effort is reported in the corrective round report rather than as elapsed time.
+
+## 2026-12-08 — REAL-0 synthetic operational readiness harness only
+
+**Decision.** `eval/proctor_eval/real0/` and `evidence/real0/` implement a synthetic operational readiness/rejection harness. It exercises opaque-id export, strict artifact admission, label/prediction separation, fixed-program canary decode reproducibility, comparator-tournament freeze mechanics, power arithmetic, compute-stop arithmetic, and readiness-card writing. It uses only program-generated canaries with program-written labels. It is not a protocol-1.6 confirmatory lane, not benchmark validation, not human-correctness evidence, not real-agent evidence, and not scientific evidence. No frozen protocol, population, label, model arm, prompt, comparator claim, cost ratio, hypothesis, completion, or outcome is changed.
+
+**Boundary.** The optional inference-throughput calibration is omitted: no pinned local inference artifact is present, the measured `/home/ubuntu` free-disk preflight is 18 GiB against the 25 GiB gate, and timing the synthetic fixed program would measure only this harness rather than deployment feasibility. The readiness card's `READY` verdict means only that the synthetic mechanical harness passed its own rejection checks. It does not mean that the external resources, privacy/custody arrangements, human annotation instrument, independent comparator, real cohort, or confirmatory protocol are ready.
+
+**Effort.** This implementation used no GPU, no paid API, no production trace, no BFCL confirmatory row, and no human label. Validation effort is reported in the round report rather than as elapsed-time evidence.
