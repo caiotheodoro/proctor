@@ -46,3 +46,18 @@ task id, request, tools and call in fixed order; checker labels remain only in t
 scoring frame. The requests, tool schemas, calls and verdicts are the work of the BFCL authors
 and of the model vendors named in each row; the selection, mapping, exclusion rule and every
 figure computed from them are this repository's and are not endorsed by those authors.
+
+evidence/external16/SOURCES.json and evidence/external16/FEASIBILITY.json refer to the
+historical trajectory files of tau-bench:
+
+  tau-bench historical trajectories and license
+                             sierra-research/tau-bench, MIT
+                             commit 7362a1708d720a4d697d042f21fd8637ea144c3b
+
+No tau-bench trajectory row, prompt, ledger text, completion, or upstream reward row is
+redistributed in this tree. The two external16 files carry source pins, byte counts,
+content hashes, license pins, aggregate census counts and composite construction digests
+only. The upstream tasks, trajectories, rewards and license are the work of the tau-bench
+authors and of the model vendors named by the upstream files; the selection, census rules,
+aggregate counts and every interpretation of them are this repository's and are not
+endorsed by those authors.

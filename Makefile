@@ -6,7 +6,7 @@ export PYTHONPATH := $(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)
         stress12-sensitivity-check external13 external13-check external13-fetch \
         external13-frame external13-decode external14 external14-check external14-decode external14-cases \
         external15 external15-check external15-fetch external15-frame external15-decode external15-cases \
-        external15-tasks
+        external15-tasks external16-check
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -53,6 +53,7 @@ validate: ## Exit condition.
 	$(MAKE) external13-check
 	$(MAKE) external14-check
 	$(MAKE) external15-check
+	$(MAKE) external16-check
 
 baselines: ## Score the model-free arms. Check them against the committed card; write it only when no model-arm block would be lost.
 	uv run python -m proctor_eval.cli baselines
@@ -148,6 +149,9 @@ external15-cases: ## Protocol 1.5. Write the blinded hand-audit cases after the 
 
 external15-tasks: ## Protocol 1.5. Rewrite the labelless frozen decode task list from the scoring frame.
 	uv run python -m proctor_eval.external15 write-decode-tasks
+
+external16-check: ## Protocol 1.6. Read-only gate: frozen bytes, stage-0-only surface, aggregate-only artifact. Writes nothing.
+	uv run python scripts/check_external16_readonly.py
 
 # ARM is a key of MODEL_ARMS in eval/proctor_eval/external15.py; GGUF is the pinned file on disk.
 # OUT must be outside the repository so inference can start and end with a clean git tree.

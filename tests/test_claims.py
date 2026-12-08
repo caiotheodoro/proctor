@@ -48,6 +48,11 @@ EXT15_LEAD = (
     "and descriptive only after corrective demotion.**"
 )
 EXT15_ROW = "| Protocol 1.5, post hoc to 1.0, 1.1, 1.2, 1.3 and 1.4"
+EXT16_LEAD = (
+    "**Protocol 1.6, post hoc with respect to 1.0, 1.1, 1.2, 1.3, 1.4 and 1.5, "
+    "and read-only after post-hoc corrective review.**"
+)
+EXT16_ROW = "| Protocol 1.6, post hoc to 1.0, 1.1, 1.2, 1.3, 1.4 and 1.5"
 LATER_LEADS = (
     SENS12_LEAD,
     SENS12_ROW,
@@ -57,6 +62,8 @@ LATER_LEADS = (
     EXT14_ROW,
     EXT15_LEAD,
     EXT15_ROW,
+    EXT16_LEAD,
+    EXT16_ROW,
 )
 
 
@@ -1456,3 +1463,99 @@ def test_a_1_5_passage_cannot_vouch_for_an_earlier_sentence() -> None:
         split_readme_14(readme),
     ):
         assert EXT15_LEAD not in text and EXT15_ROW not in text
+
+
+EXT16_BINDINGS = (
+    (
+        rf"records {NUM} pinned records, {NUM} admitted records, {NUM} pair-eligible "
+        rf"clusters against a powered requirement of {NUM}, and {NUM} missing",
+        (
+            "census.records",
+            "census.admitted_records",
+            "census.pair_eligible_clusters",
+            "census.coverage.powered_sample_clusters",
+            "census.coverage.missing_combinations",
+        ),
+    ),
+    (
+        rf"\| stage-0 census is `FEASIBLE` with {NUM} pair-eligible clusters against "
+        rf"a requirement of {NUM}",
+        (
+            "census.pair_eligible_clusters",
+            "census.coverage.powered_sample_clusters",
+        ),
+    ),
+)
+EXT16_PLAIN = {"1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "16"}
+
+
+def split_readme_16(readme: str) -> str:
+    return "\n".join(
+        line for line in readme.splitlines() if line.startswith((EXT16_LEAD, EXT16_ROW))
+    )
+
+
+def ext16_failures(passages: str, artifact: dict) -> list[str]:
+    flat = " ".join(passages.split())
+    failures, bound = [], set()
+    for pattern, keys in EXT16_BINDINGS:
+        match = re.search(pattern, flat)
+        if match is None:
+            failures.append(f"sentence not found: {pattern}")
+            continue
+        for text, key in zip(match.groups(), keys, strict=True):
+            bound.add(text.lstrip("-"))
+            if float(text) != float(_lookup(artifact, key)):
+                failures.append(f"{text} is not {key}")
+    required_phrases = (
+        "post hoc",
+        "read-only",
+        "`docs/PRE-REGISTRATION-1.6.md`",
+        "`evidence/external16/FEASIBILITY.json`",
+        "passed its implementation feasibility gate",
+        "not model evidence",
+        "a discrimination result",
+        "human-validated wrongness evidence",
+        "canonical task-content duplication",
+        "not registered protocol-1.6 evidence",
+        "not valid as written",
+        "no adapter frame, decode task list, completion, comparator output, confusion table",
+        "`EXTERNAL16_CARD.json` is admitted",
+        "without opening cached trajectories",
+        "rerunning the census",
+        "calling a model",
+        "opening a socket",
+        "no decode or final card exists",
+    )
+    for phrase in required_phrases:
+        if phrase not in flat:
+            failures.append(f"missing phrase: {phrase}")
+    if artifact.get("verdict") != "FEASIBLE" or artifact.get("status") is not None:
+        failures.append("the artifact no longer carries the bounded FEASIBLE/null stage-0 status")
+    failures += [
+        f"{number} is bound to no key of evidence/external16/FEASIBILITY.json"
+        for number in sorted(measurement_numbers(passages) - bound - EXT16_PLAIN)
+    ]
+    return failures
+
+
+def test_protocol_1_6_passages_are_bound_to_the_stage0_artifact() -> None:
+    passages = split_readme_16((ROOT / "README.md").read_text())
+    artifact = json.loads((ROOT / "evidence/external16/FEASIBILITY.json").read_text())
+    assert passages.startswith(EXT16_LEAD) and EXT16_ROW in passages
+    assert ext16_failures(passages, artifact) == []
+
+
+def test_a_1_6_passage_cannot_vouch_for_an_earlier_sentence() -> None:
+    readme = (ROOT / "README.md").read_text()
+    rest, stress = split_readme(readme)
+    for text in (
+        rest,
+        stress,
+        split_readme_12(readme),
+        split_readme_sens12(readme),
+        split_readme_13(readme),
+        split_readme_14(readme),
+        split_readme_15(readme),
+    ):
+        assert EXT16_LEAD not in text and EXT16_ROW not in text

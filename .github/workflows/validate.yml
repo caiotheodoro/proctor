@@ -24,7 +24,7 @@ jobs:
           enable-cache: true
       - name: Install (interpreter from .python-version, versions from uv.lock)
         run: uv sync --group dev --locked
-      - name: Gate
+      - name: Gate, including the protocol-1.6 read-only boundary
         run: make validate
       - name: Rescore the model-free arms against the committed card
         run: make baselines

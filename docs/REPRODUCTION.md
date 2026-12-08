@@ -127,3 +127,17 @@ The pinned model file is `bartowski/Qwen2.5-14B-Instruct-GGUF` revision `05244aa
 A finished future artifact would be `/tmp/proctor15-evidence/eval/<arm>/` and would be copied into `evidence/external15/eval/<arm>/` only after inference ends. That copy is publication, not part of the clean-tree inference interval. The strict future loader requires one consistent host, one constant git HEAD, clean start/end tree flags, exact runtime and decode bindings including both thread parameters, exact completion/session/effort object shapes, `gpu` null, `usd` zero, exact session/row reconciliation and the recorded p13-before-p14 order. Timestamps are self-written, so the order binding is recorded provenance rather than independent wall-clock proof. The crash rule is fail-closed: completion rows outside closed session records are never deleted, rewritten, estimated or resumed over; they make the checkpoint permanently unadmissible. A graceful interruption that reaches the harness `finally` block closes its session and can be resumed as an exact prefix.
 
 The preserved round-26 generation-loop effort is bounded rather than corrected: p13 records 176778.4 CPU-seconds over 36974.9 measured wall-seconds and p14 records 120663.7 CPU-seconds over 20138.5 measured wall-seconds, but both scopes omit model construction/load and both CPU figures include the unintended batch/prompt-processing threads. The self-written whole-second timestamp spans leave approximately 39.1 seconds for p13 and 9.5 seconds for p14 outside the measured clock scope. No corrected total effort is estimated.
+
+## Protocol 1.6
+
+`make validate` includes `make external16-check`. That target is intentionally a read-only validation gate, not a regeneration of the census. It reads only committed repository files and verifies:
+
+- the byte hash of frozen `docs/PRE-REGISTRATION-1.6.md`;
+- the byte hashes of `evidence/external16/SOURCES.json` and `evidence/external16/FEASIBILITY.json`;
+- that `evidence/external16/` contains exactly those two regular files;
+- that no `EXTERNAL16_CARD.json` exists;
+- that the feasibility artifact is the aggregate-only stage-0 object with verdict `FEASIBLE`, status `null`, the pinned aggregate counts, pins-only source entries, exactly three composite construction digests, and no row-level/outcome-bearing keys.
+
+The gate writes nothing, opens no cached trajectory file, opens no socket, calls no model and runs no inference. CI enforces it because `.github/workflows/validate.yml` runs `make validate`.
+
+The stage-0 verdict means only that the frozen design passed its implementation feasibility gate. It is not model evidence, a discrimination result, a cost endpoint, human-validated wrongness evidence, or validation of the trained detector. After the post-hoc duplicate-unit review, protocol 1.6 is held read-only: the adapter, decode and card commands in the frozen protocol are historical registered interfaces, not authorization to continue this lane. Do not run them as protocol-1.6 evidence. A corrected tau measurement requires a separate pre-registered protocol before outcome use.
