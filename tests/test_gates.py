@@ -84,6 +84,11 @@ def test_privacy_gate_reads_git_and_respects_ignore(tmp_path) -> None:
     assert privacy_gate.scan(tmp_path) == ("git", ["leak.md:1"])
 
 
+def test_check_paths_recognizes_packaging_directories() -> None:
+    assert check_paths.is_repo_path("cli/proctor_cli/main.py")
+    assert check_paths.is_repo_path("examples/providers/no_findings.py")
+
+
 def test_package_prefixes_are_no_longer_planned() -> None:
     exact, prefixes = check_paths.planned()
     assert exact == set()

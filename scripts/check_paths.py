@@ -20,6 +20,8 @@ TOP_DIRS = (
     "model",
     "cloud",
     "tests",
+    "cli",
+    "examples",
     "artifacts",
     "evidence",
 )
