@@ -255,7 +255,7 @@ def run_predictions(arm: str, rows: list[tuple[Any, Any]], tool) -> list[dict[st
 
 def output_paths(out: Path, arm: str, split: str) -> tuple[Path, Path]:
     folder = out / arm
-    return folder / f"{split}.predictions.jsonl", folder / "manifest.json"
+    return folder / f"{split}.predictions.jsonl", folder / f"{split}.manifest.json"
 
 
 def refuse_existing_outputs(out: Path, arm: str, split: str) -> None:

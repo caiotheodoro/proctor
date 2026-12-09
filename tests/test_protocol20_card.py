@@ -100,6 +100,28 @@ def test_dev_card_is_explicitly_unmet_not_filled(monkeypatch) -> None:
         _ = card["power"]["delta"]
 
 
+def test_external_checker_status_binds_only_split_specific_manifests(tmp_path, monkeypatch) -> None:
+    import proctor_eval.protocol20 as module
+
+    folder = tmp_path / "evidence" / "protocol20" / "external_checker" / "ext_bfcl_ast"
+    folder.mkdir(parents=True)
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+
+    (folder / "manifest.json").write_text("{}\n")
+    legacy = module._external_checker_status()
+    assert "unmet" in legacy["status"]
+
+    (folder / "dev.manifest.json").write_text("{}\n")
+    bound = module._external_checker_status()
+    assert bound["status"] == "present"
+    assert bound["manifests"] == 1
+
+    (folder / "eval.manifest.json").write_text("{}\n")
+    both = module._external_checker_status()
+    assert both["status"] == "present"
+    assert both["manifests"] == 2
+
+
 def test_unparseable_completion_is_empty() -> None:
     from proctor_judge.judge import parse_completion
 

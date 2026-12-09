@@ -751,3 +751,13 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Evidence.** Focused protocol tests enumerate the Cartesian coverage for every intent/base pair, verify all concrete insertion pairs, valid schema triples and injection pairs, verify the active-dimension cap, and retain the existing oracle self-check, reseed-determinism, split-disjointness, leak and eval-refusal checks. Validation results are recorded in the correction report rather than invented here.
 
 **Alternatives rejected.** Keeping the reduced lattice with an unresolved maintainer question; rotating concrete tools or arguments from `plan_id`; treating the unlimited string space of extra keys as enumerable; generating eval rows before the freeze; presenting the grammar correction as a measured outcome.
+
+## 2026-12-09 — Corrective, pre-freeze: protocol 2.0 external manifests are split-specific
+
+**Corrects:** the protocol-2.0 external-checker execution seam's writer shape. This is a pre-freeze integration correction: `docs/PRE-REGISTRATION-2.0-DRAFT.md` remains unfrozen, `P20_FREEZE_COMMIT` remains unset, and no eval row, eval prediction, eval completion, training run, pilot result, external prediction, human label or protocol-2.0 outcome exists under this entry.
+
+**Decision.** `scripts/run_external_checkers.py` writes `<split>.predictions.jsonl` beside `<split>.manifest.json`. A dev manifest no longer occupies the eval manifest's path, and the compare-only status scan's `*.manifest.json` surface is the shape the writer actually produces. A second invocation for the same arm and split still refuses before invoking the tool; a dev invocation does not block the later eval invocation required by the registered sequence.
+
+**Evidence.** Focused external-checker and protocol-card tests cover BFCL/ProtectAI manifest binding, row order, write-once refusal, split-specific dev/eval outputs, legacy `manifest.json` non-admission, and status recognition of split-specific manifests. Validation results are recorded in the correction report rather than invented here.
+
+**Alternatives rejected.** Scanning the writer-mismatched legacy `manifest.json`; keying one manifest by arm alone so dev evidence blocks eval evidence; treating a present manifest as proof that an external asset was downloaded or executed in this branch.
