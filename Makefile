@@ -6,7 +6,7 @@ export PYTHONPATH := $(CURDIR)/cli:$(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/or
         stress12-sensitivity-check external13 external13-check external13-fetch \
         external13-frame external13-decode external14 external14-check external14-decode external14-cases \
         external15 external15-check external15-fetch external15-frame external15-decode external15-cases \
-        external15-tasks external16-check
+        external15-tasks external16-check protocol20-external
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -158,3 +158,13 @@ external16-check: ## Protocol 1.6. Read-only gate: frozen bytes, stage-0-only su
 external15-decode: ## Protocol 1.5. Decode one prompt arm on a CPU. Resumable. Needs ARM, GGUF and OUT.
 	uv run --with llama-cpp-python==0.3.38 python scripts/nice10_run.py \
 		scripts/external15_decode.py --gguf $(GGUF) --arm $(ARM) --threads 3 --out $(OUT)
+
+# Opens sockets to fetch pinned code and weights. Writes evidence/protocol20/external_checker/<arm>/.
+# SPLIT is dev before the 2.0 freeze, eval after it. Never part of validate.
+protocol20-external: ## Protocol 2.0. Run the pinned BFCL checker and injection classifier on SPLIT.
+	uv run --isolated --python 3.12 --with pydantic==2.13.5 \
+	  --with "bfcl_eval @ git+https://github.com/ShishirPatil/gorilla@1bb65c95e6dd49286eb427b308e6c91001e98ae9#subdirectory=berkeley-function-call-leaderboard" \
+	  python scripts/nice10_run.py scripts/run_external_checkers.py --arm ext_bfcl_ast --split $(SPLIT)
+	uv run --isolated --python 3.12 --with pydantic==2.13.5 --with torch==2.15.0 --with transformers==5.25.0 \
+	  python scripts/nice10_run.py scripts/run_external_checkers.py --arm ext_protectai_desc --split $(SPLIT) \
+	  --revision 90c9989b1a342275dd0d1a95aad283c04e075671
