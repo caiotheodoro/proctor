@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from proctor_eval.external13 import EVAL_ITEMS, EVAL_SAMPLE_SEED, Row, load_frame, matched_sample
+from proctor_eval.protocol_common import rank
 
 AUDIT_SEED = 14101
 AUDIT_ROWS = 50
@@ -31,7 +32,7 @@ AUDIT_DIR = "audit"
 
 
 def _rank(seed: int, key: str) -> str:
-    return hashlib.sha256(f"{seed}|{key}".encode()).hexdigest()
+    return rank(seed, key)
 
 
 def audit_rows(rows: list[Row], seed: int = AUDIT_SEED, limit: int = AUDIT_ROWS) -> list[Row]:

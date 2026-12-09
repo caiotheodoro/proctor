@@ -19,7 +19,7 @@ import sys
 from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from proctor_forge import generate
 from proctor_forge.stress import (
@@ -142,7 +142,7 @@ def cluster_interval(
 ) -> dict[str, Any]:
     """Percentile interval for mean(left) - mean(right), resampling whole clusters."""
     names = sorted(set(clusters))
-    sums = {name: [0.0, 0] for name in names}
+    sums: dict[str, list[float]] = {name: [0.0, 0.0] for name in names}
     for a, b, name in zip(left, right, clusters, strict=True):
         sums[name][0] += a - b
         sums[name][1] += 1
@@ -150,7 +150,7 @@ def cluster_interval(
     diffs = []
     for _ in range(resamples):
         total = 0.0
-        count = 0
+        count = 0.0
         for _ in names:
             part = sums[names[rng.randrange(len(names))]]
             total += part[0]
@@ -239,7 +239,11 @@ def load_model_arm(folder: Path, rows: Rows) -> tuple[dict, Rows, list[str]] | N
     limit = manifest.get("per_recipe")
     if isinstance(limit, bool) or limit != MODEL_LIMITS.get(arm):
         return None
-    subset = [(task, trace) for task, trace in rows if int(task.task_id.rsplit("-", 1)[1]) < limit]
+    subset = [
+        (task, trace)
+        for task, trace in rows
+        if int(task.task_id.rsplit("-", 1)[1]) < cast(int, limit)
+    ]
     try:
         raws = read_completions(completions, subset)
     except ValueError:

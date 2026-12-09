@@ -32,6 +32,14 @@ from proctor_judge.judge import parse_completion
 from proctor_judge.prompt13 import PROMPT_VERSION, RESPONSE_SCHEMA_13, SYSTEM_13
 from proctor_schema import Violation
 
+from proctor_eval.protocol_common import (
+    card_bytes,
+    compare_only,
+    rank,
+)
+from proctor_eval.protocol_common import (
+    clusters_of as shared_clusters_of,
+)
 from proctor_eval.robust import exact_sign_p, second_readings
 from proctor_eval.score import ROOT, task_loss
 from proctor_eval.stress import ALPHA, PROFILES, RESAMPLES, _exact_mean, cluster_interval
@@ -91,7 +99,7 @@ def load_frame(split: str, evidence: Path = EVIDENCE) -> list[Row]:
 
 
 def _rank(seed: int, key: str) -> str:
-    return hashlib.sha256(f"{seed}|{key}".encode()).hexdigest()
+    return rank(seed, key)
 
 
 def matched_sample(rows: list[Row], seed: int, limit: int | None) -> list[Row]:
@@ -290,7 +298,7 @@ def losses(rows: list[Row], preds: list[list[Violation]], profile: str) -> list[
 
 
 def clusters_of(rows: list[Row]) -> list[str]:
-    return [trace["item_id"] for _, trace in rows]
+    return shared_clusters_of(rows)
 
 
 def arm_block(rows: list[Row], preds: list[list[Violation]]) -> dict[str, Any]:
@@ -591,7 +599,7 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
 
 
 def render(card: dict[str, Any]) -> str:
-    return json.dumps(card, indent=2, sort_keys=True) + "\n"
+    return card_bytes(card).decode()
 
 
 def score_predictions(path: Path, evidence: Path = EVIDENCE) -> dict[str, Any]:
@@ -658,12 +666,12 @@ def main(argv: list[str] | None = None) -> None:
         CARD.write_text(text)
         print(f"wrote {CARD.name}")
         return
-    if not CARD.is_file():
-        raise SystemExit(f"{CARD.name} does not exist; run the card command")
-    if CARD.read_text() != text:
-        raise SystemExit(f"{CARD.name} does not regenerate from the tree")
-    print(f"{CARD.name} regenerates")
+    failure = compare_only(CARD, text.encode())
+    if failure is not None:
+        print(failure, file=sys.stderr)
+        raise SystemExit(1)
+    print(f"{CARD.name} regenerates byte for byte")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

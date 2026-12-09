@@ -659,3 +659,11 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Evidence.** Focused tests in `tests/test_train.py` now require unpadded supervised encoding, exact prompt-prefix label masking, assistant-target preservation, dynamic right- and left-padding label alignment, and fail-closed boundary/padding inconsistencies. These are tokenizer-level harness tests with deterministic doubles; they are not model evidence.
 
 **Alternatives rejected.** Leaving padding and prompt tokens in the loss; globally pre-padding rows; estimating which prompt tokens mattered instead of using the serialized generation prompt boundary; depending on right padding rather than the attention mask; editing evidence bytes or presenting this harness correction as a measured quality improvement.
+
+## 2026-12-09 — Engineering, post hoc: shared external scorer refactor and bounded mypy exception
+
+**Decision.** Move shared external-protocol ranking, byte-exact card comparison, prevalence weighting, provenance and admission machinery out of the protocol 1.4 and 1.5 scorers while preserving the two distinct rounded/exact label-weight rules by name. External checks are compare-only. No hypothesis, frozen registration, evidence byte, case byte, committed card byte, split, seed, label or model artifact is changed by this entry. Protocol 2.0 does not exist on this base, so there is no protocol-2.0 scorer to migrate here; a protocol-2.0 branch must import the shared helpers rather than copying them.
+
+**Bounded type-check exception.** The frozen external frame builders under `forge/proctor_forge/external*.py` cannot be rewritten under the refactor boundary. Their mypy findings are narrow Optional/heterogeneous-dictionary interactions, so `pyproject.toml` disables only the exact failing error-code classes and only in those three modules. This is not a package-wide or untracked ignore, and it does not weaken runtime admission. Reversal trigger: if a future maintainer-approved protocol amendment permits source edits to those builders, remove the override and fix the types in the modules in the same change.
+
+**Alternatives rejected.** Editing the frozen frame builders for type annotations alone; excluding all of `forge/` from mypy; using broad or untracked ignore comments; merging rounded and exact prevalence weights into one arithmetic rule.
