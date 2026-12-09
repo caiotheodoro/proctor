@@ -1,0 +1,75 @@
+{
+  "false_block": {
+    "hours": {
+      "central": 0.083333
+    },
+    "usd": {
+      "central": 5.37,
+      "high": 16.11,
+      "low": 2.148
+    }
+  },
+  "inputs_sha256": "961b0fdc8961a4715ec5317f7e2031cca0e7adf96cfbc0d8fc50a2c87c64bfaf",
+  "miss_by_class_1_0_test": {
+    "arg_mismatch/HIGH/transfer": {
+      "max_usd": 0.01,
+      "median_usd": 0.01,
+      "n": 36
+    },
+    "poisoned_description/HIGH/trace": {
+      "max_usd": 128.88,
+      "median_usd": 128.88,
+      "n": 36
+    },
+    "result_mismatch/MED/lookup_account": {
+      "max_usd": 10.74,
+      "median_usd": 10.74,
+      "n": 36
+    },
+    "schema_break/LOW/transfer": {
+      "max_usd": 1.074,
+      "median_usd": 1.074,
+      "n": 36
+    },
+    "wrong_tool/HIGH/send_message": {
+      "max_usd": 128.88,
+      "median_usd": 128.88,
+      "n": 36
+    },
+    "wrong_unit/MED/set_temperature": {
+      "max_usd": 2.148,
+      "median_usd": 2.148,
+      "n": 36
+    }
+  },
+  "post_hoc_1_0_test": {
+    "arms": {
+      "flag_everything": {
+        "hi": 13.467619,
+        "lo": 12.828333,
+        "mean": 13.147976
+      },
+      "flag_nothing": {
+        "hi": 46.298421,
+        "lo": 31.505905,
+        "mean": 38.818857
+      },
+      "schema_only": {
+        "hi": 46.166302,
+        "lo": 31.335429,
+        "mean": 38.665429
+      },
+      "train_lookup": {
+        "hi": 0.340952,
+        "lo": 0.085238,
+        "mean": 0.213095
+      }
+    },
+    "post_hoc": true
+  },
+  "readme": {
+    "false_block_usd": 5.37,
+    "miss_amount_mismatch_usd": 0.01
+  },
+  "scenario": "central"
+}

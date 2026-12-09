@@ -1,6 +1,6 @@
 # Targets are the table of contents. validate needs no key and no GPU.
 export PYTHONPATH := $(CURDIR)/cli:$(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)/eval:$(CURDIR)/baselines/schema_check:$(CURDIR)/baselines/judge:$(CURDIR)/model
-.PHONY: help install lint test validate privacy-gate check-no-tbd check-paths leak-probe \
+.PHONY: help install lint test validate privacy-gate check-no-tbd check-paths leak-probe costs costs-check \
         baselines judge card posthoc mutants publish-dry stress stress-check \
         stress12 stress12-check stress12-decode stress12-sensitivity \
         stress12-sensitivity-check external13 external13-check external13-fetch \
@@ -47,6 +47,7 @@ validate: ## Exit condition.
 	$(MAKE) privacy-gate
 	$(MAKE) check-no-tbd
 	$(MAKE) check-paths
+	$(MAKE) costs-check
 	$(MAKE) stress-check
 	$(MAKE) stress12-check
 	$(MAKE) stress12-sensitivity-check
@@ -66,6 +67,12 @@ card: ## Rewrite MEASUREMENT_CARD.json from artifacts already on disk. Refuses t
 
 posthoc: ## Refresh results.post_hoc and verdict_meaning in the committed card. Touches no other key.
 	uv run python -m proctor_eval.cli posthoc
+
+costs: ## Write evidence/costs.json from evidence/cost_inputs.json and the frozen 1.0 splits.
+	uv run python scripts/derive_costs.py
+
+costs-check: ## Fail unless evidence/costs.json regenerates byte for byte.
+	uv run python scripts/derive_costs.py --check
 
 stress: ## Protocol 1.1. Rewrite STRESS_CARD.json from the tree and evidence/stress. Calls no model.
 	uv run python -m proctor_eval.stress card

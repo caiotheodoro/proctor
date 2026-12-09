@@ -53,6 +53,7 @@ EXT16_LEAD = (
     "and read-only after post-hoc corrective review.**"
 )
 EXT16_ROW = "| Protocol 1.6, post hoc to 1.0, 1.1, 1.2, 1.3, 1.4 and 1.5"
+STAKES_LEAD = "**Stakes.**"
 LATER_LEADS = (
     SENS12_LEAD,
     SENS12_ROW,
@@ -73,15 +74,16 @@ def split_readme(readme: str) -> tuple[str, str]:
     Each half is gated against its own card, so a 1.1 figure cannot vouch for a 1.0 sentence.
     The opening paragraph and the Run section stay in the 1.0 half and carry no 1.1 figure.
     """
-    stress = [
-        line
-        for line in readme.splitlines()
-        if line.startswith(STRESS_LEAD) or line.startswith(STRESS_ROW)
-    ]
+    stress = [line for line in readme.splitlines() if line.startswith((STRESS_LEAD, STRESS_ROW))]
+    stakes = [line for line in readme.splitlines() if line.startswith(STAKES_LEAD)]
     later = split_readme_12(readme).splitlines() + [
         line for line in readme.splitlines() if line.startswith(LATER_LEADS)
     ]
-    rest = [line for line in readme.splitlines() if line not in stress and line not in later]
+    rest = [
+        line
+        for line in readme.splitlines()
+        if line not in stress and line not in stakes and line not in later
+    ]
     return "\n".join(rest), "\n".join(stress)
 
 
@@ -92,6 +94,24 @@ def split_readme_12(readme: str) -> str:
         for line in readme.splitlines()
         if line.startswith(STRESS12_LEAD) or line.startswith(STRESS12_ROW)
     )
+
+
+def test_stakes_sentence_is_bound_to_costs_json() -> None:
+    readme = (ROOT / "README.md").read_text()
+    line = next(line for line in readme.splitlines() if line.startswith(STAKES_LEAD))
+    costs = json.loads((ROOT / "evidence" / "costs.json").read_text())
+    inputs = json.loads((ROOT / "evidence" / "cost_inputs.json").read_text())
+    dollars = re.findall(r"(?<!\w)(\d+\.\d{2}) dollars", line)
+    assert dollars == [
+        f"{costs['readme']['miss_amount_mismatch_usd']:.2f}",
+        f"{costs['readme']['false_block_usd']:.2f}",
+    ]
+    assert "at an assumed 5 minutes" in line
+    assert inputs["review_minutes"]["central"] == 5
+
+
+def test_readme_names_the_user() -> None:
+    assert "operator of an agent gateway" in (ROOT / "README.md").read_text()
 
 
 def test_readme_numbers_are_in_the_card() -> None:
