@@ -74,10 +74,17 @@ def load_cases(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
-def load_labels(path: Path, expected_cases: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def load_labels(
+    path: Path,
+    expected_cases: list[dict[str, Any]],
+    *,
+    historical_agent_shape: bool = False,
+) -> dict[str, dict[str, Any]]:
     """Audit labels keyed by blinded case id.
 
-    Raises SystemExit on a missing, extra or malformed row.
+    Raises SystemExit on a missing, extra or malformed row. When
+    `historical_agent_shape` is true, provenance/reader fields are rejected because
+    protocol 1.4 human input has its own `human_labels.jsonl` destination.
     """
     try:
         rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
@@ -95,7 +102,13 @@ def load_labels(path: Path, expected_cases: list[dict[str, Any]]) -> dict[str, d
         detail = f"missing {missing[0]}" if missing else f"extra {extra[0]}"
         raise SystemExit(f"audit labels do not cover the case file exactly once: {detail}")
     out = {}
+    allowed = {"case_id", "audit_label", "rationale"}
     for row in rows:
+        if historical_agent_shape and set(row) != allowed:
+            raise SystemExit(
+                "historical implementation-agent labels carry provenance or reader fields; "
+                "human labels belong in human_labels.jsonl"
+            )
         label = row.get("audit_label")
         rationale = row.get("rationale")
         if label not in AUDIT_LABELS:

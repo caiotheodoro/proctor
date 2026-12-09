@@ -777,7 +777,7 @@ def read_audit(
     cases = audit14.load_cases(cases_path)
     if cases != audit14.cases(selected):
         raise ValueError("audit cases do not regenerate from the deterministic sample rule")
-    labels = audit14.load_labels(labels_path, cases)
+    labels = audit14.load_labels(labels_path, cases, historical_agent_shape=True)
     joined = audit14.join_audit(selected, labels)
     block = audit14.agreement_block(joined)
     block["reader"] = "implementation agent, row by row"

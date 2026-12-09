@@ -953,6 +953,16 @@ def test_protocol14_historical_agent_labels_are_never_human_input(tmp_path) -> N
         z.read_human_audit(tmp_path, rows, [])
 
 
+def test_protocol14_wrong_destination_human_rows_fail_closed(tmp_path) -> None:
+    evidence = tmp_path / "external14"
+    shutil.copytree(z.EVIDENCE, evidence)
+    cases = audit14.load_cases(evidence / "audit" / "cases.jsonl")
+    (evidence / "audit" / "labels.jsonl").write_text(_synthetic_human_label_lines(cases))
+
+    with pytest.raises(SystemExit, match="human_labels.jsonl"):
+        z.read_audit(evidence, z.sample(z.EVIDENCE_13))
+
+
 def test_protocol14_partial_human_file_fails_closed(tmp_path) -> None:
     source = z.EVIDENCE / "audit"
     folder = tmp_path / "audit"
