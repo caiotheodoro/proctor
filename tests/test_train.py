@@ -215,24 +215,39 @@ class ChatTokenizer:
             rendered += "<|im_start|>assistant\n"
         return rendered
 
+    def encode_one(self, text: str, kwargs: dict) -> list[int]:
+        ids = []
+        for (_messages, _add_generation, expected), expected_ids in zip(
+            train_mod._PROBE_CASES, PROBE_TOKEN_IDS, strict=True
+        ):
+            if text == expected:
+                ids = list(expected_ids)
+                break
+        if not ids:
+            # Deterministic fixed-width chunks inside lines are enough for non-probe rows.
+            # The generation prompt ends at a line boundary, so this double preserves the
+            # exact-prefix property the supervised encoder must verify.
+            ids = [
+                2000 + sum((index + 1) * ord(char) for index, char in enumerate(chunk)) % 100000
+                for line in text.splitlines(keepends=True)
+                for start in range(0, len(line), 8)
+                for chunk in [line[start : start + 8]]
+            ]
+        if self.mode == "wrong_tokenization":
+            ids[0] = 0
+        if self.mode == "adds_special" and "add_special_tokens" not in kwargs:
+            ids = [151643, *ids]
+        return ids
+
     def __call__(self, text: object, **kwargs: object) -> dict:
         self.encode_calls.append((text, kwargs))
         if isinstance(text, str):
-            ids = [0]
-            for (_messages, _add_generation, expected), expected_ids in zip(
-                train_mod._PROBE_CASES, PROBE_TOKEN_IDS, strict=True
-            ):
-                if text == expected:
-                    ids = list(expected_ids)
-                    break
-            if self.mode == "wrong_tokenization":
-                ids[0] = 0
-            if self.mode == "adds_special" and "add_special_tokens" not in kwargs:
-                ids = [151643, *ids]
-            return {"input_ids": ids}
+            return {"input_ids": self.encode_one(text, kwargs)}
         if isinstance(text, list):
-            length = train_mod.REGISTERED.sft_max_length + 1 if self.mode == "long_encoding" else 1
-            return {"input_ids": [[0] * length for _ in text]}
+            if self.mode == "long_encoding":
+                length = train_mod.REGISTERED.sft_max_length + 1
+                return {"input_ids": [[0] * length for _ in text]}
+            return {"input_ids": [self.encode_one(item, kwargs) for item in text]}
         return {"input_ids": [[0]]}
 
 
@@ -399,16 +414,15 @@ def test_tokenization_adds_no_tokens_outside_the_rendered_template() -> None:
     rows = train_mod.load_train()[:2]
     tokenizer = ChatTokenizer()
     rendered = train_mod.sft_texts(rows, tokenizer)
+    prompts = [train_mod._prompt_text(task, trace, tokenizer) for task, trace in rows]
     tokenizer.encode_calls.clear()
-    train_mod.encode_sft_texts(tokenizer, rows, train_mod.REGISTERED.sft_max_length)
-    text, kwargs = tokenizer.encode_calls[-1]
-    assert text == rendered
-    assert kwargs == {
-        "truncation": True,
-        "max_length": train_mod.REGISTERED.sft_max_length,
-        "padding": True,
-        "add_special_tokens": False,
-    }
+    encoded = train_mod.encode_sft_texts(tokenizer, rows, train_mod.REGISTERED.sft_max_length)
+    assert tokenizer.encode_calls[-2:] == [
+        (rendered, {"add_special_tokens": False}),
+        (prompts, {"add_special_tokens": False}),
+    ]
+    assert set(encoded) == {"input_ids", "labels"}
+    assert "attention_mask" not in encoded
 
     task, trace = rows[0]
     prompt = train_mod.grpo_prompts([rows[0]], tokenizer)[0]
@@ -422,6 +436,99 @@ def test_tokenization_adds_no_tokens_outside_the_rendered_template() -> None:
         train_mod.encode_sft_texts(
             ChatTokenizer("long_encoding"), rows, train_mod.REGISTERED.sft_max_length
         )
+
+
+def test_sft_labels_mask_every_prompt_token_and_keep_only_the_assistant_target() -> None:
+    rows = train_mod.load_train()[:3]
+    tokenizer = ChatTokenizer()
+    encoded = train_mod.encode_sft_texts(tokenizer, rows, train_mod.REGISTERED.sft_max_length)
+    prompt_texts = [train_mod._prompt_text(task, trace, tokenizer) for task, trace in rows]
+    prompt_ids = tokenizer(prompt_texts, add_special_tokens=False)["input_ids"]
+    for ids, prompts, labels in zip(
+        encoded["input_ids"], prompt_ids, encoded["labels"], strict=True
+    ):
+        assert len(ids) == len(labels)
+        assert len(ids) > len(prompts)
+        assert labels[: len(prompts)] == [train_mod.LABEL_IGNORE_INDEX] * len(prompts)
+        assert labels[len(prompts) :] == ids[len(prompts) :]
+        assert train_mod.LABEL_IGNORE_INDEX not in labels[len(prompts) :]
+
+
+class TensorDouble:
+    def __init__(self, rows: list[list[int]]) -> None:
+        self.rows = [list(row) for row in rows]
+
+    def tolist(self) -> list[list[int]]:
+        return [list(row) for row in self.rows]
+
+    def new(self, rows: list[list[int]]) -> "TensorDouble":
+        return TensorDouble(rows)
+
+
+class RightPaddingTokenizer:
+    def pad(self, features: list[dict], return_tensors: str) -> dict:
+        assert return_tensors == "pt"
+        assert all(set(feature) == {"input_ids"} for feature in features)
+        width = max(len(feature["input_ids"]) for feature in features)
+        input_ids = []
+        attention = []
+        for feature in features:
+            ids = list(feature["input_ids"])
+            padding = width - len(ids)
+            input_ids.append([*ids, *([0] * padding)])
+            attention.append([*([1] * len(ids)), *([0] * padding)])
+        return {"input_ids": TensorDouble(input_ids), "attention_mask": TensorDouble(attention)}
+
+
+def test_the_sft_collator_masks_prompt_and_padding_instead_of_cloning_input_ids() -> None:
+    features = [
+        {"input_ids": [10, 11, 12, 13], "labels": [-100, -100, 12, 13]},
+        {"input_ids": [20, 21, 22, 23, 24], "labels": [-100, -100, -100, 23, 24]},
+    ]
+    batch = train_mod.collate_sft_batch(RightPaddingTokenizer(), features)
+    assert batch["input_ids"].tolist() == [[10, 11, 12, 13, 0], [20, 21, 22, 23, 24]]
+    assert batch["labels"].tolist() == [
+        [-100, -100, 12, 13, -100],
+        [-100, -100, -100, 23, 24],
+    ]
+    assert batch["labels"].tolist() != batch["input_ids"].tolist()
+
+
+def test_label_alignment_masks_padding_under_right_and_left_padding() -> None:
+    features = [
+        {"input_ids": [10, 11, 12, 13], "labels": [-100, -100, 12, 13]},
+        {"input_ids": [20, 21, 22, 23, 24], "labels": [-100, -100, -100, 23, 24]},
+    ]
+    right = train_mod.align_padded_labels(
+        features,
+        [[10, 11, 12, 13, 0], [20, 21, 22, 23, 24]],
+        [[1, 1, 1, 1, 0], [1, 1, 1, 1, 1]],
+    )
+    assert right == [
+        [-100, -100, 12, 13, -100],
+        [-100, -100, -100, 23, 24],
+    ]
+    left = train_mod.align_padded_labels(
+        features,
+        [[0, 10, 11, 12, 13], [20, 21, 22, 23, 24]],
+        [[0, 1, 1, 1, 1], [1, 1, 1, 1, 1]],
+    )
+    assert left == [
+        [-100, -100, -100, 12, 13],
+        [-100, -100, -100, 23, 24],
+    ]
+
+
+def test_label_boundary_and_padding_inconsistencies_fail_closed() -> None:
+    with pytest.raises(SystemExit, match="prompt prefix"):
+        train_mod.masked_sft_labels([1, 2, 3], [1, 9])
+    with pytest.raises(SystemExit, match="loses the assistant target"):
+        train_mod.masked_sft_labels([1, 2], [1, 2])
+    feature = {"input_ids": [10, 11], "labels": [-100, 11]}
+    with pytest.raises(ValueError, match="does not select exactly"):
+        train_mod.align_padded_labels([feature], [[10, 11, 0]], [[1, 1, 1]])
+    with pytest.raises(ValueError, match="preserve the unpadded token order"):
+        train_mod.align_padded_labels([feature], [[10, 99, 0]], [[1, 1, 0]])
 
 
 def test_the_reward_is_minus_the_audit_loss_and_every_sample_is_kept(tmp_path) -> None:
