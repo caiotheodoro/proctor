@@ -136,6 +136,18 @@ A fresh BFCL v4 live population, frozen before decode. No earlier module imports
 
 The two committed round-26 output folders are an explicit exception for analysis preservation, not registered evidence. They are admitted to the descriptive analysis only by exact three-file SHA-256 pins because their generation used `n_threads=3` while omitted `n_threads_batch` fell through to 8 batch/prompt-processing threads. Their original self-written role labels are superseded; no registered or confirmatory H15/H16 claim reads them. The generic registered loader rejects their legacy shape. Until a byte-pinned descriptive artifact or a strict artifact exists the card does not compute cheap-arm outcome blocks.
 
+## Protocol 2.0 pre-freeze spine
+
+These files build no eval row and no outcome. They are integration seams for a later freeze.
+
+| Path | Owns | May import |
+|---|---|---|
+| `forge/proctor_forge/shape.py` | the moved 1.0 `skeleton` and enum-masked `shape_key` | `schema` |
+| `forge/proctor_forge/protocol20.py` | the structural grammar, poison-text inventory, split assignment, train/dev generation, eval-before-freeze refusal | `schema`, `oracle`, the 1.0/1.1 forge helpers, and eval-owned seed constants solely for `USED_SEEDS` |
+| `eval/proctor_eval/protocol20.py` | registered floor wiring, cluster bootstrap, Holm, admission fixtures, dev-card shell, compare-only check | `schema`, `forge`, `eval`, `baselines/schema_check` |
+
+`generate_p20("eval")` raises while `P20_FREEZE_COMMIT` is unset. Training accepts population `2.0` only as plumbing; no wave-1 execution is implied. `docs/PRE-REGISTRATION-2.0-DRAFT.md` is parameterized input, not a frozen protocol. The forge-to-eval seed-constant import is a narrow compatibility seam because the frozen eval modules own those constants; it does not license any forge import of scoring logic.
+
 ### Scoring another arm on the 1.4 rows
 
 ```sh

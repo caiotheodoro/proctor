@@ -659,3 +659,15 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Evidence.** Focused tests in `tests/test_train.py` now require unpadded supervised encoding, exact prompt-prefix label masking, assistant-target preservation, dynamic right- and left-padding label alignment, and fail-closed boundary/padding inconsistencies. These are tokenizer-level harness tests with deterministic doubles; they are not model evidence.
 
 **Alternatives rejected.** Leaving padding and prompt tokens in the loss; globally pre-padding rows; estimating which prompt tokens mattered instead of using the serialized generation prompt boundary; depending on right padding rather than the attention mask; editing evidence bytes or presenting this harness correction as a measured quality improvement.
+
+## 2026-12-09 — Protocol 2.0 pre-freeze spine is an unfrozen implementation seam
+
+**Decision.** Add the protocol-2.0 train/dev grammar, shape-key split assignment, leak probe, scorer statistics, admission fixtures, unfrozen parameterized draft and cloud population plumbing. `docs/PRE-REGISTRATION-2.0-DRAFT.md` is not the freeze, `P20_FREEZE_COMMIT` remains unset, and `generate_p20("eval")` refuses before the freeze commit. No eval row, eval prediction, eval completion, GPU training run, pilot result, external prediction, human label, protocol-2.0 outcome or release claim exists under this entry.
+
+**Population boundary.** The wave-1 grammar is a capped Cartesian lattice over its reduced structural dimensions, with deterministic rotation of concrete insertion-tool, schema-target and poisoned-tool choices. It does not enumerate every concrete `(tool, argument, kind)` and `(tool, sentence)` combination of the full grammar described for protocol 2.0. Whether that lattice is the intended registered population or must be expanded is a maintainer decision required before freeze; it is disclosed in the draft rather than silently redefined.
+
+**Compatibility seam.** `forge/proctor_forge/protocol20.py` imports seed constants from the frozen eval modules only to construct `USED_SEEDS` without retyping them. This narrow inversion is recorded in `docs/ARCHITECTURE.md`; it does not permit forge code to import scoring logic.
+
+**Evidence.** The branch carries focused deterministic tests for split disjointness, injected-text separation, oracle self-checks, reseed determinism, eval refusal, seed collision avoidance, scorer statistics, admission binding, training refusals and cloud output routing. `make validate` includes the compare-only protocol-2.0 boundary check. Dev-floor values produced by the dev-card shell are design inputs only and are not trained-arm or eval outcomes.
+
+**Alternatives rejected.** Fabricating pilot values, eval rows, external predictions, cost integration or audit labels; editing frozen protocol 1.0; presenting the reduced lattice as the full grammar; setting `P20_FREEZE_COMMIT` before the freeze tag exists; making the 2.0 check rewrite a card.

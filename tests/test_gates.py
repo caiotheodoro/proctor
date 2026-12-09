@@ -91,8 +91,8 @@ def test_check_paths_recognizes_packaging_directories() -> None:
 
 def test_package_prefixes_are_no_longer_planned() -> None:
     exact, prefixes = check_paths.planned()
-    assert exact == set()
-    assert prefixes == ("artifacts/",)
+    assert exact == {"PROTOCOL20_CARD.json", "docs/PRE-REGISTRATION-2.0.md"}
+    assert prefixes == ("artifacts/", "evidence/protocol20/")
 
 
 def test_check_paths_fails_on_a_path_that_does_not_exist(tmp_path, monkeypatch, capsys) -> None:
