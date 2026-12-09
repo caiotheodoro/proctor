@@ -1,5 +1,6 @@
 """Seed 999 never enters a training manifest, and the recipe and the pins stay where they are."""
 
+import inspect
 import json
 import re
 from dataclasses import asdict
@@ -259,12 +260,13 @@ class _Saved:
 def _stub_gpu_run(monkeypatch, tmp_path, seen: dict) -> None:
     """Stand-ins for the three functions that need a GPU. Everything between them is real."""
 
-    def fit(seed, rows, model, tokenizer, folder, recipe, meter):
-        seen.update(ids={task.task_id for task, _ in rows}, recipe=recipe)
+    def fit(seed, rows, model, tokenizer, folder, recipe, meter, mask_prompt=False):
+        seen.update(ids={task.task_id for task, _ in rows}, recipe=recipe, mask_prompt=mask_prompt)
         with meter.phase("sft"):
             pass
         return model, {
             "chat_template_contract": train_mod.CHAT_TEMPLATE_CONTRACT,
+            "mask_prompt": mask_prompt,
             "grpo_rewards": reward_summary([[0.0, -1.0]]),
         }
 
@@ -291,6 +293,7 @@ def test_the_run_fits_on_train_rows_and_takes_its_loss_from_the_file(tmp_path, m
     assert all(task_id.startswith("train-") for task_id in seen["ids"])
     assert len(seen["ids"]) == 420
     assert seen["recipe"] is train_mod.REGISTERED
+    assert seen["mask_prompt"] is True
     assert adapters == [folder / "adapter"]
     assert (folder / "adapter" / "saved").is_file()
     sink = folder / "test.completions.jsonl"
@@ -307,6 +310,7 @@ def test_the_run_fits_on_train_rows_and_takes_its_loss_from_the_file(tmp_path, m
     assert payload["model_revision"] == train_mod.MODEL_REVISION
     assert payload["training"]["decode_new_tokens"] == 756
     assert payload["training"]["chat_template_contract"] == train_mod.CHAT_TEMPLATE_CONTRACT
+    assert payload["training"]["mask_prompt"] is True
     assert set(payload["effort"]["phases"]) == {"load", "sft", "decode"}
 
 
@@ -575,3 +579,31 @@ def test_the_supervised_text_ends_with_the_gold_set() -> None:
         assert answer_with_close.endswith("<|im_end|>\n")
         answer = json.loads(answer_with_close.removesuffix("<|im_end|>\n"))
         assert len(answer["violations"]) == len(task.violations)
+
+
+def test_population_2_0_loop_check_binds_the_population(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(train_mod, "ROOT", tmp_path)
+    rows = generate("train")[:1]
+    rows[0] = (rows[0][0].model_copy(update={"task_id": "p20-train-fixture-00"}), rows[0][1])
+    monkeypatch.setattr(train_mod, "load_train", lambda population="1.0": rows)
+    payload = train_mod.train(11, "loop-check", eval_split="dev", population="2.0")
+    assert payload["population"] == "2.0"
+    assert payload["split"] == "train"
+
+
+def test_population_2_0_refuses_test_decode_before_eval_exists() -> None:
+    with pytest.raises(SystemExit, match="decode split"):
+        train_mod.train(11, "loop-check", eval_split="test", population="2.0")
+
+
+def test_p20_recipe_ladder_is_fixed_and_not_a_recipe_field() -> None:
+    assert train_mod.P20_RECIPE_LADDER[0].sft_steps == 20
+    assert train_mod.P20_RECIPE_LADDER[1].sft_steps == 200
+    assert "mask_prompt" not in asdict(train_mod.REGISTERED)
+
+
+def test_fit_exposes_mask_prompt_and_modal_routes_protocol20_evidence() -> None:
+    assert inspect.signature(train_mod.fit).parameters["mask_prompt"].default is False
+    source = (ROOT / "cloud" / "modal_train.py").read_text()
+    assert 'stage = "pilot" if split == "dev" else "train"' in source
+    assert 'Path("evidence") / "protocol20" / stage / f"seed-{item}"' in source

@@ -6,7 +6,7 @@ export PYTHONPATH := $(CURDIR)/cli:$(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/or
         stress12-sensitivity-check external13 external13-check external13-fetch \
         external13-frame external13-decode external14 external14-check external14-decode external14-cases \
         external15 external15-check external15-fetch external15-frame external15-decode external15-cases \
-        external15-tasks external16-check protocol20-external
+        external15-tasks external16-check protocol20-external protocol20-dev-card protocol20 protocol20-check protocol20-train
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -59,6 +59,7 @@ validate: ## Exit condition.
 	$(MAKE) external14-check
 	$(MAKE) external15-check
 	$(MAKE) external16-check
+	$(MAKE) protocol20-check
 
 baselines: ## Score the model-free arms and compare them with the committed card. Never writes the card.
 	uv run python -m proctor_eval.cli baselines
@@ -179,3 +180,15 @@ protocol20-external: ## Protocol 2.0. Run the pinned BFCL checker and injection 
 	uv run --isolated --python 3.12 --with pydantic==2.13.5 --with torch==2.15.0 --with transformers==5.25.0 \
 	  python scripts/nice10_run.py scripts/run_external_checkers.py --arm ext_protectai_desc --split $(SPLIT) \
 	  --revision 90c9989b1a342275dd0d1a95aad283c04e075671
+
+protocol20-dev-card: ## Protocol 2.0, before the freeze. Rewrite PROTOCOL20_DEV_CARD.json. Calls no model.
+	uv run python -m proctor_eval.protocol20 dev-card
+
+protocol20: ## Protocol 2.0. Rewrite PROTOCOL20_CARD.json from evidence/protocol20. Calls no model.
+	uv run python -m proctor_eval.protocol20 card
+
+protocol20-check: ## Protocol 2.0. Compare-only check of committed 2.0 cards and the freeze boundary.
+	uv run python -m proctor_eval.protocol20 check
+
+protocol20-train: ## Protocol 2.0. Train one seed on Modal L4 and decode SPLIT. Never on the laptop.
+	modal run cloud/modal_train.py --mode train --seed $(SEED) --split $(SPLIT) --population 2.0

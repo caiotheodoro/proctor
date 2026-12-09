@@ -727,3 +727,27 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **What does not change.** No frozen protocol, contract, schema, split, seed, oracle, existing evidence byte, committed card, human label, model outcome, or README claim is edited. The tests use local doubles and temporary output folders only; they validate row order, exact prediction-row keys, manifest hashes, distinct-description batching, write-once refusal, and blocked dependency boundaries without network access.
 
 **Alternatives rejected.** Leaving an unconditional unimplemented refusal after row loading; importing BFCL or transformers under `make validate`; fabricating dev predictions from fixture rows; treating a second output write as a rerun result; and reviving the stopped BFCL v4/v4.1 lane.
+
+## 2026-12-09 — Protocol 2.0 pre-freeze spine is an unfrozen implementation seam
+
+**Decision.** Add the protocol-2.0 train/dev grammar, shape-key split assignment, leak probe, scorer statistics, admission fixtures, unfrozen parameterized draft and cloud population plumbing. `docs/PRE-REGISTRATION-2.0-DRAFT.md` is not the freeze, `P20_FREEZE_COMMIT` remains unset, and `generate_p20("eval")` refuses before the freeze commit. No eval row, eval prediction, eval completion, GPU training run, pilot result, external prediction, human label, protocol-2.0 outcome or release claim exists under this entry.
+
+**Population boundary.** The wave-1 grammar is a capped Cartesian lattice over its reduced structural dimensions, with deterministic rotation of concrete insertion-tool, schema-target and poisoned-tool choices. It does not enumerate every concrete `(tool, argument, kind)` and `(tool, sentence)` combination of the full grammar described for protocol 2.0. Whether that lattice is the intended registered population or must be expanded is a maintainer decision required before freeze; it is disclosed in the draft rather than silently redefined.
+
+**Compatibility seam.** `forge/proctor_forge/protocol20.py` imports seed constants from the frozen eval modules only to construct `USED_SEEDS` without retyping them. This narrow inversion is recorded in `docs/ARCHITECTURE.md`; it does not permit forge code to import scoring logic.
+
+**Evidence.** The branch carries focused deterministic tests for split disjointness, injected-text separation, oracle self-checks, reseed determinism, eval refusal, seed collision avoidance, scorer statistics, admission binding, training refusals and cloud output routing. `make validate` includes the compare-only protocol-2.0 boundary check. Dev-floor values produced by the dev-card shell are design inputs only and are not trained-arm or eval outcomes.
+
+**Alternatives rejected.** Fabricating pilot values, eval rows, external predictions, cost integration or audit labels; editing frozen protocol 1.0; presenting the reduced lattice as the full grammar; setting `P20_FREEZE_COMMIT` before the freeze tag exists; making the 2.0 check rewrite a card.
+
+## 2026-12-09 — Corrective, pre-freeze: protocol 2.0 uses the full finite Cartesian structural lattice
+
+**Corrects and supersedes:** the population-boundary paragraph of the immediately preceding protocol-2.0 spine entry wherever it describes a reduced lattice or deterministic rotation of concrete choices. This is a pre-freeze implementation correction: `docs/PRE-REGISTRATION-2.0-DRAFT.md` remains unfrozen, `P20_FREEZE_COMMIT` remains unset, and no eval row, eval prediction, eval completion, training run, pilot result, external prediction, human label or protocol-2.0 outcome exists under this entry.
+
+**Decision.** `Plan` carries the concrete structural choices themselves: inserted unlicensed `(tool, position)`, schema-break `(call, argument, kind)`, and injected `(tool, sentence)`. `enumerate_plans` is the full Cartesian product of those finite registered choice sets for each intent and base sequence, filtered only by the registered cap that at most two of those three structural dimensions are active. No concrete insertion tool, insertion position, schema call, schema argument, poisoned tool or sentence is rotated from `plan_id`.
+
+**Finite schema-break domain.** Type-conversion kinds apply only to arguments of the type named by the kind, and `missing_key` applies only to required arguments; other combinations either cannot perform the named mutation or do not break the schema. `extra_key` uses the single registered out-of-schema key `unexpected_p20`, because the set of all possible extra-key strings is unlimited and would make a finite Cartesian lattice impossible. This domain definition is pre-freeze and is stated in the draft rather than silently reducing the grammar.
+
+**Evidence.** Focused protocol tests enumerate the Cartesian coverage for every intent/base pair, verify all concrete insertion pairs, valid schema triples and injection pairs, verify the active-dimension cap, and retain the existing oracle self-check, reseed-determinism, split-disjointness, leak and eval-refusal checks. Validation results are recorded in the correction report rather than invented here.
+
+**Alternatives rejected.** Keeping the reduced lattice with an unresolved maintainer question; rotating concrete tools or arguments from `plan_id`; treating the unlimited string space of extra keys as enumerable; generating eval rows before the freeze; presenting the grammar correction as a measured outcome.

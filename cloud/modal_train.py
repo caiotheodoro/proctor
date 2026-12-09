@@ -69,7 +69,7 @@ def probe() -> dict:
 
 
 @app.function(image=image, gpu="L4", timeout=60 * 60 * 6, volumes={"/artifacts": volume})
-def train_seed(seed: int, split: str = "test") -> dict:
+def train_seed(seed: int, split: str = "test", population: str = "1.0") -> dict:
     """Train one seed, decode `split`, and return the manifest with the completions text."""
     _mount_path()
     from proctor_model.train import ROOT, train
@@ -82,7 +82,7 @@ def train_seed(seed: int, split: str = "test") -> dict:
         shutil.copytree(adapter_path, dest / "adapter")
         volume.commit()
 
-    payload = train(seed, "qlora-grpo", on_adapter=_keep, eval_split=split)
+    payload = train(seed, "qlora-grpo", on_adapter=_keep, eval_split=split, population=population)
     local = ROOT / "artifacts" / "train" / f"seed-{seed}"
     for name in ("manifest.json", f"{split}.completions.jsonl", "grpo.completions.jsonl"):
         shutil.copyfile(local / name, dest / name)
@@ -91,15 +91,19 @@ def train_seed(seed: int, split: str = "test") -> dict:
 
 
 @app.local_entrypoint()
-def main(mode: str = "probe", seed: int = 0, split: str = "test") -> None:
+def main(mode: str = "probe", seed: int = 0, split: str = "test", population: str = "1.0") -> None:
     if mode == "probe":
         print(probe.remote())
         return
     if mode != "train":
         raise SystemExit("mode is probe or train")
     for item in (seed,) if seed else (11, 22, 33, 44):
-        out = train_seed.remote(item, split)
-        folder = Path("artifacts") / "train" / f"seed-{item}"
+        out = train_seed.remote(item, split, population)
+        if population == "2.0":
+            stage = "pilot" if split == "dev" else "train"
+            folder = Path("evidence") / "protocol20" / stage / f"seed-{item}"
+        else:
+            folder = Path("artifacts") / "train" / f"seed-{item}"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"{split}.completions.jsonl").write_text(out["completions"])
         text = json.dumps(out["manifest"], indent=2, sort_keys=True) + "\n"
