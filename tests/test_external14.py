@@ -848,3 +848,52 @@ def test_corrective_wording_is_checkpointed_file_blinded_and_hosted_descriptive(
     assert "descriptive hosted" in workflow
     assert "not the registered VM decode" in workflow
     assert "--descriptive-hosted" in workflow
+
+
+def test_require_reader_kind_rejects_agent_rows(tmp_path) -> None:
+    path = tmp_path / "human_labels.jsonl"
+    path.write_text(
+        json.dumps(
+            {"case_id": "x", "audit_label": "clean", "rationale": "fits", "reader_kind": "agent"}
+        )
+        + "\n"
+    )
+    with pytest.raises(SystemExit, match="reader_kind human"):
+        audit14.require_reader_kind(path, "human")
+
+
+def test_require_reader_kind_rejects_missing_rows(tmp_path) -> None:
+    path = tmp_path / "human_labels.jsonl"
+    path.write_text(
+        json.dumps({"case_id": "x", "audit_label": "clean", "rationale": "fits"}) + "\n"
+    )
+    with pytest.raises(SystemExit, match="reader_kind human"):
+        audit14.require_reader_kind(path, "human")
+
+
+def test_human_audit_absent_file_is_a_no_op(tmp_path) -> None:
+    assert z.read_human_audit(tmp_path, [], []) is None
+
+
+def test_human_audit_block_requires_human_rows(tmp_path) -> None:
+    source = z.EVIDENCE / "audit"
+    folder = tmp_path / "audit"
+    folder.mkdir()
+    cases = (source / "cases.jsonl").read_text()
+    (folder / "cases.jsonl").write_text(cases)
+    rows = [json.loads(line) for line in cases.splitlines()[:1]]
+    rows[0]["reader_kind"] = "agent"
+    rows[0].update({"audit_label": "clean", "rationale": "fixture", "reader": "reader-a"})
+    (folder / "human_labels.jsonl").write_text(json.dumps(rows[0]) + "\n")
+    with pytest.raises(SystemExit):
+        z.read_human_audit(tmp_path, z.sample(), [])
+
+
+def test_human_audit_leaves_the_agent_block_unchanged(monkeypatch) -> None:
+    rows13 = z.load_frame("eval", z.EVIDENCE_13)
+    rows = z.sample(z.EVIDENCE_13)
+    audit, joined, _unmet = z.read_audit(z.EVIDENCE, rows)
+    monkeypatch.setattr(z, "read_human_audit", lambda *args: {"fixture": True})
+    again, joined_again, _unmet_again = z.read_audit(z.EVIDENCE, rows)
+    assert again == audit and joined_again == joined
+    assert rows13

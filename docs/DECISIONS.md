@@ -683,3 +683,15 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Evidence.** `tests/test_card_regenerates.py` now requires `baselines` to leave an absent card absent, requires `card` alone to write the initial `NOT_VERIFIED` card, and requires both commands to refuse drift without changing the committed bytes. `docs/REPRODUCTION.md` states the writer boundary.
 
 **Alternatives rejected.** Keeping a convenience write in `baselines`; silently dropping unavailable historical blocks; rewriting the card when a model-free key drifts; recovering the absent model artifacts by inference rather than maintainer-supplied artifacts or a separately registered rerun.
+
+
+
+## 2026-12-09 — Tau successor remains open; audit readiness is scaffolding only
+
+**Decision.** The tau successor is not started in this cycle. Audit work in this wave is limited to reader instructions, strict reader-kind validation, and tests around absent or invalid label files. No protocol-1.4, protocol-1.5 or protocol-2.0 audit label is created by an agent, and no audit outcome is claimed.
+
+**Open:** a tau successor registration. Trigger: a frozen `docs/PRE-REGISTRATION-1.7.md` that resolves the duplicate-unit finding recorded in the 2026-12-08 corrective review and carries its own power section. No implementation begins before that freeze.
+
+**What does not change.** `docs/PRE-REGISTRATION-1.6.md` and its two stage-0 evidence files remain untouched and read-only. Protocol 1.4's registered human audit remains unmet because no human label file exists. Protocol 1.5's registered human audit remains unmet because no human label file exists. Protocol 2.0 has no audit cases or readers yet.
+
+**Alternatives rejected.** Treating existing agent labels as human; writing labels with this implementation agent; editing blinded cases; implementing protocol 1.6; converting an absent label file into a soft pass rather than an explicit unmet state.

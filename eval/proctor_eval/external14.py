@@ -772,6 +772,34 @@ def read_audit(
     return block, joined, "registered human audit: unavailable; audit labels are agent-generated"
 
 
+def read_human_audit(
+    evidence: Path, rows: list[Row], agent: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """The late registered-human audit block, or None while no human file exists.
+
+    Absence is not failure: the historical agent block remains untouched and the unmet state
+    stays explicit. Presence is strict: every row must say `reader_kind: "human"`.
+    """
+    folder = evidence / audit14.AUDIT_DIR
+    path = folder / "human_labels.jsonl"
+    if not path.is_file():
+        return None
+    cases = audit14.load_cases(folder / "cases.jsonl")
+    labels = audit14.load_labels(path, cases)
+    audit14.require_reader_kind(path, "human")
+    joined = audit14.join_audit(audit14.audit_rows(rows), labels)
+    block = audit14.agreement_block(joined)
+    by_case = {row["case_id"]: row["audit_label"] for row in agent}
+    pairs = [(by_case[r["case_id"]], r["audit_label"]) for r in joined if r["case_id"] in by_case]
+    block["human_vs_agent_kappa"] = audit14._kappa([a for a, _ in pairs], [h for _, h in pairs])
+    block["labels_file"] = "evidence/external14/audit/human_labels.jsonl"
+    block["post_publication_labels"] = True
+    block["deviation"] = (
+        "labels written after protocol 1.4 outcomes were published; see docs/DECISIONS.md"
+    )
+    return block
+
+
 def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str, Any]:
     rows = sample(evidence13)
     eval_rows = load_frame("eval", evidence13)
@@ -817,6 +845,7 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
         )
         tests.update(model_tests)
     audit, joined, audit_unmet = read_audit(evidence, rows)
+    human_audit = read_human_audit(evidence, rows, joined)
     if audit_unmet:
         unmet.append(audit_unmet)
     audit_scoring = None
@@ -860,6 +889,8 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
         "unit": "question (item_id); intervals resample whole matched pairs",
         "unmet": unmet,
     }
+    if human_audit is not None:
+        card["human_audit"] = human_audit
     card["published"] = published(card)
     return card
 
@@ -913,6 +944,10 @@ def published(card: dict[str, Any]) -> dict[str, Any]:
         out["audit_exact_clear"] = card["audit"]["agreement_exact"]["clear"]
         out["audit_exact_rate"] = card["audit"]["agreement_exact"]["rate"]
         out["audit_unclear"] = card["audit"]["unclear"]
+    if card.get("human_audit") is not None:
+        out["human_audit_exact_agree"] = card["human_audit"]["agreement_exact"]["agree"]
+        out["human_audit_exact_clear"] = card["human_audit"]["agreement_exact"]["clear"]
+        out["human_audit_exact_rate"] = card["human_audit"]["agreement_exact"]["rate"]
     return out
 
 

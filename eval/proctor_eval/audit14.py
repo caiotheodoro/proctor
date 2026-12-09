@@ -99,6 +99,19 @@ def load_labels(path: Path, expected_cases: list[dict[str, Any]]) -> dict[str, d
     return out
 
 
+def require_reader_kind(path: Path, kind: str = "human") -> None:
+    """Fail closed unless every non-empty label row explicitly carries the required reader kind.
+
+    This check is deliberately separate from `load_labels`: historical agent label files are
+    allowed to remain history, but a file offered as a registered human audit may not omit or
+    misstate the kind of reader that produced it.
+    """
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    kinds = {row.get("reader_kind") for row in rows}
+    if kinds != {kind}:
+        raise SystemExit(f"{path.name} must mark every row reader_kind {kind}")
+
+
 def join_audit(sample: list[Row], labels: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     """Unblinded rows used by the card. The label file itself stays keyed by blind case id."""
     out = []
