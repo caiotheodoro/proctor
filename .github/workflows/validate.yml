@@ -69,6 +69,6 @@ jobs:
       - name: Rescore the model-free arms against the committed card
         run: make baselines
       - name: The tests that hold the card, the splits and the golden losses
-        run: uv run pytest -q tests/test_card_regenerates.py tests/test_posthoc.py tests/test_golden.py tests/test_forge.py
+        run: uv run pytest -q tests/test_card_regenerates.py tests/test_posthoc.py tests/test_golden.py tests/test_forge.py tests/test_protocol20.py
       - name: The run path left the tree unchanged
         run: git diff --exit-code && test -z "$(git status --porcelain)"
