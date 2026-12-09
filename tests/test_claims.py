@@ -12,20 +12,99 @@ import re
 from pathlib import Path
 
 import pytest
+from claims_numbers import NUMBER, measurement_numbers, measurement_spans
 
 ROOT = Path(__file__).resolve().parents[1]
-NUMBER = re.compile(r"\d+(?:\.\d+)?")
-URL = re.compile(r"https?://\S+")
-TAG = re.compile(r"\bv\d+\.\d+\.\d+\b")
 
 
-def measurement_numbers(text: str) -> set[str]:
-    return set(NUMBER.findall(TAG.sub(" ", URL.sub(" ", text))))
+def sig3(value: float) -> str:
+    """Three-significant-digit rendering without exponent notation; integers stay exact."""
+    number = float(value)
+    if number.is_integer():
+        return str(int(number))
+    text = f"{number:.3g}"
+    if "e" in text.lower():
+        from decimal import Decimal
+
+        text = format(Decimal(text), "f")
+        if "." in text:
+            text = text.rstrip("0").rstrip(".")
+    return text
+
+
+def number_matches(text: str, value: float) -> bool:
+    """A detail figure may be exact or rounded to the protocol-document three-digit form."""
+    expected = float(value)
+    return float(text) == expected or text == sig3(expected)
+
+
+def numeric_renderings(payload: dict) -> set[str]:
+    """Exact card digits plus the rounded renderings protocol details are allowed to carry."""
+    raw = set(NUMBER.findall(json.dumps(payload)))
+    found = set(raw)
+
+    def walk(node) -> None:
+        if isinstance(node, dict):
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+        elif isinstance(node, (int, float)) and not isinstance(node, bool):
+            found.add(str(node))
+            rendered = sig3(float(node))
+            found.add(rendered)
+            found.add(rendered.lstrip("-"))
+
+    walk(payload)
+    return found
+
+
+def detail_lines(*prefixes: str) -> list[str]:
+    path = ROOT / "docs" / "PROTOCOLS.md"
+    if not path.exists():
+        return []
+    return [line for line in path.read_text().splitlines() if line.startswith(prefixes)]
+
+
+def split_protocols_doc(text: str, protocol: str) -> str:
+    """The detail paragraph or paragraphs for one migrated protocol."""
+    leads = {
+        "1.1": ("**Protocol 1.1 detail.**",),
+        "1.2": ("**Protocol 1.2 detail.**",),
+        "1.3": ("**Protocol 1.3 detail.**",),
+        "1.4": ("**Protocol 1.4 detail.**",),
+        "1.5": ("**Protocol 1.5 detail.**",),
+        "1.6": ("**Protocol 1.6 detail.**",),
+    }
+    if protocol not in leads:
+        raise KeyError(protocol)
+    return "\n".join(line for line in text.splitlines() if line.startswith(leads[protocol]))
+
+
+def readme_and_detail(
+    readme: str, readme_prefixes: tuple[str, ...], detail_prefixes: tuple[str, ...]
+) -> str:
+    lines = [line for line in readme.splitlines() if line.startswith(readme_prefixes)]
+    lines += detail_lines(*detail_prefixes)
+    return "\n".join(lines)
 
 
 def test_url_and_tag_digits_are_not_measurements() -> None:
     text = "see https://example.com/a3304ff39 and tag v0.1.0. the loss is 9.99"
     assert measurement_numbers(text) == {"9.99"}
+
+
+def test_measurement_spans_extract_identifier_digits_and_real_negative_signs() -> None:
+    text = "H4 seed-11 Qwen2.5-1.5B loss [-114.85, -110.26] on 2026-12-09"
+    assert [token for _, _, token in measurement_spans(text)] == [
+        "4",
+        "11",
+        "2.5",
+        "1.5",
+        "-114.85",
+        "-110.26",
+    ]
 
 
 def test_readme_states_the_transfer_limitation() -> None:
@@ -72,28 +151,42 @@ def split_readme(readme: str) -> tuple[str, str]:
     """The README minus its protocol 1.1 passages, and those passages.
 
     Each half is gated against its own card, so a 1.1 figure cannot vouch for a 1.0 sentence.
-    The opening paragraph and the Run section stay in the 1.0 half and carry no 1.1 figure.
+    Detail paragraphs live in `docs/PROTOCOLS.md`; only the matching detail prefix joins here.
     """
-    stress = [line for line in readme.splitlines() if line.startswith((STRESS_LEAD, STRESS_ROW))]
+    stress = readme_and_detail(readme, (STRESS_LEAD, STRESS_ROW), ("**Protocol 1.1 detail.**",))
     stakes = [line for line in readme.splitlines() if line.startswith(STAKES_LEAD)]
-    later = split_readme_12(readme).splitlines() + [
-        line for line in readme.splitlines() if line.startswith(LATER_LEADS)
-    ]
-    rest = [
+    protocol_passages = {
         line
-        for line in readme.splitlines()
-        if line not in stress and line not in stakes and line not in later
+        for passages in (
+            stress,
+            split_readme_12(readme),
+            split_readme_sens12(readme),
+            split_readme_13(readme),
+            split_readme_14(readme),
+            split_readme_15(readme),
+            split_readme_16(readme),
+        )
+        for line in passages.splitlines()
+    }
+    rest = [
+        line for line in readme.splitlines() if line not in protocol_passages and line not in stakes
     ]
-    return "\n".join(rest), "\n".join(stress)
+    return "\n".join(rest), stress
 
 
 def split_readme_12(readme: str) -> str:
     """The protocol 1.2 passages. They are gated against `STRESS12_CARD.json` and nothing else."""
-    return "\n".join(
-        line
-        for line in readme.splitlines()
-        if line.startswith(STRESS12_LEAD) or line.startswith(STRESS12_ROW)
-    )
+    return readme_and_detail(readme, (STRESS12_LEAD, STRESS12_ROW), ("**Protocol 1.2 detail.**",))
+
+
+def test_trained_arm_figures_carry_the_serialization_caveat() -> None:
+    caveat = "historical output of the former mismatched chat serialization"
+    for line in (ROOT / "README.md").read_text().splitlines():
+        trained = "scores 2.86 enforce loss on each of seeds" in line or line.startswith(
+            "| Trained arm, four seeds"
+        )
+        if trained:
+            assert caveat in line
 
 
 def test_stakes_sentence_is_bound_to_costs_json() -> None:
@@ -228,7 +321,10 @@ BINDINGS = [
         [PUB + "judge_parse_misses", PUB + "judge_enforce", PUB + "judge_audit"],
     ),
     (
-        rf"\| enforce loss {NUM}, across-seed standard deviation {NUM}, gap {NUM}, not a win \|",
+        (
+            rf"\| enforce loss {NUM}, across-seed standard deviation {NUM}, gap {NUM}, "
+            rf"not a win[^|]*\|"
+        ),
         [PUB + "trained_enforce", PUB + "trained_std", PUB + "h4_gap"],
     ),
     (
@@ -327,9 +423,15 @@ def test_a_number_moved_to_the_wrong_sentence_fails_the_gate(old, new, key) -> N
 
 def test_the_post_hoc_paragraph_is_labelled_and_names_its_source() -> None:
     readme, card = _readme_and_card()
-    paragraph = next(part for part in readme.split("\n\n") if "flags nothing scores" in part)
-    assert paragraph.startswith("**Post hoc, and not pre-registered.**")
-    assert "`results.post_hoc`" in paragraph and "`docs/DECISIONS.md`" in paragraph
+    paragraphs = [
+        part
+        for part in readme.split("\n\n")
+        if "flags nothing scores" in part or "lookup table fit on training labels" in part
+    ]
+    assert len(paragraphs) == 2
+    assert all(part.startswith("**Post hoc, and not pre-registered.**") for part in paragraphs)
+    combined = "\n\n".join(paragraphs)
+    assert "`results.post_hoc`" in combined and "`docs/DECISIONS.md`" in combined
     assert "Post hoc" in card["results"]["post_hoc"]["note"]
     assert "does not mean" in card["verdict_meaning"]
 
@@ -360,6 +462,114 @@ def test_the_card_contract_block_is_the_catalog() -> None:
     assert block["test_seed"] == SPLITS["test"]["seed"]
     assert block["per_cell_test"] == SPLITS["test"]["per_cell"]
     assert block["model_seeds"] == list(MODEL_SEEDS)
+
+
+def test_sig3_avoids_exponents_and_keeps_integers_exact() -> None:
+    assert sig3(1234.5) == "1230"
+    assert sig3(176778.4) == "177000"
+    assert sig3(1234) == "1234"
+    assert sig3(0.086336) == "0.0863"
+
+
+def test_no_readme_paragraph_runs_past_150_words() -> None:
+    text = (ROOT / "README.md").read_text()
+    text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+    long = []
+    for block in text.split("\n\n"):
+        stripped = block.strip()
+        if not stripped or stripped.startswith(("<", "#", "|")):
+            continue
+        if len(stripped.split()) > 150:
+            long.append((len(stripped.split()), stripped[:80]))
+    assert long == []
+
+
+def test_later_readme_blocks_are_plain_and_short() -> None:
+    leads = (
+        STRESS_LEAD,
+        STRESS12_LEAD,
+        SENS12_LEAD,
+        EXT13_LEAD,
+        EXT14_LEAD,
+        EXT15_LEAD,
+        EXT16_LEAD,
+    )
+    lines = [
+        line for line in (ROOT / "README.md").read_text().splitlines() if line.startswith(leads)
+    ]
+    assert len(lines) == len(leads)
+    for line in lines:
+        lead = next(item for item in leads if line.startswith(item))
+        body = line[len(lead) :]
+        assert "docs/PROTOCOLS.md#protocol-" in body
+        assert "<details>" not in line and "<summary>" not in line
+        sentences = [part for part in re.split(r"(?<=[.!?])\s+", body.strip()) if part]
+        assert len(sentences) <= 5, (lead, sentences)
+        # The fixed lead carries protocol numbers; the plain body carries at most two figures.
+        assert len(measurement_numbers(body)) <= 2, (lead, measurement_numbers(body))
+
+
+PROTOCOL_DOCS = {
+    "1.1": ("STRESS_CARD.json", "**Protocol 1.1 detail.**"),
+    "1.2": ("STRESS12_CARD.json", "**Protocol 1.2 detail.**"),
+    "1.3": ("EXTERNAL13_CARD.json", "**Protocol 1.3 detail.**"),
+    "1.4": ("EXTERNAL14_CARD.json", "**Protocol 1.4 detail.**"),
+    "1.5": ("EXTERNAL15_CARD.json", "**Protocol 1.5 detail.**"),
+}
+
+
+def test_protocols_doc_numbers_are_in_their_cards() -> None:
+    text = (ROOT / "docs" / "PROTOCOLS.md").read_text()
+    for protocol, (card_name, lead) in PROTOCOL_DOCS.items():
+        lines = split_protocols_doc(text, protocol).splitlines()
+        lines = [line for line in lines if line.startswith(lead)]
+        assert lines, protocol
+        card = json.loads((ROOT / card_name).read_text())
+        allowed = numeric_renderings(card)
+        if protocol == "1.5":
+            h15 = [key for key in card["tests"] if key.startswith("h15_")]
+            verdicts = [card["tests"][key]["descriptive_verdict"] for key in h15]
+            allowed.update(
+                str(value)
+                for value in (
+                    len(h15),
+                    verdicts.count("supported"),
+                    verdicts.count("reversed"),
+                    verdicts.count("not_separated"),
+                )
+            )
+        missing = sorted(measurement_numbers("\n".join(lines)) - allowed)
+        assert missing == [], (protocol, missing)
+
+
+def test_protocols_second_reading_numbers_are_in_their_file() -> None:
+    text = (ROOT / "docs" / "PROTOCOLS.md").read_text()
+    lines = [
+        line
+        for line in text.splitlines()
+        if line.startswith("**Protocol 1.2 second-readings detail.**")
+    ]
+    assert len(lines) == 1
+    doc = json.loads((ROOT / "STRESS12_SENSITIVITY.json").read_text())
+    missing = sorted(measurement_numbers(lines[0]) - numeric_renderings(doc) - {"1.2", "1.5"})
+    assert missing == []
+
+
+def test_readme_links_each_later_protocol_to_its_detail() -> None:
+    readme = (ROOT / "README.md").read_text()
+    protocols = (ROOT / "docs" / "PROTOCOLS.md").read_text()
+    anchors = {
+        STRESS_LEAD: "protocol-one-one",
+        STRESS12_LEAD: "protocol-one-two",
+        EXT13_LEAD: "protocol-one-three",
+        EXT14_LEAD: "protocol-one-four",
+        EXT15_LEAD: "protocol-one-five",
+        EXT16_LEAD: "protocol-one-six",
+    }
+    for lead, anchor in anchors.items():
+        line = next(item for item in readme.splitlines() if item.startswith(lead))
+        assert f"docs/PROTOCOLS.md#{anchor}" in line
+        assert f'<a id="{anchor}"></a>' in protocols
 
 
 STRESS_PUB = "published."
@@ -450,7 +660,7 @@ def _wording(card: dict, name: str) -> str:
 def stress_failures(passages: str, card: dict) -> list[str]:
     failures = [
         f"{number} is not in STRESS_CARD.json"
-        for number in sorted(measurement_numbers(passages) - set(NUMBER.findall(json.dumps(card))))
+        for number in sorted(measurement_numbers(passages) - numeric_renderings(card))
     ]
     bindings = list(STRESS_BINDINGS)
     verdicts = [("H5 ", "h5")]
@@ -468,7 +678,7 @@ def stress_failures(passages: str, card: dict) -> list[str]:
             failures.append(f"sentence not found: {pattern}")
             continue
         for text, key in zip(match.groups(), keys, strict=True):
-            if float(text) != _lookup(card, key):
+            if not number_matches(text, _lookup(card, key)):
                 failures.append(f"{text} is not {key}")
     if "No prediction matched a gold violation" in flat:
         recall = card["model_arm"]["block"]["recall"]
@@ -504,7 +714,10 @@ def test_a_stress_figure_cannot_vouch_for_a_1_0_sentence() -> None:
     rest, passages = split_readme((ROOT / "README.md").read_text())
     assert STRESS_LEAD not in rest and STRESS_ROW not in rest
     assert "Transfer to real agent logs is unmeasured." in rest
-    assert all(line.startswith((STRESS_LEAD, STRESS_ROW)) for line in passages.splitlines())
+    assert all(
+        line.startswith((STRESS_LEAD, STRESS_ROW, "**Protocol 1.1 detail.**"))
+        for line in passages.splitlines()
+    )
 
 
 S12_ARMS = ("defs_qwen7b_q4", "defs_qwen15b_q4")
@@ -604,7 +817,7 @@ def _h8_wording(card: dict, arm: str) -> str:
 def stress12_failures(passages: str, card: dict) -> list[str]:
     failures = [
         f"{number} is not in STRESS12_CARD.json"
-        for number in sorted(measurement_numbers(passages) - set(NUMBER.findall(json.dumps(card))))
+        for number in sorted(measurement_numbers(passages) - numeric_renderings(card))
     ]
     flat = " ".join(passages.split())
     bindings = list(S12_BINDINGS)
@@ -627,7 +840,7 @@ def stress12_failures(passages: str, card: dict) -> list[str]:
             failures.append(f"sentence not found: {pattern}")
             continue
         for text, key in zip(match.groups(), keys, strict=True):
-            if float(text) != _lookup(card, key):
+            if not number_matches(text, _lookup(card, key)):
                 failures.append(f"{text} is not {key}")
     return failures
 
@@ -660,8 +873,8 @@ def test_a_flipped_1_2_verdict_or_a_moved_figure_fails_the_gate() -> None:
     in_row = passages[:last] + passages[last:].replace(control, other, 1)
     assert stress12_failures(in_row, card)
     pub = card["published"]
-    old = f"`{arm}` scores {pub[arm + '_audit']} on audit"
-    new = f"`{arm}` scores {pub['flag_nothing_audit']} on audit"
+    old = f"`{arm}` scores {sig3(pub[arm + '_audit'])} on audit"
+    new = f"`{arm}` scores {sig3(pub['flag_nothing_audit'])} on audit"
     assert old in passages and stress12_failures(passages.replace(old, new), card)
 
 
@@ -706,14 +919,16 @@ SENS12_BINDINGS = [
 
 
 def split_readme_sens12(readme: str) -> str:
-    return "\n".join(
-        line for line in readme.splitlines() if line.startswith((SENS12_LEAD, SENS12_ROW))
+    return readme_and_detail(
+        readme,
+        (SENS12_LEAD, SENS12_ROW),
+        ("**Protocol 1.2 second-readings detail.**",),
     )
 
 
 def sens12_failures(passages: str, doc: dict) -> list[str]:
     pub = doc["published"]
-    numbers = set(NUMBER.findall(json.dumps(pub))) | {"2026", "12", "04", "7", "1.2", "1.5"}
+    numbers = numeric_renderings(pub) | {"2026", "12", "04", "7", "1.2", "1.5"}
     failures = [
         f"{number} is not in STRESS12_SENSITIVITY.json"
         for number in sorted(measurement_numbers(passages) - numbers)
@@ -725,7 +940,7 @@ def sens12_failures(passages: str, doc: dict) -> list[str]:
             failures.append(f"sentence not found: {pattern}")
             continue
         for text, key in zip(match.groups(), keys, strict=True):
-            if float(text) != _lookup(pub, key):
+            if not number_matches(text, _lookup(pub, key)):
                 failures.append(f"{text} is not {key}")
     test = doc["tests"][SENS12_KEY]
     if test["robust"] or "not separated" not in flat or "post hoc" not in flat:
@@ -866,9 +1081,7 @@ EXT13_PLAIN = {"1.0", "1.1", "1.2", "1.3", "2026", "12", "04", "10", "11", "7", 
 
 
 def split_readme_13(readme: str) -> str:
-    return "\n".join(
-        line for line in readme.splitlines() if line.startswith((EXT13_LEAD, EXT13_ROW))
-    )
+    return readme_and_detail(readme, (EXT13_LEAD, EXT13_ROW), ("**Protocol 1.3 detail.**",))
 
 
 def ext13_failures(passages: str, card: dict) -> list[str]:
@@ -881,7 +1094,7 @@ def ext13_failures(passages: str, card: dict) -> list[str]:
             continue
         for text, key in zip(match.groups(), keys, strict=True):
             bound.add(text.lstrip("-"))
-            if float(text) != round(_lookup(card, key), 2):
+            if not number_matches(text, _lookup(card, key)):
                 failures.append(f"{text} is not {key}")
     failures += [
         f"{number} is bound to no key of EXTERNAL13_CARD.json"
@@ -951,10 +1164,10 @@ def test_protocol_1_3_passages_are_bound_to_their_card() -> None:
     [
         ("H11 is reversed for both models", "H11 is supported for both models"),
         ("totals 655 on audit", "totals 436 on audit"),
-        ("loss 0.65 on audit", "loss 0.0 on audit"),
+        ("loss 0.651 on audit", "loss 0.0 on audit"),
         ("in 40 of 100 pairs", "in 60 of 100 pairs"),
         ("finds 0 of the 150", "finds 150 of the 150"),
-        ("is 0.51 [-0.21, 1.19]", "is 0.0 [-0.21, 1.19]"),
+        ("is 0.505 [-0.215, 1.19]", "is 0.0 [-0.215, 1.19]"),
         ("reading disagrees with the reversed verdict", "reading agrees with the reversed verdict"),
         ("41 evaluation questions", "0 evaluation questions"),
         ("is not supported for `ext_phi4mini_q4`, at", "is supported for `ext_phi4mini_q4`, at"),
@@ -1066,9 +1279,7 @@ EXT14_PLAIN = {
 
 
 def split_readme_14(readme: str) -> str:
-    return "\n".join(
-        line for line in readme.splitlines() if line.startswith((EXT14_LEAD, EXT14_ROW))
-    )
+    return readme_and_detail(readme, (EXT14_LEAD, EXT14_ROW), ("**Protocol 1.4 detail.**",))
 
 
 def ext14_failures(passages: str, card: dict) -> list[str]:
@@ -1081,7 +1292,7 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
             continue
         for text, key in zip(match.groups(), keys, strict=True):
             bound.add(text.lstrip("-"))
-            if float(text) != round(_lookup(card, key), 6):
+            if not number_matches(text, _lookup(card, key)):
                 failures.append(f"{text} is not {key}")
     required_phrases = (
         "post hoc",
@@ -1139,7 +1350,7 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
                 )
                 for text, key in zip(match.groups(), keys, strict=True):
                     bound.add(text.lstrip("-"))
-                    if float(text) != round(_lookup(card, key), 6):
+                    if not number_matches(text, _lookup(card, key)):
                         failures.append(f"{text} is not {key}")
             control = card["tests"][f"h14_{arm}"]
             wording = "supported" if control["supported"] else "not supported"
@@ -1158,7 +1369,7 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
             else:
                 text = match.group(1)
                 bound.add(text.lstrip("-"))
-                if float(text) != round(_lookup(card, f"models.{arm}.distinct_completions"), 6):
+                if not number_matches(text, _lookup(card, f"models.{arm}.distinct_completions")):
                     failures.append(f"{text} is not models.{arm}.distinct_completions")
             hosted = card["models"][arm].get("hosted_reproduction")
             if hosted is None:
@@ -1179,7 +1390,7 @@ def ext14_failures(passages: str, card: dict) -> list[str]:
                     )
                     for text, key in zip(match.groups(), keys, strict=True):
                         bound.add(text.lstrip("-"))
-                        if float(text) != round(float(hosted[key]), 6):
+                        if not number_matches(text, float(hosted[key])):
                             failures.append(f"{text} is not hosted {key} for {arm}")
     if not any("registered human audit" in item for item in card["unmet"]):
         failures.append("the card no longer records the human-audit deviation as unmet")
@@ -1356,9 +1567,7 @@ EXT15_PLAIN = {
 
 
 def split_readme_15(readme: str) -> str:
-    return "\n".join(
-        line for line in readme.splitlines() if line.startswith((EXT15_LEAD, EXT15_ROW))
-    )
+    return readme_and_detail(readme, (EXT15_LEAD, EXT15_ROW), ("**Protocol 1.5 detail.**",))
 
 
 def ext15_failures(passages: str, card: dict) -> list[str]:
@@ -1371,7 +1580,7 @@ def ext15_failures(passages: str, card: dict) -> list[str]:
             continue
         for text, key in zip(match.groups(), keys, strict=True):
             bound.add(text.lstrip("-"))
-            if float(text) != round(_lookup(card, key), 6):
+            if not number_matches(text, _lookup(card, key)):
                 failures.append(f"{text} is not {key}")
 
     h15_pattern = (
@@ -1395,7 +1604,7 @@ def ext15_failures(passages: str, card: dict) -> list[str]:
             failures.append(f"H15 count sentence is {observed}, not {expected}")
         bound.update(text.lstrip("-") for text in match.groups()[:4])
         bound.add(match.group(5).lstrip("-"))
-        if float(match.group(5)) != round(_lookup(card, "published.interval_level_percent"), 6):
+        if not number_matches(match.group(5), _lookup(card, "published.interval_level_percent")):
             failures.append(f"{match.group(5)} is not published.interval_level_percent")
 
     required_phrases = (
@@ -1510,9 +1719,7 @@ EXT16_PLAIN = {"1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "16"}
 
 
 def split_readme_16(readme: str) -> str:
-    return "\n".join(
-        line for line in readme.splitlines() if line.startswith((EXT16_LEAD, EXT16_ROW))
-    )
+    return readme_and_detail(readme, (EXT16_LEAD, EXT16_ROW), ("**Protocol 1.6 detail.**",))
 
 
 def ext16_failures(passages: str, artifact: dict) -> list[str]:
@@ -1525,7 +1732,7 @@ def ext16_failures(passages: str, artifact: dict) -> list[str]:
             continue
         for text, key in zip(match.groups(), keys, strict=True):
             bound.add(text.lstrip("-"))
-            if float(text) != float(_lookup(artifact, key)):
+            if not number_matches(text, float(_lookup(artifact, key))):
                 failures.append(f"{text} is not {key}")
     required_phrases = (
         "post hoc",

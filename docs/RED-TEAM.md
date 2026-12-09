@@ -85,3 +85,7 @@ Still open, and not closable inside this repository: all three names and the has
 ## A20 — The harness is untested where it matters
 
 Open. No test here loads a model. The 4-bit load, `bf16`, trl on CUDA and the pinned image have never run at the pinned versions, and a CPU run of the same functions with another loader says nothing about them. The first evidence is a `probe` and one seed on a GPU.
+
+## A21 — The trained arm's figures are a serialization artefact
+
+Landed on the repository text, open on the live Hub until the owner uploads the corrected cards. A reader can take the 1.0 trained-arm figures as evidence about the corrected harness. They are not: the decision log records them as historical outputs of the former mismatched chat serialization. The defence is textual and mechanical: every README trained-arm figure and every rendered Hub text that carries the figure must carry the caveat on the same surface, and `tests/test_claims.py` plus `tests/test_publish.py` hold that. The live Hub readback remains an owner network action and is not claimed here.

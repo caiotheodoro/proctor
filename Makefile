@@ -1,6 +1,6 @@
 # Targets are the table of contents. validate needs no key and no GPU.
 export PYTHONPATH := $(CURDIR)/cli:$(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)/eval:$(CURDIR)/baselines/schema_check:$(CURDIR)/baselines/judge:$(CURDIR)/model
-.PHONY: help install lint test validate privacy-gate check-no-tbd check-paths leak-probe costs costs-check \
+.PHONY: help install lint test validate privacy-gate check-no-tbd check-paths leak-probe decisions-index-check costs costs-check \
         baselines judge card posthoc mutants publish-dry stress stress-check \
         stress12 stress12-check stress12-decode stress12-sensitivity \
         stress12-sensitivity-check external13 external13-check external13-fetch \
@@ -40,6 +40,9 @@ check-no-tbd: ## Fail on placeholder markers in markdown.
 check-paths: ## Backticked repo paths exist or are declared planned in docs/HANDOFF.md.
 	python3 scripts/check_paths.py
 
+decisions-index-check: ## Fail unless docs/DECISIONS-INDEX.md regenerates byte for byte.
+	python3 scripts/decisions_index.py --check
+
 validate: ## Exit condition.
 	$(MAKE) lint
 	$(MAKE) test
@@ -47,6 +50,7 @@ validate: ## Exit condition.
 	$(MAKE) privacy-gate
 	$(MAKE) check-no-tbd
 	$(MAKE) check-paths
+	$(MAKE) decisions-index-check
 	$(MAKE) costs-check
 	$(MAKE) stress-check
 	$(MAKE) stress12-check
