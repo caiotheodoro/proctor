@@ -659,3 +659,13 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Evidence.** Focused tests in `tests/test_train.py` now require unpadded supervised encoding, exact prompt-prefix label masking, assistant-target preservation, dynamic right- and left-padding label alignment, and fail-closed boundary/padding inconsistencies. These are tokenizer-level harness tests with deterministic doubles; they are not model evidence.
 
 **Alternatives rejected.** Leaving padding and prompt tokens in the loss; globally pre-padding rows; estimating which prompt tokens mattered instead of using the serialized generation prompt boundary; depending on right padding rather than the attention mask; editing evidence bytes or presenting this harness correction as a measured quality improvement.
+
+## 2026-12-09 — Post hoc stakes pricing: gateway operator, dollars, reviewer time, and the one-cent inversion
+
+**Decision.** Price protocol-1.0 misses and false blocks in dollars and hours for the operator of an agent gateway. The input surface is `evidence/cost_inputs.json`; the derived artifact is `evidence/costs.json`; the payer table and scope limits are `docs/STAKES.md`. The wage and specification citations are owner-supplied sourced inputs with access date 2026-12-09; reviewer minutes, incident hours, reversal minutes, reissue minutes, unserved minutes and retry minutes are explicitly labelled assumptions with low/central/high ranges. No external page was independently re-fetched for this wave.
+
+**Result.** Protocol 1.0 has a stake inversion. Its weight-5 `arg_mismatch` cell changes a transfer by one cent, so its central median money cost is 0.01 dollars while one central false block costs 5.37 dollars of reviewer time. Priced post hoc at central inputs, `train_lookup` is cheaper than `flag_nothing` on the 1.0 test split. This is a re-pricing of committed arms and tests no hypothesis.
+
+**Alternatives rejected.** Editing frozen `CONTRACTS.md` weights; hiding the inversion; headlining the transfer range as if a 1.0 row sent the whole amount to a wrong account; pricing poisoning at the breach-report average; treating assumed minutes as sourced measurements; using money as a replacement for the frozen severity profiles.
+
+**Open:** a `money_central` profile registered on a population whose mismatches move real amounts, pinned to the SHA-256 of `evidence/cost_inputs.json`. Trigger: the protocol-2.0 freeze. Independent live verification of the cited public pages, if a maintainer requires it, remains an owner/maintainer follow-up rather than evidence this entry claims.
