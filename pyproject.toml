@@ -10,7 +10,7 @@ dependencies = ["pydantic>=2.7"]
 proctor = "proctor_cli.main:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.5"]
+dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.13"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -63,3 +63,23 @@ pythonpath = [
     "model",
     "scripts",
 ]
+
+[tool.mypy]
+python_version = "3.11"
+check_untyped_defs = true
+no_implicit_optional = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+explicit_package_bases = true
+
+# The external frame builders are frozen evidence-producing programs. Their type
+# errors are narrow Optional/heterogeneous-dict interactions; the registered refactor
+# boundary forbids rewriting them, so only the exact failing codes are muted there.
+[[tool.mypy.overrides]]
+module = ["proctor_forge.external", "proctor_forge.external15", "proctor_forge.external16"]
+disable_error_code = ["arg-type", "index", "assignment"]
+
+[[tool.mypy.overrides]]
+module = ["torch.*", "transformers.*", "peft.*", "trl.*", "datasets.*", "accelerate.*",
+          "bitsandbytes.*", "modal.*", "huggingface_hub.*", "llama_cpp.*"]
+ignore_missing_imports = true

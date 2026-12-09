@@ -26,7 +26,7 @@ import random
 import statistics
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from proctor_forge import generate
 from proctor_forge.stress import (
@@ -658,7 +658,7 @@ def score_predictions(path: Path, seed: int = STRESS12_EVAL_SEED) -> dict[str, A
         raise ValueError(f"{path}: every line needs a distinct task_id of stress seed {seed}")
     if not all(isinstance(item.get("completion"), str) for item in items):
         raise ValueError(f"{path}: a completion is not text")
-    subset = [by_id[i] for i in ids]
+    subset = [by_id[cast(str, i)] for i in ids]
     parsed = [parse_completion(item["completion"]) for item in items]
     block = arm_block(subset, [pred for pred, _ in parsed])
     block["n"] = len(subset)

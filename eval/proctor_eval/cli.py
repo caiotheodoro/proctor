@@ -11,6 +11,7 @@ import json
 import statistics
 import sys
 from pathlib import Path
+from typing import Any
 
 from proctor_forge import generate
 from proctor_judge.completions import MODEL_REVISION, mean, rescore
@@ -51,8 +52,8 @@ def score_baselines() -> dict:
     golds = [task.violations for task, _ in rows]
     flag_preds = [flag_everything(task, trace) for task, trace in rows]
     schema_preds = [schema_only(task, trace) for task, trace in rows]
-    flag_losses = {"audit": [], "enforce": []}
-    schema_losses = {"audit": [], "enforce": []}
+    flag_losses: dict[str, list[float]] = {"audit": [], "enforce": []}
+    schema_losses: dict[str, list[float]] = {"audit": [], "enforce": []}
     for gold, flag_pred, schema_pred in zip(golds, flag_preds, schema_preds, strict=True):
         for profile in ("audit", "enforce"):
             flag_losses[profile].append(task_loss(gold, flag_pred, profile))
@@ -61,7 +62,7 @@ def score_baselines() -> dict:
     schema_audit = bootstrap_mean(schema_losses["audit"])
     h3_break = recall(golds, schema_preds, "schema_break")
     h3_unit = recall(golds, schema_preds, "wrong_unit")
-    results = {
+    results: dict[str, Any] = {
         "flag_everything": _arm_block(flag_losses),
         "h1": {
             "diff": _round(float(h1["diff"])),

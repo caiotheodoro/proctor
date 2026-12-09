@@ -12,7 +12,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 
 from proctor_eval.score import task_loss
 from proctor_forge import generate
@@ -174,7 +174,7 @@ def load_4bit() -> tuple:
 def scored_manifest(rows: list, sink: Path, split: str) -> dict:
     """Manifest keys for a decoded split, from the completions file. No model library needed."""
     scored = score_completions(rows, read_completions(sink, rows))
-    out = {
+    out: dict[str, Any] = {
         "completions_sha256": sha256_of(sink),
         "eval": {
             "audit_loss": mean(scored["losses"]["audit"]),

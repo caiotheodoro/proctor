@@ -18,6 +18,7 @@ from proctor_schema import JUDGE_MODEL, Task, Trace, Violation
 from proctor_schema_check import schema_only
 
 from proctor_eval.posthoc import fit_train_lookup, flag_nothing, train_lookup_arm
+from proctor_eval.protocol_common import card_bytes, compare_only, rank
 from proctor_eval.score import _quantile, flag_everything, task_loss
 from proctor_eval.stress import surface_rules
 from proctor_eval.stress12 import prompt_fields
@@ -43,10 +44,6 @@ POWER_PROXY_SD = {"audit": 14.8857, "enforce": 19.3361}
 
 def write(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(card_bytes(payload).decode())
-
-
-def card_bytes(payload: dict[str, Any]) -> bytes:
-    return (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode()
 
 
 def min_benefit(
@@ -86,8 +83,8 @@ def min_benefit(
 
 def holm(ps: dict[str, float], alpha: float = 0.05) -> dict[str, bool]:
     out, stopped = {}, False
-    for rank, name in enumerate(sorted(ps, key=lambda n: (ps[n], n))):
-        stopped = stopped or ps[name] > alpha / (len(ps) - rank)
+    for position, name in enumerate(sorted(ps, key=lambda n: (ps[n], n))):
+        stopped = stopped or ps[name] > alpha / (len(ps) - position)
         out[name] = not stopped
     return out
 
@@ -178,7 +175,7 @@ def eval_order(keys: list[str]) -> list[str]:
     """The registered eval-key order once `n_required` is known."""
     return sorted(
         keys,
-        key=lambda key: hashlib.sha256(f"proctor-2.0|eval-order|{key}".encode()).hexdigest(),
+        key=lambda key: rank("proctor-2.0", f"eval-order|{key}"),
     )
 
 
@@ -346,7 +343,7 @@ def build() -> dict[str, Any]:
 def check() -> None:
     bad = []
     for path, builder in ((DEV_CARD, dev_card),):
-        if path.is_file() and path.read_bytes() != card_bytes(builder()):
+        if path.is_file() and compare_only(path, card_bytes(builder())) is not None:
             bad.append(path.name)
     if CARD.is_file():
         bad.append(f"{CARD.name} exists before the freeze in this wave-1 branch")

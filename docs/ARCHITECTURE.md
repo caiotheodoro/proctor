@@ -115,7 +115,14 @@ The same third-party rows as protocol 1.3, a stronger pinned local reader, two p
 |---|---|---|
 | `baselines/judge/proctor_judge/prompt14.py` | the system text and reply schema of prompt `1.4.0-direct` | nothing |
 | `eval/proctor_eval/audit14.py` | the deterministic blinded audit sample, strict label-file validation, agreement and rationales | `eval` |
-| `eval/proctor_eval/external14.py` | the exact 1.3 matched sample, prevalence weighting, H13 and H14, fixed comparators, audited-subset rescoring, `EXTERNAL14_CARD.json` | `schema`, `eval`, `baselines/judge` |
+| `eval/proctor_eval/external14.py` | the public 1.4 protocol surface, hypothesis assembly, `published`, `build` and compare-only card entry point | `schema`, `eval`, `baselines/judge` |
+| `eval/proctor_eval/external14_spec.py` | registered 1.4 constants, model/prompt pins and evidence roles | `eval`, `baselines/judge` |
+| `eval/proctor_eval/external14_core.py` | the exact 1.3 matched sample, prevalence weighting and weighted comparisons | `eval`, `baselines/judge` |
+| `eval/proctor_eval/external14_admission.py` | registered/hosted evidence admission, model blocks, audit-subset rescoring and checkpoints | `schema`, `eval`, `baselines/judge` |
+| `eval/proctor_eval/external14_hosted.py` | hosted artifact accounting, audit reading and prompt comparison | `eval`, `baselines/judge` |
+| `eval/proctor_eval/external14_blind.py` | blind exports, private mapping validation and self-reported prediction scoring | `schema`, `eval` |
+| `eval/proctor_eval/protocol_common.py` | byte-exact card helpers, ranking, cluster keys, prevalence weights and paired comparisons shared by external protocols and protocol 2.0 | `schema`, `eval` |
+| `eval/proctor_eval/provenance.py` | session/row reconciliation and protocol-specific decoding, effort and session-provenance bounds | `eval` |
 | `scripts/external14_decode.py` | one exactly resumable CPU decode per prompt arm into `evidence/external14/eval/`; scores nothing and puts no label in a prompt, but the historical harness parsed the label-bearing frame for selection/order | `eval`, `baselines/judge`; needs `llama-cpp-python` |
 | `.github/workflows/external14-decode.yml` | a descriptive hosted reproduction started by `evidence/external14/DECODE_REQUEST.json`; not the registered VM decode | |
 
@@ -129,7 +136,13 @@ A fresh BFCL v4 live population, frozen before decode. No earlier module imports
 |---|---|---|
 | `forge/proctor_forge/external15.py` | the v4 live frame builder: pinned files in, `evidence/external15/eval` out; question/row exclusions, the narrow XML decode extension, inferred scenario/duplicate-text clusters | `forge`, standard library |
 | `scripts/external15_fetch.py` | downloads the files `evidence/external15/SOURCES.json` pins and refuses any byte/hash mismatch with a structured nonzero error | `forge`, `eval` |
-| `eval/proctor_eval/external15.py` | all-eligible-cluster pair selection, the cost-ratio sweep, cheap pair controls, H15/H16 numerical analyses, strict artifact binding, the round-26 demotion boundary, `EXTERNAL15_CARD.json` | `schema`, `eval`, `baselines/judge` |
+| `eval/proctor_eval/external15.py` | the public 1.5 protocol surface, hypothesis assembly, `published`, `build` and compare-only card entry point | `schema`, `eval`, `baselines/judge` |
+| `eval/proctor_eval/external15_spec.py` | registered 1.5 constants, model/prompt pins, strict object shapes and demotion pins | `eval`, `baselines/judge` |
+| `eval/proctor_eval/external15_core.py` | all-eligible-cluster pair selection, exact ratio losses, decode-task bytes and cheap pair controls | `schema`, `eval` |
+| `eval/proctor_eval/strict_json.py` | duplicate-key and nonstandard-value rejecting JSON readers for evidence artifacts | standard library |
+| `eval/proctor_eval/external15_integrity.py` | strict artifact scanning, parsing and evidence binding | `eval`, `baselines/judge` |
+| `eval/proctor_eval/external15_admission.py` | checkpoint accounting, round-26 effort scope and model blocks | `schema`, `eval`, `baselines/judge` |
+| `eval/proctor_eval/external15_support.py` | audit cases, session ordering and H15/H16 claim shaping | `eval` |
 | `scripts/external15_decode.py` | one CPU decode per prompt arm into a scratch output outside the repository; reads only the labelless frozen `decode_tasks.jsonl` for task content, scores nothing, enforces the runtime/niceness/CPU pins, fails closed on unlogged rows, and refuses p14 until the p13 artifact is complete | `eval`, `baselines/judge`; needs `llama-cpp-python` |
 
 `evidence/external15/` has one writer per folder. `SOURCES.json` is the pin manifest. `evidence/external15/eval/items.jsonl`, `evidence/external15/eval/traces.jsonl` and `evidence/external15/eval/dropped.json` are the frozen scoring frame. `evidence/external15/eval/decode_tasks.jsonl` is the labelless frozen decode input: exactly task id, request, tools and call in fixed order. During any future inference those bytes are read-only input and output goes outside the repository, so sessions can be bound to a clean tree at one constant git HEAD on one host. A finished scratch artifact is copied to `eval/<arm>/` only after inference ends; that folder holds raw completions, per-session resource logs and a manifest written only after every frozen task exists. Strict future admission requires source manifest, frame hashes, decode-task hash, task order, completion hash, model file hash, prompt/schema hashes, runtime package/version, CPU-only construction, niceness, frozen decode parameters including both generation and batch thread counts, exact completion/session/host/effort object shapes, `gpu` null, `usd` zero, evidence role, per-session host/git/resource provenance, exact session/row reconciliation, p13-before-p14 recorded order and effort arithmetic. A foreign file in an arm folder, a foreign object key, false cost fields or any unlogged completion row is a structured refusal. The p13/p14 ordering uses self-written timestamps and is recorded provenance, not independent wall-clock proof.
@@ -144,7 +157,7 @@ These files build no eval row and no outcome. They are integration seams for a l
 |---|---|---|
 | `forge/proctor_forge/shape.py` | the moved 1.0 `skeleton` and enum-masked `shape_key` | `schema` |
 | `forge/proctor_forge/protocol20.py` | the structural grammar, poison-text inventory, split assignment, train/dev generation, eval-before-freeze refusal | `schema`, `oracle`, the 1.0/1.1 forge helpers, and eval-owned seed constants solely for `USED_SEEDS` |
-| `eval/proctor_eval/protocol20.py` | registered floor wiring, cluster bootstrap, Holm, admission fixtures, dev-card shell, compare-only check | `schema`, `forge`, `eval`, `baselines/schema_check` |
+| `eval/proctor_eval/protocol20.py` | registered floor wiring, cluster bootstrap, Holm, admission fixtures, dev-card shell, compare-only check | `schema`, `forge`, `eval`, `baselines/schema_check`, `eval/proctor_eval/protocol_common.py` |
 
 `generate_p20("eval")` raises while `P20_FREEZE_COMMIT` is unset. Training accepts population `2.0` only as plumbing; no wave-1 execution is implied. `docs/PRE-REGISTRATION-2.0-DRAFT.md` is parameterized input, not a frozen protocol. The forge-to-eval seed-constant import is a narrow compatibility seam because the frozen eval modules own those constants; it does not license any forge import of scoring logic.
 

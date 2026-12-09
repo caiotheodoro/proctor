@@ -761,3 +761,19 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Evidence.** Focused external-checker and protocol-card tests cover BFCL/ProtectAI manifest binding, row order, write-once refusal, split-specific dev/eval outputs, legacy `manifest.json` non-admission, and status recognition of split-specific manifests. Validation results are recorded in the correction report rather than invented here.
 
 **Alternatives rejected.** Scanning the writer-mismatched legacy `manifest.json`; keying one manifest by arm alone so dev evidence blocks eval evidence; treating a present manifest as proof that an external asset was downloaded or executed in this branch.
+
+## 2026-12-09 — Engineering, post hoc: shared external scorer refactor and bounded mypy exception
+
+**Decision.** Move shared external-protocol ranking, byte-exact card comparison, prevalence weighting, provenance and admission machinery out of the protocol 1.4 and 1.5 scorers while preserving the two distinct rounded/exact label-weight rules by name. External checks are compare-only. No hypothesis, frozen registration, evidence byte, case byte, committed card byte, split, seed, label or model artifact is changed by this entry. Protocol 2.0 does not exist on this base, so there is no protocol-2.0 scorer to migrate here; a protocol-2.0 branch must import the shared helpers rather than copying them.
+
+**Bounded type-check exception.** The frozen external frame builders under `forge/proctor_forge/external*.py` cannot be rewritten under the refactor boundary. Their mypy findings are narrow Optional/heterogeneous-dictionary interactions, so `pyproject.toml` disables only the exact failing error-code classes and only in those three modules. This is not a package-wide or untracked ignore, and it does not weaken runtime admission. Reversal trigger: if a future maintainer-approved protocol amendment permits source edits to those builders, remove the override and fix the types in the modules in the same change.
+
+**Alternatives rejected.** Editing the frozen frame builders for type annotations alone; excluding all of `forge/` from mypy; using broad or untracked ignore comments; merging rounded and exact prevalence weights into one arithmetic rule.
+
+## 2026-12-09 — Integration, post hoc: shared external scorer union with the post-#30 spine
+
+**Decision.** Integrate the accepted shared external scorer/type-check refactor onto the post-#30 protocol-2.0 pre-freeze spine as a semantic union. The modular protocol 1.4 and 1.5 scorer layout, compare-only card checks, shared byte/provenance helpers and mypy gate are retained together with the later strict audit seams, external-checker split-specific manifests, costs gates, decision-index gate, full finite Cartesian protocol-2.0 lattice, write-once external outputs and eval-before-freeze refusal. No frozen protocol, evidence byte, outcome byte, committed card byte, baseline artifact, contract, split, seed, label or prior decision text is changed by this entry.
+
+**Compatibility seam.** `protocol_common.rank` now accepts an integer or string seed namespace. Existing external-protocol integer calls are byte-for-byte unchanged; protocol 2.0 uses the string namespace `proctor-2.0` so `eval_order` continues to hash exactly `proctor-2.0|eval-order|<key>`. Protocol 2.0 also uses the shared `card_bytes` and `compare_only` implementations. Its check remains deliberately absent-card-tolerant before freeze: a missing `PROTOCOL20_DEV_CARD.json` is not a failure in this wave-1 integration, while a present drifting card is.
+
+**Alternatives rejected.** Resolving the merge by deleting either the protocol-2.0 spine or the shared-scorer refactor; copying pre-#27 audit behavior over the strict human-audit seams; unifying rounded and exact prevalence weights; making compare-only checks writers; editing frozen evidence or prior decision text to make the histories appear linear.
