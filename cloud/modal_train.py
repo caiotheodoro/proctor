@@ -11,11 +11,13 @@ import modal
 
 image = (
     modal.Image.debian_slim(python_version="3.11")
-    # Pinned to what the unpinned list resolved to on 2026-12-02 for cp311 on Linux. The cu124
-    # index is gone from this call: its newest torch is 2.6.0, so it no longer chose the build.
+    # The original training pins are what the unpinned list resolved to on 2026-12-02 for
+    # cp311 on Linux; jinja2 was pinned on 2026-12-09 because apply_chat_template requires it.
+    # The cu124 index is gone: its newest torch is 2.6.0, so it no longer chose the build.
     .pip_install(
         "torch==2.15.0",
         "transformers==5.25.0",
+        "jinja2==3.1.6",
         "peft==0.22.0",
         "bitsandbytes==0.50.2",
         "trl==1.19.0",

@@ -12,6 +12,7 @@ image = (
     .pip_install(
         "torch==2.15.0",
         "transformers==5.25.0",
+        "jinja2==3.1.6",
         "accelerate==1.16.0",
         "fastapi==0.165.0",
         "uvicorn==0.55.0",
