@@ -91,7 +91,11 @@ def test_check_paths_recognizes_packaging_directories() -> None:
 
 def test_package_prefixes_are_no_longer_planned() -> None:
     exact, prefixes = check_paths.planned()
-    assert exact == {"docs/PRE-REGISTRATION-1.7.md"}
+    assert exact == {
+        "docs/PRE-REGISTRATION-1.7.md",
+        "evidence/external14/audit/human_labels.jsonl",
+        "evidence/external15/audit/labels.jsonl",
+    }
     assert prefixes == ("artifacts/",)
 
 

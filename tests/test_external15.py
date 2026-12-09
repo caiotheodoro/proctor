@@ -1173,9 +1173,15 @@ def test_audit_cases_byte_shape_is_exactly_checked() -> None:
 
 def test_audit_reader_kind_validator_accepts_only_human(tmp_path) -> None:
     path = tmp_path / "labels.jsonl"
-    row = {"case_id": "x", "audit_label": "clean", "rationale": "fits", "reader_kind": "human"}
+    row = {
+        "case_id": "x",
+        "audit_label": "clean",
+        "rationale": "fits",
+        "reader": "reader-a",
+        "reader_kind": "human",
+    }
     path.write_text(json.dumps(row) + "\n")
-    audit14.require_reader_kind(path, "human")
+    assert audit14.require_reader_kind(path, "human") == "reader-a"
     row["reader_kind"] = "agent"
     path.write_text(json.dumps(row) + "\n")
     with pytest.raises(SystemExit, match="reader_kind human"):
@@ -1185,3 +1191,30 @@ def test_audit_reader_kind_validator_accepts_only_human(tmp_path) -> None:
 def test_kappa_of_identical_readers_is_none_when_constant() -> None:
     assert audit14._kappa(["clean", "clean"], ["clean", "clean"]) is None
     assert audit14._kappa(["clean", "wrong_tool"], ["clean", "wrong_tool"]) == 1
+
+
+def test_external15_human_audit_end_to_end_at_exact_destination(tmp_path: Path) -> None:
+    rows = external15.sample()
+    folder = tmp_path / "audit"
+    folder.mkdir()
+    cases_bytes = external15.audit_cases_bytes(rows)
+    (folder / "cases.jsonl").write_bytes(cases_bytes)
+    labels = []
+    for case in audit14.load_cases(folder / "cases.jsonl"):
+        labels.append(
+            {
+                "case_id": case["case_id"],
+                "audit_label": "clean",
+                "rationale": "synthetic temporary test label",
+                "reader": "reader-a",
+                "reader_kind": "human",
+            }
+        )
+    _write_jsonl(folder / "labels.jsonl", labels)
+    block, unmet = external15.read_audit(tmp_path, rows)
+    assert unmet is None
+    assert block is not None
+    assert block["rows"] == 50
+    assert block["reader"] == "reader-a"
+    assert block["reader_kind"] == "human"
+    assert block["labels_file"] == "evidence/external15/audit/labels.jsonl"

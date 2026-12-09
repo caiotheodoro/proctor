@@ -1265,9 +1265,10 @@ def read_audit(evidence: Path, rows: list[Row]) -> tuple[dict[str, Any] | None, 
     if cases != audit14.cases(selected):
         raise ValueError("audit cases do not regenerate from the deterministic sample rule")
     labels = audit14.load_labels(labels_path, cases)
-    audit14.require_reader_kind(labels_path, "human")
+    reader = audit14.require_reader_kind(labels_path, "human")
     joined = audit14.join_audit(selected, labels)
     block = audit14.agreement_block(joined)
+    block["reader"] = reader
     block["reader_kind"] = "human"
     block["labels_file"] = "evidence/external15/audit/labels.jsonl"
     block["sample"] = (

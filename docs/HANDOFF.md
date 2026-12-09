@@ -54,6 +54,6 @@ A backticked path under one of these prefixes may appear in the docs before the 
 
 Every package directory is in the tree, so those prefixes are gone and `make check-paths` checks them. `artifacts/` stays: it is gitignored run output, never committed, and the docs name files under it.
 
-planned: `artifacts/`, `docs/PRE-REGISTRATION-1.7.md`
+planned: `artifacts/`, `docs/PRE-REGISTRATION-1.7.md`, `evidence/external14/audit/human_labels.jsonl`, `evidence/external15/audit/labels.jsonl`
 
 **Open:** nothing in the protocol. H4 and the judge loss are in `MEASUREMENT_CARD.json`. The frozen pre-registration still names the triggers; it is not edited.

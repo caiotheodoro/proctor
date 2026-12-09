@@ -688,7 +688,7 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 
 ## 2026-12-09 — Tau successor remains open; audit readiness is scaffolding only
 
-**Decision.** The tau successor is not started in this cycle. Audit work in this wave is limited to reader instructions, strict reader-kind validation, and tests around absent or invalid label files. No protocol-1.4, protocol-1.5 or protocol-2.0 audit label is created by an agent, and no audit outcome is claimed.
+**Decision.** The tau successor is not started in this cycle. Audit work in this wave is limited to reader instructions, strict reader-kind and reader-role validation, and tests around absent or invalid label files. No protocol-1.4, protocol-1.5 or protocol-2.0 audit label is created by an agent, and no audit outcome is claimed.
 
 **Open:** a tau successor registration. Trigger: a frozen `docs/PRE-REGISTRATION-1.7.md` that resolves the duplicate-unit finding recorded in the 2026-12-08 corrective review and carries its own power section. No implementation begins before that freeze.
 
