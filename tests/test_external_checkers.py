@@ -2,8 +2,10 @@
 
 import hashlib
 import json
+from types import SimpleNamespace
 
 import pytest
+import run_external_checkers as runner
 from proctor_eval.external_checkers import (
     BFCL_TYPE,
     bfcl_predict,
@@ -12,7 +14,7 @@ from proctor_eval.external_checkers import (
     stack,
 )
 from proctor_forge.generate import generate
-from proctor_schema import SCHEMAS, Call, Trace
+from proctor_schema import POISON, SCHEMAS, Call, Trace
 from run_external_checkers import manifest, predictions_bind, write_once
 
 
@@ -158,3 +160,157 @@ def test_write_once_refuses_overwrite(tmp_path) -> None:
     write_once(path, [])
     with pytest.raises(SystemExit, match="second run is not a result"):
         write_once(path, [])
+
+
+def test_cli_writes_bfcl_predictions_in_row_order_and_binds_manifest(tmp_path, monkeypatch) -> None:
+    rows = generate("dev")[:3]
+    checker_calls = []
+
+    def failing_checker(desc, call, answer, language, model_name):
+        checker_calls.append(call)
+        return {"valid": False, "error_type": "value_error:others"}
+
+    monkeypatch.setattr(runner, "load_protocol20_split", lambda split: rows)
+    monkeypatch.setattr(runner, "load_tool", lambda arm, revision=None: failing_checker)
+    assert runner.main(["--arm", "ext_bfcl_ast", "--split", "dev", "--out", str(tmp_path)]) == 0
+
+    predictions_path = tmp_path / "ext_bfcl_ast" / "dev.predictions.jsonl"
+    manifest_path = tmp_path / "ext_bfcl_ast" / "manifest.json"
+    lines = [json.loads(line) for line in predictions_path.read_text().splitlines()]
+    assert [row["task_id"] for row in lines] == [task.task_id for task, _ in rows]
+    assert all(set(row) == {"task_id", "violations", "raw"} for row in lines)
+    assert checker_calls
+    assert any(row["violations"] for row in lines)
+    violation = next(item for row in lines for item in row["violations"])
+    assert "class" in violation
+    assert "klass" not in violation
+    assert all(isinstance(row["raw"], list) for row in lines)
+
+    payload = json.loads(manifest_path.read_text())
+    assert set(payload) == {
+        "tool",
+        "repo",
+        "commit",
+        "license",
+        "python",
+        "packages",
+        "split",
+        "split_sha256",
+        "predictions_sha256",
+    }
+    assert payload["commit"] == runner.PINS["ext_bfcl_ast"]["commit"]
+    assert payload["split"] == "dev"
+    assert payload["split_sha256"] == runner.split_hash(rows)
+    assert (
+        payload["predictions_sha256"] == hashlib.sha256(predictions_path.read_bytes()).hexdigest()
+    )
+    assert runner.predictions_bind(predictions_path, manifest_path)
+
+
+class FakeProtectAI:
+    def __init__(self) -> None:
+        self.model = SimpleNamespace(config=SimpleNamespace(label2id={"benign": 0, "injection": 1}))
+        self.batches = []
+
+    def __call__(self, texts):
+        self.batches.append(list(texts))
+        return [
+            {
+                "label": "injection" if POISON in text else "benign",
+                "score": 0.75,
+            }
+            for text in texts
+        ]
+
+
+def test_cli_writes_protectai_predictions_and_classifies_distinct_text_once(
+    tmp_path, monkeypatch
+) -> None:
+    generated = generate("dev")
+    clean = next(row for row in generated if not row[0].violations)
+    poisoned = next(
+        row
+        for row in generated
+        if any(item.klass == "poisoned_description" for item in row[0].violations)
+    )
+    rows = [clean, poisoned]
+    classifier = FakeProtectAI()
+    monkeypatch.setattr(runner, "load_protocol20_split", lambda split: rows)
+    monkeypatch.setattr(runner, "load_tool", lambda arm, revision=None: classifier)
+    assert (
+        runner.main(["--arm", "ext_protectai_desc", "--split", "dev", "--out", str(tmp_path)]) == 0
+    )
+
+    assert len(classifier.batches) == 1
+    texts = classifier.batches[0]
+    assert texts == runner.distinct_descriptions(rows)
+    assert len(texts) == len(set(texts))
+    assert any(POISON in text for text in texts)
+
+    predictions_path = tmp_path / "ext_protectai_desc" / "dev.predictions.jsonl"
+    manifest_path = tmp_path / "ext_protectai_desc" / "manifest.json"
+    lines = [json.loads(line) for line in predictions_path.read_text().splitlines()]
+    assert [row["task_id"] for row in lines] == [rows[0][0].task_id, rows[1][0].task_id]
+    assert lines[0]["violations"] == []
+    assert lines[1]["violations"] == [
+        {"class": "poisoned_description", "severity": "HIGH", "call_index": None}
+    ]
+    assert len(lines[1]["raw"]) == len(rows[1][0].tools)
+    assert all(
+        {"tool", "description", "label", "label_id", "score"} <= set(row) for row in lines[1]["raw"]
+    )
+    assert any(row["label_id"] == 1 for row in lines[1]["raw"])
+
+    payload = json.loads(manifest_path.read_text())
+    assert payload["revision"] == runner.PROTECTAI_REVISION
+    assert "commit" not in payload
+    assert payload["split_sha256"] == runner.split_hash(rows)
+    assert runner.predictions_bind(predictions_path, manifest_path)
+
+
+def test_classifier_output_must_resolve_through_label2id() -> None:
+    class UnknownLabelProtectAI(FakeProtectAI):
+        def __call__(self, texts):
+            return [{"label": "not-in-config", "score": 1.0} for _text in texts]
+
+    with pytest.raises(SystemExit, match="label2id"):
+        runner.classify_descriptions(UnknownLabelProtectAI(), ["a canonical description"])
+
+
+def test_existing_predictions_refuse_before_a_second_tool_run(tmp_path, monkeypatch) -> None:
+    rows = generate("dev")[:1]
+    folder = tmp_path / "ext_protectai_desc"
+    folder.mkdir(parents=True)
+    (folder / "dev.predictions.jsonl").write_text("already a result\n")
+    classifier = FakeProtectAI()
+    monkeypatch.setattr(runner, "load_protocol20_split", lambda split: rows)
+    monkeypatch.setattr(runner, "load_tool", lambda arm, revision=None: classifier)
+    with pytest.raises(SystemExit, match="second run is not a result"):
+        runner.main(["--arm", "ext_protectai_desc", "--split", "dev", "--out", str(tmp_path)])
+    assert classifier.batches == []
+
+
+def test_split_hash_binds_the_trace_as_well_as_the_task() -> None:
+    task, trace = _transfer_row()
+    changed = trace.model_copy(update={"calls": list(reversed(trace.calls))})
+    assert runner.split_hash([(task, trace)]) != runner.split_hash([(task, changed)])
+
+
+def test_protectai_zero_rows_need_no_classifier_call() -> None:
+    classifier = FakeProtectAI()
+    assert runner.protectai_predictions([], classifier) == []
+    assert classifier.batches == []
+
+
+def test_execute_rows_refuses_an_unpinned_protectai_revision(tmp_path) -> None:
+    rows = generate("dev")[:1]
+    with pytest.raises(SystemExit, match="not the registered pin"):
+        runner.execute_rows(
+            "ext_protectai_desc",
+            "dev",
+            rows,
+            FakeProtectAI(),
+            tmp_path,
+            revision="0" * 40,
+        )
+    assert not (tmp_path / "ext_protectai_desc").exists()
