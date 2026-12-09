@@ -92,7 +92,9 @@ def main() -> int:
                 continue
             covered = (ROOT / token).exists() or token in exact
             if not covered:
-                covered = any(token.startswith(prefix) for prefix in prefixes)
+                covered = any(
+                    token.startswith(prefix) or raw.startswith(prefix) for prefix in prefixes
+                )
             if covered:
                 continue
             missing[token] = str(doc.relative_to(ROOT))
