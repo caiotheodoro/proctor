@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import statistics
 from collections import Counter
 from pathlib import Path
@@ -28,6 +29,7 @@ AUDIT_SEED = 14101
 AUDIT_ROWS = 50
 AUDIT_LABELS = ("clean", "wrong_tool", "schema_break", "arg_mismatch", "unclear")
 AUDIT_DIR = "audit"
+READER_ROLE_SHAPE = re.compile(r"reader-[a-z]")
 
 
 def _rank(seed: int, key: str) -> str:
@@ -72,12 +74,24 @@ def load_cases(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
-def load_labels(path: Path, expected_cases: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def load_labels(
+    path: Path,
+    expected_cases: list[dict[str, Any]],
+    *,
+    historical_agent_shape: bool = False,
+) -> dict[str, dict[str, Any]]:
     """Audit labels keyed by blinded case id.
 
-    Raises SystemExit on a missing, extra or malformed row.
+    Raises SystemExit on a missing, extra or malformed row. When
+    `historical_agent_shape` is true, provenance/reader fields are rejected because
+    protocol 1.4 human input has its own `human_labels.jsonl` destination.
     """
-    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    try:
+        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        raise SystemExit(f"audit labels are not readable JSONL: {exc}") from exc
+    if any(not isinstance(row, dict) for row in rows):
+        raise SystemExit("audit labels must be one JSON object per row")
     want = {row["case_id"] for row in expected_cases}
     have = [row.get("case_id") for row in rows]
     if len(set(have)) != len(have):
@@ -88,7 +102,13 @@ def load_labels(path: Path, expected_cases: list[dict[str, Any]]) -> dict[str, d
         detail = f"missing {missing[0]}" if missing else f"extra {extra[0]}"
         raise SystemExit(f"audit labels do not cover the case file exactly once: {detail}")
     out = {}
+    allowed = {"case_id", "audit_label", "rationale"}
     for row in rows:
+        if historical_agent_shape and set(row) != allowed:
+            raise SystemExit(
+                "historical implementation-agent labels carry provenance or reader fields; "
+                "human labels belong in human_labels.jsonl"
+            )
         label = row.get("audit_label")
         rationale = row.get("rationale")
         if label not in AUDIT_LABELS:
@@ -97,6 +117,42 @@ def load_labels(path: Path, expected_cases: list[dict[str, Any]]) -> dict[str, d
             raise SystemExit(f"audit row {row['case_id']} has no rationale")
         out[row["case_id"]] = {"audit_label": label, "rationale": rationale.strip()}
     return out
+
+
+def require_reader_kind(path: Path, kind: str = "human") -> str:
+    """Fail closed unless one role-id reader produced every row, and return that role id.
+
+    This check is deliberately separate from `load_labels`: historical agent label files are
+    allowed to remain history, but a file offered as a registered human audit may not omit or
+    misstate the kind of reader that produced it. The reader is a privacy-preserving role id
+    such as `reader-a`, never a name, employer, email address, or other personal identity.
+    Exactly one distinct role id must cover the whole file; mixed-reader files are not the
+    registered one-reader audit.
+    """
+    try:
+        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        raise SystemExit(f"{path.name} is not readable JSONL: {exc}") from exc
+    if any(not isinstance(row, dict) for row in rows):
+        raise SystemExit(f"{path.name} must be one JSON object per row")
+    kinds = {row.get("reader_kind") for row in rows}
+    if not rows or kinds != {kind}:
+        raise SystemExit(f"{path.name} must mark every row reader_kind {kind}")
+    identity_keys = {"affiliation", "email", "employer", "name", "organization"}
+    if any(any(str(key).lower() in identity_keys for key in row) for row in rows):
+        raise SystemExit(f"{path.name} must not carry a name, employer, email, or affiliation")
+    readers = {row.get("reader") for row in rows}
+    if any(
+        not isinstance(reader, str) or READER_ROLE_SHAPE.fullmatch(reader) is None
+        for reader in readers
+    ):
+        raise SystemExit(
+            f"{path.name} must carry a privacy-preserving reader role id such as reader-a "
+            "on every row"
+        )
+    if len(readers) != 1:
+        raise SystemExit(f"{path.name} must carry exactly one distinct reader role id")
+    return next(iter(readers))
 
 
 def join_audit(sample: list[Row], labels: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:

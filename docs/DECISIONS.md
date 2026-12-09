@@ -707,3 +707,13 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Evidence.** `tests/test_claims.py` now holds the README paragraph-length gate, short later-protocol block gate, protocol-detail membership/context bindings, link-anchor gate and exponent-free three-significant-digit formatter cases. `tests/test_publish.py` holds seed, recipe, inserted-number, repeated-valid-number, rendered-surface and trained-loss provenance probes. `make publish-dry` runs the offline gates without uploading. `scripts/publish_hf.py --check` remains an owner-run readback seam and was not executed against the network.
 
 **Alternatives rejected.** Deleting detail rather than moving it; keeping membership-only number checks; deriving the scored seed from an unrelated constant arm; treating large rounded values in exponent notation as acceptable prose; executing a live Hub readback from an unattended correction lane.
+
+## 2026-12-09 — Tau successor remains open; audit readiness is scaffolding only
+
+**Decision.** The tau successor is not started in this cycle. Audit work in this wave is limited to reader instructions, strict reader-kind and reader-role validation, and tests around absent or invalid label files. No protocol-1.4, protocol-1.5 or protocol-2.0 audit label is created by an agent, and no audit outcome is claimed.
+
+**Open:** a tau successor registration. Trigger: a frozen `docs/PRE-REGISTRATION-1.7.md` that resolves the duplicate-unit finding recorded in the 2026-12-08 corrective review and carries its own power section. No implementation begins before that freeze.
+
+**What does not change.** `docs/PRE-REGISTRATION-1.6.md` and its two stage-0 evidence files remain untouched and read-only. Protocol 1.4's registered human audit remains unmet because no human label file exists. Protocol 1.5's registered human audit remains unmet because no human label file exists. Protocol 2.0 has no audit cases or readers yet.
+
+**Alternatives rejected.** Treating existing agent labels as human; writing labels with this implementation agent; editing blinded cases; implementing protocol 1.6; converting an absent label file into a soft pass rather than an explicit unmet state.

@@ -444,7 +444,13 @@ def _gold_from_audit_label(label: str) -> list[Violation]:
 def audit_subset_block(
     rows: list[Row], joined: list[dict[str, Any]], preds_by_arm: dict[str, list[list[Violation]]]
 ) -> dict[str, Any]:
-    """Descriptive re-score on clear hand-audited rows, using the human label as gold."""
+    """Descriptive re-score on clear audited rows, using the caller-supplied audit label as gold.
+
+    The registered contract is human-gold. `build` therefore switches this input to the
+    strictly validated human rows whenever `human_labels.jsonl` exists. The historical
+    no-human-file fallback remains the already-published agent-label descriptive block; it is
+    not represented as human input.
+    """
     by_id = {row["trace_id"]: row for row in joined if row["audit_label"] != "unclear"}
     positions = [index for index, (_, trace) in enumerate(rows) if trace["trace_id"] in by_id]
     subset = [rows[index] for index in positions]
@@ -462,7 +468,10 @@ def audit_subset_block(
                 )
                 for (_, trace), pred in zip(subset, preds, strict=True)
             ]
-            block[profile] = {"mean": round(sum(values) / len(values), 6), "total": sum(values)}
+            block[profile] = {
+                "mean": round(sum(values) / len(values), 6) if values else None,
+                "total": sum(values),
+            }
         exact = sum(
             {v.klass for v in pred}
             == {v.klass for v in _gold_from_audit_label(by_id[trace["trace_id"]]["audit_label"])}
@@ -747,9 +756,18 @@ def prompt_comparison(
     return out
 
 
+HUMAN_AUDIT_UNAVAILABLE = "registered human audit: unavailable; audit labels are agent-generated"
+
+
 def read_audit(
     evidence: Path, rows13: list[Row]
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]], str | None]:
+    """Read the historical row-by-row agent audit without classifying it as human input.
+
+    The third return value reports missing historical audit files only. Whether the registered
+    human audit is absent, late, or integrated is decided by `build` after checking the separate
+    `human_labels.jsonl` seam.
+    """
     folder = evidence / audit14.AUDIT_DIR
     cases_path = folder / "cases.jsonl"
     labels_path = folder / "labels.jsonl"
@@ -759,7 +777,7 @@ def read_audit(
     cases = audit14.load_cases(cases_path)
     if cases != audit14.cases(selected):
         raise ValueError("audit cases do not regenerate from the deterministic sample rule")
-    labels = audit14.load_labels(labels_path, cases)
+    labels = audit14.load_labels(labels_path, cases, historical_agent_shape=True)
     joined = audit14.join_audit(selected, labels)
     block = audit14.agreement_block(joined)
     block["reader"] = "implementation agent, row by row"
@@ -769,7 +787,56 @@ def read_audit(
         "are post hoc descriptive agent labels (docs/DECISIONS.md, 2026-12-05)"
     )
     block["labels_file"] = "evidence/external14/audit/labels.jsonl"
-    return block, joined, "registered human audit: unavailable; audit labels are agent-generated"
+    return block, joined, None
+
+
+def _read_human_audit(
+    evidence: Path, rows: list[Row], agent: list[dict[str, Any]]
+) -> tuple[dict[str, Any], list[dict[str, Any]]] | None:
+    """The late human audit block and joined rows, or None while no human file exists.
+
+    Absence is not failure: the historical agent block remains untouched and the unmet state
+    stays explicit. Presence is strict and fails closed: the file must cover the blinded cases
+    exactly once, every row must say `reader_kind: "human"`, and exactly one privacy-preserving
+    reader role id must cover the file.
+    """
+    folder = evidence / audit14.AUDIT_DIR
+    path = folder / "human_labels.jsonl"
+    if not path.is_file():
+        return None
+    cases = audit14.load_cases(folder / "cases.jsonl")
+    selected = audit14.audit_rows(rows)
+    if cases != audit14.cases(selected):
+        raise ValueError("audit cases do not regenerate from the deterministic sample rule")
+    labels = audit14.load_labels(path, cases)
+    reader = audit14.require_reader_kind(path, "human")
+    joined = audit14.join_audit(selected, labels)
+    block = audit14.agreement_block(joined)
+    by_case = {row["case_id"]: row["audit_label"] for row in agent}
+    pairs = [(by_case[r["case_id"]], r["audit_label"]) for r in joined if r["case_id"] in by_case]
+    block["human_vs_agent_kappa"] = audit14._kappa([a for a, _ in pairs], [h for _, h in pairs])
+    block["labels_file"] = "evidence/external14/audit/human_labels.jsonl"
+    block["post_publication_labels"] = True
+    block["available"] = True
+    block["reader"] = reader
+    block["reader_kind"] = "human"
+    block["registered_pre_scoring_timing_met"] = False
+    block["status"] = (
+        "complete human audit available and integrated descriptively; the frozen "
+        "pre-scoring timing boundary remains unmet"
+    )
+    block["deviation"] = (
+        "labels written after protocol 1.4 outcomes were published; see docs/DECISIONS.md"
+    )
+    return block, joined
+
+
+def read_human_audit(
+    evidence: Path, rows: list[Row], agent: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """The late human audit block, or None while no human file exists."""
+    result = _read_human_audit(evidence, rows, agent)
+    return None if result is None else result[0]
 
 
 def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str, Any]:
@@ -817,11 +884,32 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
         )
         tests.update(model_tests)
     audit, joined, audit_unmet = read_audit(evidence, rows)
+    human_result = _read_human_audit(evidence, rows, joined)
+    human_audit = None if human_result is None else human_result[0]
+    scoring_joined = joined
     if audit_unmet:
         unmet.append(audit_unmet)
+    if human_result is None:
+        if audit is not None:
+            unmet.append(HUMAN_AUDIT_UNAVAILABLE)
+        else:
+            unmet.append("registered human audit: unavailable; no human labels file")
+    else:
+        scoring_joined = human_result[1]
+        unmet.append(
+            "registered human audit timing: a complete human audit is present, but its "
+            "post-publication labels do not satisfy the frozen pre-scoring audit boundary"
+        )
     audit_scoring = None
-    if joined:
-        audit_scoring = audit_subset_block(rows, joined, {**comparator_preds, **preds_by_arm})
+    if scoring_joined:
+        audit_scoring = audit_subset_block(
+            rows, scoring_joined, {**comparator_preds, **preds_by_arm}
+        )
+        if human_result is not None:
+            audit_scoring["gold_source"] = (
+                "post-publication human audit labels from "
+                "evidence/external14/audit/human_labels.jsonl"
+            )
     card: dict[str, Any] = {
         "alpha": ALPHA,
         "audit": audit,
@@ -860,6 +948,14 @@ def build(evidence: Path = EVIDENCE, evidence13: Path = EVIDENCE_13) -> dict[str
         "unit": "question (item_id); intervals resample whole matched pairs",
         "unmet": unmet,
     }
+    if human_audit is not None:
+        card["label_source"] = (
+            "the leaderboard checker, with a 50-row blinded historical agent audit and a "
+            "separate post-publication human audit beside it; neither audit replaces the "
+            "registered gold labels, and the late human audit is descriptive rather than a "
+            "satisfaction of the frozen pre-scoring timing boundary"
+        )
+        card["human_audit"] = human_audit
     card["published"] = published(card)
     return card
 
@@ -913,6 +1009,10 @@ def published(card: dict[str, Any]) -> dict[str, Any]:
         out["audit_exact_clear"] = card["audit"]["agreement_exact"]["clear"]
         out["audit_exact_rate"] = card["audit"]["agreement_exact"]["rate"]
         out["audit_unclear"] = card["audit"]["unclear"]
+    if card.get("human_audit") is not None:
+        out["human_audit_exact_agree"] = card["human_audit"]["agreement_exact"]["agree"]
+        out["human_audit_exact_clear"] = card["human_audit"]["agreement_exact"]["clear"]
+        out["human_audit_exact_rate"] = card["human_audit"]["agreement_exact"]["rate"]
     return out
 
 

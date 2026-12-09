@@ -292,7 +292,9 @@ def test_card_without_completions_or_audit_names_every_unmet(tmp_path, monkeypat
     monkeypatch.setattr(robust, "RESAMPLES", 400)
     card = z.build(tmp_path)
     assert card["tests"] == {}
-    assert len(card["unmet"]) == 3
+    assert len(card["unmet"]) == 4
+    assert "hand audit: cases.jsonl and labels.jsonl are not both present" in card["unmet"]
+    assert "registered human audit: unavailable; no human labels file" in card["unmet"]
     assert card["comparators"]["schema_only"]["prevalence_weighted"]["enforce"]["mean"] == 0.148498
     assert card["published"]["frame_failed_rate"] == 0.0863
     assert card["post_hoc_to"] == ["1.0.0", "1.1.0", "1.2.0", "1.3.0"]
@@ -848,3 +850,165 @@ def test_corrective_wording_is_checkpointed_file_blinded_and_hosted_descriptive(
     assert "descriptive hosted" in workflow
     assert "not the registered VM decode" in workflow
     assert "--descriptive-hosted" in workflow
+
+
+def test_require_reader_kind_rejects_agent_rows(tmp_path) -> None:
+    path = tmp_path / "human_labels.jsonl"
+    path.write_text(
+        json.dumps(
+            {"case_id": "x", "audit_label": "clean", "rationale": "fits", "reader_kind": "agent"}
+        )
+        + "\n"
+    )
+    with pytest.raises(SystemExit, match="reader_kind human"):
+        audit14.require_reader_kind(path, "human")
+
+
+def test_require_reader_kind_rejects_missing_rows(tmp_path) -> None:
+    path = tmp_path / "human_labels.jsonl"
+    path.write_text(
+        json.dumps({"case_id": "x", "audit_label": "clean", "rationale": "fits"}) + "\n"
+    )
+    with pytest.raises(SystemExit, match="reader_kind human"):
+        audit14.require_reader_kind(path, "human")
+
+
+def test_human_audit_absent_file_is_a_no_op(tmp_path) -> None:
+    assert z.read_human_audit(tmp_path, [], []) is None
+
+
+def test_human_audit_block_requires_human_rows(tmp_path) -> None:
+    source = z.EVIDENCE / "audit"
+    folder = tmp_path / "audit"
+    folder.mkdir()
+    cases = (source / "cases.jsonl").read_text()
+    (folder / "cases.jsonl").write_text(cases)
+    rows = [json.loads(line) for line in cases.splitlines()[:1]]
+    rows[0]["reader_kind"] = "agent"
+    rows[0].update({"audit_label": "clean", "rationale": "fixture", "reader": "reader-a"})
+    (folder / "human_labels.jsonl").write_text(json.dumps(rows[0]) + "\n")
+    with pytest.raises(SystemExit):
+        z.read_human_audit(tmp_path, z.sample(), [])
+
+
+def test_human_audit_leaves_the_agent_block_unchanged() -> None:
+    rows13 = z.load_frame("eval", z.EVIDENCE_13)
+    rows = z.sample(z.EVIDENCE_13)
+    audit, joined, _unmet = z.read_audit(z.EVIDENCE, rows)
+    again, joined_again, _unmet_again = z.read_audit(z.EVIDENCE, rows)
+    assert again == audit and joined_again == joined
+    assert rows13
+
+
+def _synthetic_human_label_lines(
+    cases: list[dict], readers: list[str] | None = None, omit_reader: bool = False
+) -> str:
+    lines = []
+    for index, case in enumerate(cases):
+        row = {
+            "case_id": case["case_id"],
+            "audit_label": "clean",
+            "rationale": "synthetic temporary test label",
+            "reader_kind": "human",
+        }
+        if not omit_reader:
+            row["reader"] = (readers or ["reader-a"])[index % len(readers or ["reader-a"])]
+        lines.append(json.dumps(row, sort_keys=True) + "\n")
+    return "".join(lines)
+
+
+def test_reader_role_validation_rejects_omitted_email_like_and_multiple_readers(tmp_path) -> None:
+    cases = audit14.load_cases(z.EVIDENCE / "audit" / "cases.jsonl")
+    fixtures = [
+        _synthetic_human_label_lines(cases, omit_reader=True),
+        _synthetic_human_label_lines(cases, readers=["reader@example.com"]),
+        _synthetic_human_label_lines(cases, readers=["reader-a", "reader-b"]),
+    ]
+    rows = z.sample(z.EVIDENCE_13)
+    for index, text in enumerate(fixtures):
+        evidence = tmp_path / f"probe-{index}"
+        folder = evidence / "audit"
+        folder.mkdir(parents=True)
+        shutil.copyfile(z.EVIDENCE / "audit" / "cases.jsonl", folder / "cases.jsonl")
+        path = folder / "human_labels.jsonl"
+        path.write_text(text)
+        with pytest.raises(SystemExit):
+            audit14.require_reader_kind(path, "human")
+        with pytest.raises(SystemExit):
+            z.read_human_audit(evidence, rows, [])
+
+
+def test_protocol14_historical_agent_labels_are_never_human_input(tmp_path) -> None:
+    source = z.EVIDENCE / "audit"
+    folder = tmp_path / "audit"
+    folder.mkdir()
+    shutil.copyfile(source / "cases.jsonl", folder / "cases.jsonl")
+    shutil.copyfile(source / "labels.jsonl", folder / "labels.jsonl")
+    rows = z.sample(z.EVIDENCE_13)
+    assert z.read_audit(z.EVIDENCE, rows)[2] is None
+    assert z.read_human_audit(tmp_path, rows, []) is None
+
+    shutil.copyfile(source / "labels.jsonl", folder / "human_labels.jsonl")
+    with pytest.raises(SystemExit, match="reader_kind human"):
+        z.read_human_audit(tmp_path, rows, [])
+
+
+def test_protocol14_wrong_destination_human_rows_fail_closed(tmp_path) -> None:
+    evidence = tmp_path / "external14"
+    shutil.copytree(z.EVIDENCE, evidence)
+    cases = audit14.load_cases(evidence / "audit" / "cases.jsonl")
+    (evidence / "audit" / "labels.jsonl").write_text(_synthetic_human_label_lines(cases))
+
+    with pytest.raises(SystemExit, match="human_labels.jsonl"):
+        z.read_audit(evidence, z.sample(z.EVIDENCE_13))
+
+
+def test_protocol14_partial_human_file_fails_closed(tmp_path) -> None:
+    source = z.EVIDENCE / "audit"
+    folder = tmp_path / "audit"
+    folder.mkdir()
+    shutil.copyfile(source / "cases.jsonl", folder / "cases.jsonl")
+    cases = audit14.load_cases(folder / "cases.jsonl")
+    (folder / "human_labels.jsonl").write_text(_synthetic_human_label_lines(cases[:-1]))
+    with pytest.raises(SystemExit, match="exactly once"):
+        z.read_human_audit(tmp_path, z.sample(z.EVIDENCE_13), [])
+
+
+def test_protocol14_human_audit_end_to_end_is_coherent_and_human_gold(tmp_path) -> None:
+    evidence = tmp_path / "external14"
+    shutil.copytree(z.EVIDENCE, evidence)
+    cases = audit14.load_cases(evidence / "audit" / "cases.jsonl")
+    (evidence / "audit" / "human_labels.jsonl").write_text(_synthetic_human_label_lines(cases))
+
+    card = z.build(evidence, z.EVIDENCE_13)
+    baseline = json.loads((ROOT / "EXTERNAL14_CARD.json").read_text())
+
+    assert card["human_audit"]["rows"] == 50
+    assert card["human_audit"]["available"] is True
+    assert card["human_audit"]["registered_pre_scoring_timing_met"] is False
+    assert card["human_audit"]["reader"] == "reader-a"
+    assert card["human_audit"]["reader_kind"] == "human"
+    assert card["human_audit"]["labels_file"] == "evidence/external14/audit/human_labels.jsonl"
+    assert card["audit"]["labels_file"] == "evidence/external14/audit/labels.jsonl"
+    assert card["audit"]["reader"] == "implementation agent, row by row"
+    assert not any("unavailable" in item or "agent-generated" in item for item in card["unmet"])
+    assert any(
+        "timing" in item and "post-publication" in item and "complete human audit" in item
+        for item in card["unmet"]
+    )
+    assert card["audit_scoring"]["gold_source"].endswith("human_labels.jsonl")
+    assert card["audit_scoring"]["clear_rows"] == 50
+    assert baseline["audit_scoring"]["clear_rows"] == 47
+    assert card["audit_scoring"] != baseline["audit_scoring"]
+    assert card["published"]["human_audit_exact_clear"] == 50
+    assert "human audit" in card["label_source"]
+    assert "historical agent audit" in card["label_source"]
+
+
+def test_audit_reading_names_the_exact_human_destinations_and_agent_history() -> None:
+    text = (ROOT / "docs" / "AUDIT-READING.md").read_text()
+    assert "evidence/external14/audit/human_labels.jsonl" in text
+    assert "evidence/external15/audit/labels.jsonl" in text
+    assert "evidence/external14/audit/labels.jsonl" in text
+    assert "historical implementation-agent audit" in text
+    assert "never admitted as the registered human audit" in text

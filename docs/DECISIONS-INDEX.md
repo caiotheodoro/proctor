@@ -56,3 +56,4 @@ Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 | 50 | 2026-12-09 | 1.0 | Post hoc engineering gate: `baselines` is compare-only and `card` is the sole writer |  |
 | 51 | 2026-12-09 | 1.0 | Documentation restructure substrate: serialization caveat, generated decision index, offline Hub gates |  |
 | 52 | 2026-12-09 | 1.0 | Documentation restructure completed offline: protocol details, exact number bindings, trained-loss provenance |  |
+| 53 | 2026-12-09 | 1.0 | Tau successor remains open; audit readiness is scaffolding only |  |
