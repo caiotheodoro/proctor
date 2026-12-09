@@ -15,16 +15,9 @@ Score the model-free arms and check them against the committed card:
 make baselines
 ```
 
-That writes `artifacts/baselines.json`, `artifacts/flag_everything.json`, and `artifacts/schema_only.json`. What it does to `MEASUREMENT_CARD.json` depends on what is on disk:
+That writes `artifacts/baselines.json`, `artifacts/flag_everything.json`, and `artifacts/schema_only.json`. It never writes `MEASUREMENT_CARD.json`. On a fresh clone the model-arm artifacts are absent, so it compares every model-free key, `results.post_hoc` included, with the committed card. On a match it prints the count and leaves the card byte-identical. On drift it names each key with the committed and recomputed value and exits non-zero. With no committed card it exits non-zero and points at the writer.
 
-| State | `make baselines` |
-|---|---|
-| The card carries `h4` or `judge`, and the artifacts behind them are absent (a fresh clone) | compares every model-free key, `results.post_hoc` included, with the card. Match: prints the count and leaves the card byte-identical. Drift: names each key and exits non-zero |
-| The judge artifact and the four manifests are on disk, each with its completions file, every loss recomputes from that file, and each manifest names its own seed, the pinned model and the pinned revision | rewrites the whole card from them |
-| A judge artifact or a manifest is on disk without a completions file that matches it, or a manifest names another seed, model or revision, or none | treats that arm as absent. With the committed card that is the first row; `make card` exits non-zero and writes nothing |
-| No card, or a card with no model-arm block | writes the card; the verdict is `NOT_VERIFIED` and names what is unmet |
-
-`make card` follows the same rule and refuses to write a card that would lose a model-arm block. `make posthoc` rewrites `results.post_hoc` and `verdict_meaning` only, and refuses when a pre-registered model-free key has drifted.
+`make card` is the sole writer of `MEASUREMENT_CARD.json`. It writes only from artifacts already on disk. It refuses when a model-free key the artifacts recompute differs from the committed card, and it refuses when rewriting would lose `h4` or `judge` because the artifacts behind that block are absent or fail their completion-file checks. With no card it writes a `NOT_VERIFIED` card naming what is unmet. `make posthoc` rewrites `results.post_hoc` and `verdict_meaning` only, and refuses when a pre-registered model-free key has drifted.
 
 What a clone can regenerate: `flag_everything`, `schema_only`, `h1`, `h2`, `h3`, and `results.post_hoc`. What it cannot: `h4` and `judge`. Their inputs, `artifacts/judge/test.json` and the four `artifacts/train/seed-*/manifest.json` files, are gitignored and were not published. Neither file kept the raw completions. The card's `VERIFIED` records that those artifacts existed when the card was written; a reader cannot check that from the tree. A run made with the current harness can be checked: it writes `artifacts/judge/test.completions.jsonl` and `artifacts/train/seed-N/test.completions.jsonl`, and the card code rescores them (`docs/DECISIONS.md`, 2026-12-02).
 

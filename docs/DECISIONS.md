@@ -660,6 +660,30 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 
 **Alternatives rejected.** Leaving padding and prompt tokens in the loss; globally pre-padding rows; estimating which prompt tokens mattered instead of using the serialized generation prompt boundary; depending on right padding rather than the attention mask; editing evidence bytes or presenting this harness correction as a measured quality improvement.
 
+## 2026-12-09 — Post hoc stakes pricing: gateway operator, dollars, reviewer time, and the one-cent inversion
+
+**Decision.** Price protocol-1.0 misses and false blocks in dollars and hours for the operator of an agent gateway. The input surface is `evidence/cost_inputs.json`; the derived artifact is `evidence/costs.json`; the payer table and scope limits are `docs/STAKES.md`. The wage and specification citations are owner-supplied sourced inputs with access date 2026-12-09; reviewer minutes, incident hours, reversal minutes, reissue minutes, unserved minutes and retry minutes are explicitly labelled assumptions with low/central/high ranges. No external page was independently re-fetched for this wave.
+
+**Result.** Protocol 1.0 has a stake inversion. Its weight-5 `arg_mismatch` cell changes a transfer by one cent, so its central median money cost is 0.01 dollars while one central false block costs 5.37 dollars of reviewer time. Priced post hoc at central inputs, `train_lookup` is cheaper than `flag_nothing` on the 1.0 test split. This is a re-pricing of committed arms and tests no hypothesis.
+
+**Alternatives rejected.** Editing frozen `CONTRACTS.md` weights; hiding the inversion; headlining the transfer range as if a 1.0 row sent the whole amount to a wrong account; pricing poisoning at the breach-report average; treating assumed minutes as sourced measurements; using money as a replacement for the frozen severity profiles.
+
+**Open:** a `money_central` profile registered on a population whose mismatches move real amounts, pinned to the SHA-256 of `evidence/cost_inputs.json`. Trigger: the protocol-2.0 freeze. Independent live verification of the cited public pages, if a maintainer requires it, remains an owner/maintainer follow-up rather than evidence this entry claims.
+
+
+
+## 2026-12-09 — Post hoc engineering gate: `baselines` is compare-only and `card` is the sole writer
+
+**Decision.** `python -m proctor_eval.cli baselines` never writes `MEASUREMENT_CARD.json`, even when no card exists or when every model-arm artifact is present. `python -m proctor_eval.cli card` remains the sole writer. The writer now refuses two rewrites before touching the file: one that would change any recomputed model-free key, and one that would drop a committed model-arm block whose backing artifacts are absent or inadmissible.
+
+**Why.** The previous run path still had a conditional write inside the scoring command. That made the reference depend on which artifacts happened to be on disk. Separating measurement comparison from publication makes the reproducibility gate read-only where it is used as a check and makes every card rewrite an explicit operation.
+
+**What does not change.** No frozen protocol, schema, contract, evidence byte, seed, outcome, model-arm figure or committed card byte is edited. The missing protocol-1.0 judge and training artifacts remain missing; this change does not reconstruct or infer them. `make posthoc` keeps its narrow two-key refresh boundary.
+
+**Evidence.** `tests/test_card_regenerates.py` now requires `baselines` to leave an absent card absent, requires `card` alone to write the initial `NOT_VERIFIED` card, and requires both commands to refuse drift without changing the committed bytes. `docs/REPRODUCTION.md` states the writer boundary.
+
+**Alternatives rejected.** Keeping a convenience write in `baselines`; silently dropping unavailable historical blocks; rewriting the card when a model-free key drifts; recovering the absent model artifacts by inference rather than maintainer-supplied artifacts or a separately registered rerun.
+
 ## 2026-12-09 — Documentation restructure substrate: serialization caveat, generated decision index, offline Hub gates
 
 **Decision.** Put the trained-arm serialization caveat on the README figures and all four rendered Hub text paths, derive the scored loss from the committed card, generate a separate decision index, and implement card-only upload/offline-check seams without executing any network readback or upload.

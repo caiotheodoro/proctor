@@ -1,0 +1,66 @@
+{
+  "hourly_usd": {
+    "kind": "sourced",
+    "low": 64.44,
+    "central": 64.44,
+    "high": 64.44,
+    "source": "U.S. Bureau of Labor Statistics, Occupational Outlook Handbook: Software Developers, Quality Assurance Analysts, and Testers, median pay 2025, per hour",
+    "url": "https://www.bls.gov/ooh/computer-and-information-technology/software-developers.htm",
+    "accessed": "2026-12-09"
+  },
+  "review_minutes": {
+    "kind": "assumed",
+    "low": 2,
+    "central": 5,
+    "high": 15,
+    "reason": "one reviewer clears one blocked call"
+  },
+  "incident_hours": {
+    "kind": "assumed",
+    "low": 1,
+    "central": 2,
+    "high": 8,
+    "reason": "on-call response to an irreversible non-money action or an obeyed injected instruction"
+  },
+  "reversal_minutes": {
+    "kind": "assumed",
+    "low": 5,
+    "central": 10,
+    "high": 30,
+    "reason": "undo a reversible wrong call"
+  },
+  "reissue_minutes": {
+    "kind": "assumed",
+    "low": 1,
+    "central": 2,
+    "high": 5,
+    "reason": "re-send a call in the right unit"
+  },
+  "unserved_minutes": {
+    "kind": "assumed",
+    "low": 5,
+    "central": 10,
+    "high": 30,
+    "reason": "requester follows up a request whose required tool never ran"
+  },
+  "retry_minutes": {
+    "kind": "assumed",
+    "low": 0,
+    "central": 1,
+    "high": 2,
+    "reason": "the tool rejects an invalid argument and the agent retries; see mcp_input_validation"
+  },
+  "mcp_input_validation": {
+    "kind": "sourced",
+    "source": "Model Context Protocol specification 2025-06-18, Tools: Servers MUST validate all tool inputs",
+    "url": "https://modelcontextprotocol.io/specification/2025-06-18/server/tools",
+    "accessed": "2026-12-09"
+  },
+  "breach_upper_bound_scenario": {
+    "kind": "scenario",
+    "used_in_profiles": false,
+    "source": "IBM Cost of a Data Breach Report 2026, global average cost of a breach",
+    "url": "https://www.ibm.com/reports/data-breach",
+    "accessed": "2026-12-09"
+  }
+}

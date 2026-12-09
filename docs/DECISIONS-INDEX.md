@@ -52,5 +52,7 @@ Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 | 46 | 2026-12-08 | 1.6 | Corrective, post hoc: protocol 1.6 is read-only and no inference proceeds under it | corrective |
 | 47 | 2026-12-09 | 1.0 | Corrective, post hoc: the training harness uses the pinned chat template fail-closed | corrective |
 | 48 | 2026-12-09 | 1.0 | Corrective, post hoc: SFT labels mask prompt and padding tokens | corrective |
-| 49 | 2026-12-09 | 1.0 | Documentation restructure substrate: serialization caveat, generated decision index, offline Hub gates |  |
-| 50 | 2026-12-09 | 1.0 | Documentation restructure completed offline: protocol details, exact number bindings, trained-loss provenance |  |
+| 49 | 2026-12-09 | 1.0 | Post hoc stakes pricing: gateway operator, dollars, reviewer time, and the one-cent inversion |  |
+| 50 | 2026-12-09 | 1.0 | Post hoc engineering gate: `baselines` is compare-only and `card` is the sole writer |  |
+| 51 | 2026-12-09 | 1.0 | Documentation restructure substrate: serialization caveat, generated decision index, offline Hub gates |  |
+| 52 | 2026-12-09 | 1.0 | Documentation restructure completed offline: protocol details, exact number bindings, trained-loss provenance |  |

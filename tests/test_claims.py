@@ -132,6 +132,7 @@ EXT16_LEAD = (
     "and read-only after post-hoc corrective review.**"
 )
 EXT16_ROW = "| Protocol 1.6, post hoc to 1.0, 1.1, 1.2, 1.3, 1.4 and 1.5"
+STAKES_LEAD = "**Stakes.**"
 LATER_LEADS = (
     SENS12_LEAD,
     SENS12_ROW,
@@ -153,6 +154,7 @@ def split_readme(readme: str) -> tuple[str, str]:
     Detail paragraphs live in `docs/PROTOCOLS.md`; only the matching detail prefix joins here.
     """
     stress = readme_and_detail(readme, (STRESS_LEAD, STRESS_ROW), ("**Protocol 1.1 detail.**",))
+    stakes = [line for line in readme.splitlines() if line.startswith(STAKES_LEAD)]
     protocol_passages = {
         line
         for passages in (
@@ -166,7 +168,9 @@ def split_readme(readme: str) -> tuple[str, str]:
         )
         for line in passages.splitlines()
     }
-    rest = [line for line in readme.splitlines() if line not in protocol_passages]
+    rest = [
+        line for line in readme.splitlines() if line not in protocol_passages and line not in stakes
+    ]
     return "\n".join(rest), stress
 
 
@@ -183,6 +187,24 @@ def test_trained_arm_figures_carry_the_serialization_caveat() -> None:
         )
         if trained:
             assert caveat in line
+
+
+def test_stakes_sentence_is_bound_to_costs_json() -> None:
+    readme = (ROOT / "README.md").read_text()
+    line = next(line for line in readme.splitlines() if line.startswith(STAKES_LEAD))
+    costs = json.loads((ROOT / "evidence" / "costs.json").read_text())
+    inputs = json.loads((ROOT / "evidence" / "cost_inputs.json").read_text())
+    dollars = re.findall(r"(?<!\w)(\d+\.\d{2}) dollars", line)
+    assert dollars == [
+        f"{costs['readme']['miss_amount_mismatch_usd']:.2f}",
+        f"{costs['readme']['false_block_usd']:.2f}",
+    ]
+    assert "at an assumed 5 minutes" in line
+    assert inputs["review_minutes"]["central"] == 5
+
+
+def test_readme_names_the_user() -> None:
+    assert "operator of an agent gateway" in (ROOT / "README.md").read_text()
 
 
 def test_readme_numbers_are_in_the_card() -> None:
