@@ -366,22 +366,95 @@ def grpo_prompts(rows: list, tokenizer) -> list[str]:
     return [_prompt_text(task, trace, tokenizer) for task, trace in rows]
 
 
+LABEL_IGNORE_INDEX = -100
+
+
+def masked_sft_labels(input_ids: list[int], prompt_ids: list[int]) -> list[int]:
+    """Labels for one row: only tokens after the serialized generation prompt train.
+
+    The prompt includes the `<|im_start|>assistant\n` generation marker, so the
+    supervised target is the assistant JSON plus the chat template's assistant-turn close.
+    """
+    if not prompt_ids:
+        raise SystemExit("refusing tokenizer that encodes the serialized prompt as empty")
+    if input_ids[: len(prompt_ids)] != prompt_ids:
+        raise SystemExit("refusing tokenizer whose supervised tokens do not keep the prompt prefix")
+    if len(input_ids) <= len(prompt_ids):
+        raise SystemExit("refusing tokenizer that loses the assistant target")
+    return [LABEL_IGNORE_INDEX] * len(prompt_ids) + input_ids[len(prompt_ids) :]
+
+
 def encode_sft_texts(tokenizer, rows: list, max_length: int):
-    """Tokenize the rendered template exactly, refusing silent loss of the assistant target."""
+    """Tokenize rows unpadded and construct completion-only labels.
+
+    Padding is deliberately left to the collator. A row that does not fit, loses its
+    assistant target, or does not tokenize with its generation prompt as an exact prefix
+    refuses the run rather than silently changing the supervised text.
+    """
     texts = sft_texts(rows, tokenizer)
-    untruncated = tokenizer(texts, add_special_tokens=False)["input_ids"]
-    lengths = [len(ids) for ids in untruncated]
-    if len(lengths) != len(rows) or any(length > max_length for length in lengths):
+    prompts = [_prompt_text(task, trace, tokenizer) for task, trace in rows]
+    input_ids = tokenizer(texts, add_special_tokens=False)["input_ids"]
+    prompt_ids = tokenizer(prompts, add_special_tokens=False)["input_ids"]
+    if len(input_ids) != len(rows) or len(prompt_ids) != len(rows):
+        raise SystemExit("refusing tokenizer whose batch encoding drops a supervised row")
+    if any(len(ids) > max_length for ids in input_ids):
         raise SystemExit(
             f"refusing to truncate a templated supervised row beyond {max_length} tokens"
         )
-    return tokenizer(
-        texts,
-        truncation=True,
-        max_length=max_length,
-        padding=True,
-        add_special_tokens=False,
+    return {
+        "input_ids": input_ids,
+        "labels": [
+            masked_sft_labels(ids, prompt)
+            for ids, prompt in zip(input_ids, prompt_ids, strict=True)
+        ],
+    }
+
+
+def align_padded_labels(
+    features: list[dict], input_ids: list[list[int]], attention_mask: list[list[int]]
+) -> list[list[int]]:
+    """Place unpadded completion-only labels at the non-padding positions of a batch.
+
+    `attention_mask` is the source of truth, so both right and left padding are handled.
+    A shape, mask-value, or token-order inconsistency raises before a batch can train.
+    """
+    if len(features) != len(input_ids) or len(features) != len(attention_mask):
+        raise ValueError("label alignment batch shape mismatch")
+    rows = []
+    for feature, padded_ids, mask in zip(features, input_ids, attention_mask, strict=True):
+        ids = list(feature["input_ids"])
+        labels = list(feature["labels"])
+        if len(ids) != len(labels):
+            raise ValueError("one supervised row has labels of the wrong length")
+        if len(padded_ids) != len(mask):
+            raise ValueError("attention mask shape mismatch")
+        if any(flag not in (0, 1) for flag in mask):
+            raise ValueError("attention mask is not binary")
+        positions = [index for index, flag in enumerate(mask) if flag == 1]
+        if len(positions) != len(ids):
+            raise ValueError("attention mask does not select exactly the unpadded tokens")
+        if [padded_ids[index] for index in positions] != ids:
+            raise ValueError("padded tokens do not preserve the unpadded token order")
+        row = [LABEL_IGNORE_INDEX] * len(mask)
+        for index, label in zip(positions, labels, strict=True):
+            row[index] = label
+        rows.append(row)
+    return rows
+
+
+def collate_sft_batch(tokenizer, features: list[dict]) -> dict:
+    """Dynamically pad one SFT batch and mask padding and prompt tokens in labels."""
+    model_features = [{"input_ids": feature["input_ids"]} for feature in features]
+    batch = tokenizer.pad(model_features, return_tensors="pt")
+    if "attention_mask" not in batch:
+        raise ValueError("tokenizer.pad did not return an attention mask")
+    label_rows = align_padded_labels(
+        features,
+        batch["input_ids"].tolist(),
+        batch["attention_mask"].tolist(),
     )
+    batch["labels"] = batch["input_ids"].new(label_rows)
+    return batch
 
 
 def encode_chat_prompt(tokenizer, task, trace):
@@ -466,9 +539,7 @@ def fit(
     dataset = Dataset.from_dict(encoded)
 
     def collate(features: list[dict]) -> dict:
-        batch = tokenizer.pad(features, return_tensors="pt")
-        batch["labels"] = batch["input_ids"].clone()
-        return batch
+        return collate_sft_batch(tokenizer, features)
 
     trainer = Trainer(
         model=model,
