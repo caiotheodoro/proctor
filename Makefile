@@ -56,13 +56,13 @@ validate: ## Exit condition.
 	$(MAKE) external15-check
 	$(MAKE) external16-check
 
-baselines: ## Score the model-free arms. Check them against the committed card; write it only when no model-arm block would be lost.
+baselines: ## Score the model-free arms and compare them with the committed card. Never writes the card.
 	uv run python -m proctor_eval.cli baselines
 
 judge: ## Score the pinned judge. Needs PROCTOR_JUDGE_BASE_URL.
 	uv run python -m proctor_judge.cli --split test
 
-card: ## Rewrite MEASUREMENT_CARD.json from artifacts already on disk. Refuses to drop a model-arm block.
+card: ## Sole writer of MEASUREMENT_CARD.json. Refuses model-free drift or a dropped model-arm block.
 	uv run python -m proctor_eval.cli card
 
 posthoc: ## Refresh results.post_hoc and verdict_meaning in the committed card. Touches no other key.

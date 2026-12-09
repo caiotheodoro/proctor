@@ -140,14 +140,31 @@ def test_card_refuses_to_drop_a_model_arm_block(monkeypatch, tmp_path) -> None:
     assert target.read_text() == text
 
 
-def test_baselines_writes_a_not_verified_card_when_none_exists(monkeypatch, tmp_path) -> None:
+def test_baselines_never_writes_a_card_when_none_exists(monkeypatch, tmp_path) -> None:
     target = _point_at(monkeypatch, tmp_path, None)
-    cli.baselines()
+    with pytest.raises(SystemExit, match="`make card` is the only writer"):
+        cli.baselines()
+    assert not target.exists()
+
+
+def test_card_writes_a_not_verified_card_when_none_exists(monkeypatch, tmp_path) -> None:
+    target = _point_at(monkeypatch, tmp_path, None)
+    cli.emit_card(cli.score_baselines())
     written = json.loads(target.read_text())
     assert written["verdict"] == "NOT_VERIFIED"
     assert len(written["unmet"]) == 2
     assert "h4" not in written["results"] and "judge" not in written["results"]
     assert "model_arms_vs_flag_nothing" not in written["results"]["post_hoc"]
+
+
+def test_card_refuses_model_free_drift(monkeypatch, tmp_path) -> None:
+    moved = json.loads((ROOT / "MEASUREMENT_CARD.json").read_text())
+    moved["results"]["h1"]["diff"] = -1.0
+    text = json.dumps(moved, indent=2, sort_keys=True) + "\n"
+    target = _point_at(monkeypatch, tmp_path, text)
+    with pytest.raises(SystemExit, match="model-free keys differ"):
+        cli.emit_card(cli.score_baselines())
+    assert target.read_text() == text
 
 
 def test_posthoc_touches_only_its_two_keys(monkeypatch, tmp_path) -> None:
