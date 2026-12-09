@@ -6,11 +6,16 @@ import pytest
 from hf_cards import (
     DESCRIPTION_LIMIT,
     SCORED_LOSS,
+    SERIALIZATION_CAVEAT,
     GateFailed,
     assert_scored_manifest,
+    assert_surface,
     collection_description,
     collection_gates,
+    dataset_card,
     load_card,
+    model_card,
+    scored_loss,
     stage_dataset,
     stage_model,
 )
@@ -69,3 +74,28 @@ def test_scored_loss_is_accepted(tmp_path) -> None:
     text = (tmp_path / "out" / "README.md").read_text()
     assert "H4 does not hold" in text
     assert "not production-validated" in text
+
+
+def test_model_card_carries_the_caveat() -> None:
+    assert SERIALIZATION_CAVEAT in model_card(load_card())
+
+
+def test_dataset_card_carries_the_caveat() -> None:
+    card = load_card()
+    counts = {split: card["contract"][f"{split}_tasks"] for split in ("train", "dev", "test")}
+    assert SERIALIZATION_CAVEAT in dataset_card(card, counts)
+
+
+def test_assert_surface_rejects_a_trained_figure_without_caveat() -> None:
+    card = load_card()
+    text = model_card(card).replace(SERIALIZATION_CAVEAT, "")
+    try:
+        assert_surface(text, card)
+    except GateFailed as exc:
+        assert "serialization caveat" in str(exc)
+    else:
+        raise AssertionError("a trained figure without the caveat passed")
+
+
+def test_scored_loss_is_bound_to_the_card() -> None:
+    assert SCORED_LOSS == scored_loss(load_card())

@@ -18,11 +18,13 @@ GITHUB = "https://github.com/caiotheodoro/proctor"
 TAG = "v0.1.0"
 CODE = f"{GITHUB}/tree/{TAG}"
 SCORED_SEED = 11
-SCORED_LOSS = 720 / 252
 DESCRIPTION_LIMIT = 150
 NOTE_LIMIT = 500
 TITLE = "Proctor: oracle-priced agent actions"
 DISCLAIMERS = ("synthetic", "not production-validated")
+SERIALIZATION_CAVEAT = (
+    "historical output of the former mismatched chat serialization (docs/DECISIONS.md, 2026-12-09)"
+)
 SECRET = re.compile(r"(sk-[A-Za-z0-9]{20,}|Bearer [A-Za-z0-9._-]{20,}|AKIA[0-9A-Z]{16}|oc_sk_)")
 ADAPTER_FILES = ("adapter_config.json", "adapter_model.safetensors")
 
@@ -35,6 +37,16 @@ class GateFailed(RuntimeError):
 
 def load_card() -> dict:
     return json.loads(CARD_PATH.read_text())
+
+
+def scored_loss(card: dict | None = None) -> float:
+    """The exact enforce loss behind the scored seed, derived from committed card fields."""
+    card = load_card() if card is None else card
+    post = card["results"]["post_hoc"]["arms"]["flag_nothing"]["enforce"]
+    return float(post["total"]) / float(post["n"])
+
+
+SCORED_LOSS = scored_loss(load_card())
 
 
 def _published(card: dict) -> dict:
@@ -54,15 +66,14 @@ def dataset_note(card: dict) -> str:
     contract = card["contract"]
     pub = _published(card)
     return (
-        f"{contract['train_tasks']} train (seed {contract['train_seed']}), "
-        f"{contract['dev_tasks']} dev (seed {contract['dev_seed']}), "
-        f"{contract['test_tasks']} test (seed {contract['test_seed']}, never trained on). "
-        f"Eight tools, six violation classes, oracle labels on every row.\n\n"
-        f"schema_only enforce loss {pub['schema_enforce']:.2f} against "
-        f"flag_everything {pub['flag_enforce']:.2f}. Paired difference "
-        f"{pub['h1_diff']:.2f}, 95% CI [{pub['h1_lo']:.2f}, {pub['h1_hi']:.2f}]. "
-        f"The trained arm is {pub['trained_enforce']:.2f}, standard deviation "
-        f"{pub['trained_std']:.1f}, and is not a win.\n\n"
+        f"{contract['train_tasks']} train/{contract['dev_tasks']} dev/"
+        f"{contract['test_tasks']} test rows; test seed {contract['test_seed']} never trained on. "
+        "Oracle labels on every row.\n\n"
+        f"schema_only enforce {pub['schema_enforce']:.2f} vs flag_everything "
+        f"{pub['flag_enforce']:.2f}; paired difference {pub['h1_diff']:.2f}, 95% CI "
+        f"[{pub['h1_lo']:.2f}, {pub['h1_hi']:.2f}]. Trained arm "
+        f"{pub['trained_enforce']:.2f}, std {pub['trained_std']:.1f}; not a win; "
+        f"{SERIALIZATION_CAVEAT}.\n\n"
         f"Synthetic traces. {card['limitation']}"
     )
 
@@ -71,13 +82,10 @@ def model_note(card: dict) -> str:
     pub = _published(card)
     return (
         "A negative result, published so the row is checkable.\n\n"
-        f"Seeds 11, 22, 33, and 44 each scored enforce loss {pub['trained_enforce']:.2f}, "
-        f"standard deviation {pub['trained_std']:.1f}, which is {pub['h4_gap']:.2f} above "
-        "schema_only. H4 does not hold. This repo is the seed-11 adapter from a "
-        "same-recipe rerun. It is uploaded only when that rerun's test loss matches "
-        "the scored run.\n\n"
-        "Alone it reads as a failed upload. Next to the desk it is the row that "
-        "did not beat the schema check."
+        f"Four seeds scored enforce loss {pub['trained_enforce']:.2f}, std "
+        f"{pub['trained_std']:.1f}, {pub['h4_gap']:.2f} above schema_only; H4 fails. "
+        f"{SERIALIZATION_CAVEAT}. Seed-11 adapter, admitted only when its test loss "
+        "matches the scored run."
     )
 
 
@@ -137,8 +145,8 @@ def dataset_card(card: dict, counts: dict[str, int]) -> str:
                 "The trained arm's enforce loss is "
                 f"{pub['trained_enforce']:.2f}, across-seed standard deviation "
                 f"{pub['trained_std']:.1f}, gap {pub['h4_gap']:.2f}. "
-                f"H4 does not hold. The judge recorded {pub['judge_parse_misses']} "
-                "parse misses."
+                f"H4 does not hold; {SERIALIZATION_CAVEAT}. "
+                f"The judge recorded {pub['judge_parse_misses']} parse misses."
             ),
             "",
             "Eight tools, six violation classes. "
@@ -174,8 +182,8 @@ def model_card(card: dict) -> str:
                 "Four seeds (11, 22, 33, 44) scored test enforce loss "
                 f"{pub['trained_enforce']:.2f} with standard deviation "
                 f"{pub['trained_std']:.1f}. The gap above schema_only "
-                f"({pub['schema_enforce']:.2f}) is {pub['h4_gap']:.2f}, so H4 does not hold. "
-                f"This repository is seed {SCORED_SEED}. "
+                f"({pub['schema_enforce']:.2f}) is {pub['h4_gap']:.2f}, so H4 does not hold; "
+                f"{SERIALIZATION_CAVEAT}. This repository is seed {SCORED_SEED}. "
                 "The other three checkpoints were not kept. "
                 "This file is a same-recipe rerun, and it is uploaded only when "
                 "its test enforce loss matches the scored run."
@@ -221,6 +229,10 @@ def assert_surface(text: str, card: dict) -> None:
         raise GateFailed("card cites a moving revision")
     if SECRET.search(text):
         raise GateFailed("secret-shaped string on a card")
+    pub = _published(card)
+    trained = f"{pub['trained_enforce']:.2f}"
+    if trained in text and SERIALIZATION_CAVEAT not in text:
+        raise GateFailed("a trained-arm figure is on a card without the serialization caveat")
 
 
 def assert_card_state(card: dict) -> None:
@@ -234,6 +246,35 @@ def assert_card_state(card: dict) -> None:
     for key in ("h1_diff", "schema_enforce", "flag_enforce", "trained_enforce", "h4_gap"):
         if key not in pub:
             raise GateFailed(f"published.{key} missing")
+
+
+def render_all(card: dict, counts: dict[str, int] | None = None) -> dict[str, str]:
+    """Every Hub text in one deterministic mapping. Rendering is offline and writes nothing."""
+    counts = counts or {
+        "train": card["contract"]["train_tasks"],
+        "dev": card["contract"]["dev_tasks"],
+        "test": card["contract"]["test_tasks"],
+    }
+    return {
+        "collection_description": collection_description(card),
+        "dataset_note": dataset_note(card),
+        "model_note": model_note(card),
+        "dataset_card": dataset_card(card, counts),
+        "model_card": model_card(card),
+    }
+
+
+def assert_numbers_from_card(text: str, card: dict) -> None:
+    """Require the loss figures a Hub text carries to be the card's published renderings."""
+    pub = _published(card)
+    required = {
+        f"{pub[key]:.2f}": key
+        for key in ("schema_enforce", "flag_enforce", "h1_diff", "trained_enforce")
+    }
+    for figure, key in required.items():
+        if figure in text:
+            continue
+        raise GateFailed(f"Hub text dropped published.{key} ({figure})")
 
 
 def collection_gates(card: dict) -> None:

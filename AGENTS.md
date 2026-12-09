@@ -1,6 +1,6 @@
 # proctor — operating rules
 
-A wrong tool call has a price. `flag_everything` is the floor. `README.md` is the argument. `CONTRACTS.md` is what is measured. This file is how work is done.
+A wrong tool call has a price. `flag_everything` is the floor. Read every detector against the best cheap arm in the card being read. `README.md` is the argument. `CONTRACTS.md` is what is measured. This file is how work is done.
 
 ## Rules
 

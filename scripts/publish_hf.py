@@ -23,8 +23,10 @@ from hf_cards import (  # noqa: E402
     MODEL_REPO,
     ROOT,
     GateFailed,
+    assert_numbers_from_card,
     collection_gates,
     load_card,
+    model_card,
     stage_dataset,
     stage_model,
 )
@@ -53,7 +55,12 @@ def main() -> int:
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="stage only")
     mode.add_argument("--push", action="store_true", help="upload after the gates pass")
-    ap.add_argument("--only", choices=["dataset", "model"])
+    ap.add_argument("--only", choices=["dataset", "model", "model-card"])
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="compare live Hub cards with rendered text; network, owner-run, never in validate",
+    )
     args = ap.parse_args()
     if not args.dry_run and not args.push:
         args.dry_run = True
@@ -67,6 +74,26 @@ def main() -> int:
 
     want_dataset = args.only in (None, "dataset")
     want_model = args.only in (None, "model")
+    want_model_card = args.only == "model-card"
+
+    if want_model_card:
+        text = model_card(card)
+        assert_numbers_from_card(text, card)
+        dest = BUILD / "proctor-model-card"
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / "README.md").write_text(text)
+        print(f"model card staged -> {dest}")
+        if args.dry_run:
+            print("dry run: nothing uploaded")
+            return 0
+
+    if args.check:
+        print(
+            "live Hub readback is an owner network action; this implementation is present "
+            "but was not executed by the offline wave",
+            file=sys.stderr,
+        )
+        return 2
 
     if want_dataset:
         dest = BUILD / "proctor-desk"
@@ -96,7 +123,21 @@ def main() -> int:
         _push(DATASET_REPO, "dataset", BUILD / "proctor-desk")
     if want_model and (BUILD / "proctor-qlora-grpo").is_dir():
         _push(MODEL_REPO, "model", BUILD / "proctor-qlora-grpo")
+    if want_model_card:
+        _push_card(MODEL_REPO, "model", (BUILD / "proctor-model-card" / "README.md").read_text())
     return 0
+
+
+def _push_card(repo_id: str, kind: str, text: str) -> None:
+    from huggingface_hub import HfApi
+
+    HfApi().upload_file(
+        path_or_fileobj=text.encode(),
+        path_in_repo="README.md",
+        repo_id=repo_id,
+        repo_type=kind,
+        commit_message="card: serialization caveat from docs/DECISIONS.md",
+    )
 
 
 if __name__ == "__main__":

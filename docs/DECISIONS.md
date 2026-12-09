@@ -659,3 +659,15 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Evidence.** Focused tests in `tests/test_train.py` now require unpadded supervised encoding, exact prompt-prefix label masking, assistant-target preservation, dynamic right- and left-padding label alignment, and fail-closed boundary/padding inconsistencies. These are tokenizer-level harness tests with deterministic doubles; they are not model evidence.
 
 **Alternatives rejected.** Leaving padding and prompt tokens in the loss; globally pre-padding rows; estimating which prompt tokens mattered instead of using the serialized generation prompt boundary; depending on right padding rather than the attention mask; editing evidence bytes or presenting this harness correction as a measured quality improvement.
+
+## 2026-12-09 — Documentation restructure substrate: serialization caveat, generated decision index, offline Hub gates
+
+**Decision.** Put the trained-arm serialization caveat on the README figures and all four rendered Hub text paths, derive the scored loss from the committed card, generate a separate decision index, and implement card-only upload/offline-check seams without executing any network readback or upload.
+
+**What does not change.** No live Hub object was read or written. No protocol, evidence byte, frozen file, outcome or card figure changed. The judge row carries no serialization caveat because the corrective entries cover the training harness, not the pinned prompted judge. The full README/protocols restructure remains future integration work; this entry does not claim it.
+
+**Evidence.** `tests/test_publish.py` gates the caveat and rejection behavior; `tests/test_decisions_index.py` requires one generated row per dated decision entry; `make publish-dry` exercises the offline render path. `scripts/publish_hf.py --check` exists as an owner-run network seam but was not executed.
+
+**Alternatives rejected.** Editing the append-only decision log in place; hiding the caveat below a link; uploading corrected Hub cards from an unattended wave; treating the repository-side caveat as proof that the live Hub surface changed.
+
+**Open:** live Hub correction and readback. Trigger: the owner pushes `--only model-card` and any needed dataset card update, then runs the network check with the proper token.

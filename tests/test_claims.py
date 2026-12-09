@@ -17,10 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 URL = re.compile(r"https?://\S+")
 TAG = re.compile(r"\bv\d+\.\d+\.\d+\b")
+ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
 
 def measurement_numbers(text: str) -> set[str]:
-    return set(NUMBER.findall(TAG.sub(" ", URL.sub(" ", text))))
+    return set(NUMBER.findall(ISO_DATE.sub(" ", TAG.sub(" ", URL.sub(" ", text)))))
 
 
 def test_url_and_tag_digits_are_not_measurements() -> None:
@@ -92,6 +93,16 @@ def split_readme_12(readme: str) -> str:
         for line in readme.splitlines()
         if line.startswith(STRESS12_LEAD) or line.startswith(STRESS12_ROW)
     )
+
+
+def test_trained_arm_figures_carry_the_serialization_caveat() -> None:
+    caveat = "historical output of the former mismatched chat serialization"
+    for line in (ROOT / "README.md").read_text().splitlines():
+        trained = "scores 2.86 enforce loss on each of seeds" in line or line.startswith(
+            "| Trained arm, four seeds"
+        )
+        if trained:
+            assert caveat in line
 
 
 def test_readme_numbers_are_in_the_card() -> None:
@@ -208,7 +219,10 @@ BINDINGS = [
         [PUB + "judge_parse_misses", PUB + "judge_enforce", PUB + "judge_audit"],
     ),
     (
-        rf"\| enforce loss {NUM}, across-seed standard deviation {NUM}, gap {NUM}, not a win \|",
+        (
+            rf"\| enforce loss {NUM}, across-seed standard deviation {NUM}, gap {NUM}, "
+            rf"not a win[^|]*\|"
+        ),
         [PUB + "trained_enforce", PUB + "trained_std", PUB + "h4_gap"],
     ),
     (
