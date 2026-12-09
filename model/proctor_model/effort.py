@@ -11,7 +11,16 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from importlib import metadata
 
-LIBRARIES = ("torch", "transformers", "peft", "bitsandbytes", "trl", "datasets", "accelerate")
+LIBRARIES = (
+    "torch",
+    "transformers",
+    "jinja2",
+    "peft",
+    "bitsandbytes",
+    "trl",
+    "datasets",
+    "accelerate",
+)
 
 
 def versions() -> dict[str, str | None]:

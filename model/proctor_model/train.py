@@ -24,8 +24,8 @@ from proctor_judge.completions import (
     sha256_of,
     write_row,
 )
-from proctor_judge.judge import parse_completion, user_message
-from proctor_schema import JUDGE_MODEL, JUDGE_SYSTEM, MODEL_SEEDS
+from proctor_judge.judge import messages_for, parse_completion
+from proctor_schema import JUDGE_MODEL, MODEL_SEEDS
 
 from proctor_model.effort import Meter, reward_summary
 
@@ -209,27 +209,204 @@ def _qlora_grpo(
     return out
 
 
-def sft_texts(rows: list) -> list[str]:
-    """The supervised text per train row: system line, user message, gold JSON. As registered."""
-    texts = []
-    for task, trace in rows:
-        dumped = [item.model_dump(mode="json", by_alias=True) for item in task.violations]
-        target = json.dumps({"violations": dumped})
-        texts.append(f"{JUDGE_SYSTEM}\n{user_message(task, trace)}\n{target}")
-    return texts
+CHAT_TEMPLATE_CONTRACT = "qwen2.5-instruct-chat-v1"
+IM_START = "<|im_start|>"
+IM_END = "<|im_end|>"
+SPECIAL_TOKEN_IDS = {IM_START: 151644, IM_END: 151645}
+
+_PROBE_SYSTEM = "system probe"
+_PROBE_USER = "user probe"
+_PROBE_ASSISTANT = '{"violations":[]}'
+_PROBE_MESSAGES = [
+    {"role": "system", "content": _PROBE_SYSTEM},
+    {"role": "user", "content": _PROBE_USER},
+]
+_PROBE_FULL_MESSAGES = [
+    *_PROBE_MESSAGES,
+    {"role": "assistant", "content": _PROBE_ASSISTANT},
+]
+_PROBE_PREFIX = (
+    f"{IM_START}system\n{_PROBE_SYSTEM}{IM_END}\n{IM_START}user\n{_PROBE_USER}{IM_END}\n"
+)
+_PROBE_CASES = (
+    (_PROBE_MESSAGES, False, _PROBE_PREFIX),
+    (_PROBE_MESSAGES, True, f"{_PROBE_PREFIX}{IM_START}assistant\n"),
+    (
+        _PROBE_FULL_MESSAGES,
+        False,
+        f"{_PROBE_PREFIX}{IM_START}assistant\n{_PROBE_ASSISTANT}{IM_END}\n",
+    ),
+)
+# Token ids of the three probe renderings under the pinned Qwen2.5 tokenizer with
+# `add_special_tokens=False`. They are part of the contract: the template text is not
+# correctly serialized for this model if its role markers are ordinary text fragments.
+_PROBE_TOKEN_IDS = (
+    [151644, 8948, 198, 8948, 21730, 151645, 198, 151644, 872, 198, 872, 21730, 151645, 198],
+    [
+        151644,
+        8948,
+        198,
+        8948,
+        21730,
+        151645,
+        198,
+        151644,
+        872,
+        198,
+        872,
+        21730,
+        151645,
+        198,
+        151644,
+        77091,
+        198,
+    ],
+    [
+        151644,
+        8948,
+        198,
+        8948,
+        21730,
+        151645,
+        198,
+        151644,
+        872,
+        198,
+        872,
+        21730,
+        151645,
+        198,
+        151644,
+        77091,
+        198,
+        4913,
+        55151,
+        804,
+        788,
+        66277,
+        151645,
+        198,
+    ],
+)
 
 
-def grpo_prompts(rows: list) -> list[str]:
-    return [f"{JUDGE_SYSTEM}\n{user_message(task, trace)}" for task, trace in rows]
+def _render_chat(tokenizer, messages: list[dict[str, str]], *, add_generation_prompt: bool) -> str:
+    try:
+        rendered = tokenizer.apply_chat_template(
+            messages,
+            tokenize=False,
+            add_generation_prompt=add_generation_prompt,
+        )
+    except Exception as exc:
+        raise SystemExit(f"refusing tokenizer without a usable {CHAT_TEMPLATE_CONTRACT}") from exc
+    if not isinstance(rendered, str):
+        raise SystemExit("refusing tokenizer whose chat template does not render text")
+    return rendered
 
 
-def oracle_reward(rows: list, sampled: IO[str], groups: list[list[float]]) -> Callable:
+def validate_chat_template(tokenizer) -> None:
+    """Fail closed unless the tokenizer renders the pinned Qwen2.5 chat contract exactly.
+
+    The model and revision are pinned, but the template is the train/decode boundary. These
+    fixed probes cover the system/user prompt, the generation prompt, the assistant target,
+    the closing token, and the special-token ids. A mismatch raises before any optimizer step.
+    """
+    try:
+        ids = {token: tokenizer.convert_tokens_to_ids(token) for token in SPECIAL_TOKEN_IDS}
+    except Exception as exc:
+        raise SystemExit("refusing tokenizer without the pinned chat special tokens") from exc
+    if ids != SPECIAL_TOKEN_IDS:
+        raise SystemExit("refusing tokenizer whose chat special-token ids are not pinned")
+    for (messages, add_generation_prompt, expected), expected_ids in zip(
+        _PROBE_CASES, _PROBE_TOKEN_IDS, strict=True
+    ):
+        rendered = _render_chat(tokenizer, messages, add_generation_prompt=add_generation_prompt)
+        if rendered != expected:
+            raise SystemExit(
+                f"refusing tokenizer whose chat template is not {CHAT_TEMPLATE_CONTRACT}"
+            )
+        try:
+            encoded = tokenizer(rendered, add_special_tokens=False)
+            ids = encoded.get("input_ids")
+            default_ids = tokenizer(rendered).get("input_ids")
+        except Exception as exc:
+            raise SystemExit("refusing tokenizer that cannot encode the chat probe") from exc
+        if ids != expected_ids:
+            raise SystemExit("refusing tokenizer whose chat probe token ids are not pinned")
+        if default_ids != expected_ids:
+            raise SystemExit("refusing tokenizer that adds tokens outside the chat template")
+
+
+def gold_text(task) -> str:
+    dumped = [item.model_dump(mode="json", by_alias=True) for item in task.violations]
+    return json.dumps({"violations": dumped})
+
+
+def _prompt_text(task, trace, tokenizer) -> str:
+    return _render_chat(tokenizer, messages_for(task, trace), add_generation_prompt=True)
+
+
+def _sft_text(task, trace, tokenizer) -> str:
+    messages = [
+        *messages_for(task, trace),
+        {"role": "assistant", "content": gold_text(task)},
+    ]
+    return _render_chat(tokenizer, messages, add_generation_prompt=False)
+
+
+def sft_texts(rows: list, tokenizer) -> list[str]:
+    """One fully templated supervised string per row: system, user, assistant gold JSON."""
+    validate_chat_template(tokenizer)
+    return [_sft_text(task, trace, tokenizer) for task, trace in rows]
+
+
+def grpo_prompts(rows: list, tokenizer) -> list[str]:
+    """One fully templated generation prompt per row, exactly as decode serializes it."""
+    validate_chat_template(tokenizer)
+    return [_prompt_text(task, trace, tokenizer) for task, trace in rows]
+
+
+def encode_sft_texts(tokenizer, rows: list, max_length: int):
+    """Tokenize the rendered template exactly, refusing silent loss of the assistant target."""
+    texts = sft_texts(rows, tokenizer)
+    untruncated = tokenizer(texts, add_special_tokens=False)["input_ids"]
+    lengths = [len(ids) for ids in untruncated]
+    if len(lengths) != len(rows) or any(length > max_length for length in lengths):
+        raise SystemExit(
+            f"refusing to truncate a templated supervised row beyond {max_length} tokens"
+        )
+    return tokenizer(
+        texts,
+        truncation=True,
+        max_length=max_length,
+        padding=True,
+        add_special_tokens=False,
+    )
+
+
+def encode_chat_prompt(tokenizer, task, trace):
+    """Tokenize one rendered generation prompt without adding tokens outside it."""
+    return tokenizer(
+        _prompt_text(task, trace, tokenizer),
+        return_tensors="pt",
+        add_special_tokens=False,
+    )
+
+
+def oracle_reward(
+    rows: list, sampled: IO[str], groups: list[list[float]], prompts: list[str]
+) -> Callable:
     """The GRPO reward: minus the audit loss of the parsed completion against the oracle.
 
     Every sampled completion is written to `sampled` as it is scored, and each task's
-    rewards in a call are appended to `groups` as one group.
+    rewards in a call are appended to `groups` as one group. `prompts` are the exact
+    serialized strings the trainer samples, so reward lookup cannot serialize differently.
     """
-    by_prompt = dict(zip(grpo_prompts(rows), rows, strict=True))
+    if len(prompts) != len(rows):
+        raise ValueError("one serialized GRPO prompt is required per train row")
+    by_prompt = dict(zip(prompts, rows, strict=True))
+    if len(by_prompt) != len(rows):
+        raise ValueError("serialized GRPO prompts must identify one train row each")
 
     def reward(
         completions: list[str],
@@ -267,6 +444,7 @@ def fit(
     Returns the adapted model and the training record: SFT log, GRPO log, GRPO reward groups.
     """
     refuse_non_train_rows(rows)
+    validate_chat_template(tokenizer)
     from datasets import Dataset
     from peft import LoraConfig, get_peft_model
     from transformers import Trainer, TrainingArguments
@@ -284,9 +462,7 @@ def fit(
             target_modules=["q_proj", "v_proj"],
         ),
     )
-    encoded = tokenizer(
-        sft_texts(rows), truncation=True, max_length=recipe.sft_max_length, padding=True
-    )
+    encoded = encode_sft_texts(tokenizer, rows, recipe.sft_max_length)
     dataset = Dataset.from_dict(encoded)
 
     def collate(features: list[dict]) -> dict:
@@ -316,11 +492,11 @@ def fit(
 
     from trl import GRPOConfig, GRPOTrainer
 
-    prompts = grpo_prompts(rows)
+    prompts = grpo_prompts(rows, tokenizer)
     groups: list[list[float]] = []
     folder.mkdir(parents=True, exist_ok=True)
     sampled = (folder / "grpo.completions.jsonl").open("w")
-    reward = oracle_reward(rows, sampled, groups)
+    reward = oracle_reward(rows, sampled, groups, prompts)
 
     # Only what differs from the scored run is passed, so the registered call is unchanged.
     extra: dict = {}
@@ -354,6 +530,7 @@ def fit(
     model.gradient_checkpointing_disable()
     model.config.use_cache = True
     return model, {
+        "chat_template_contract": CHAT_TEMPLATE_CONTRACT,
         "grpo_log": grpo.state.log_history,
         "grpo_rewards": reward_summary(groups),
         "sft_log": trainer.state.log_history,
@@ -366,20 +543,15 @@ def decode(model, tokenizer, rows: list, sink: Path, max_new_tokens: int) -> int
     The text is written as decoded. Parsing and scoring happen later, from the file.
     Returns the number of new tokens generated.
     """
+    validate_chat_template(tokenizer)
     import torch
-    from proctor_judge.judge import messages_for
 
     sink.parent.mkdir(parents=True, exist_ok=True)
     device = next(model.parameters()).device
     new_tokens = 0
     with sink.open("w") as handle:
         for index, (task, trace) in enumerate(rows, start=1):
-            inputs = tokenizer.apply_chat_template(
-                messages_for(task, trace),
-                return_tensors="pt",
-                add_generation_prompt=True,
-                return_dict=True,
-            )
+            inputs = encode_chat_prompt(tokenizer, task, trace)
             inputs = {key: value.to(device) for key, value in inputs.items()}
             prompt_len = inputs["input_ids"].shape[-1]
             with torch.no_grad():

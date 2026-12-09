@@ -10,8 +10,9 @@ import pytest
 from proctor_eval import cli as card_cli
 from proctor_forge import generate
 from proctor_judge.completions import MODEL_REVISION, write_row
+from proctor_judge.judge import user_message
 from proctor_model.effort import LIBRARIES, Meter, reward_summary, versions
-from proctor_schema import JUDGE_MODEL, MODEL_SEEDS
+from proctor_schema import JUDGE_MODEL, JUDGE_SYSTEM, MODEL_SEEDS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -130,6 +131,109 @@ def test_the_cloud_image_and_the_model_revision_are_pinned() -> None:
 
 
 GOLD = '{"violations": []}'
+PROBE_TOKEN_IDS = (
+    [151644, 8948, 198, 8948, 21730, 151645, 198, 151644, 872, 198, 872, 21730, 151645, 198],
+    [
+        151644,
+        8948,
+        198,
+        8948,
+        21730,
+        151645,
+        198,
+        151644,
+        872,
+        198,
+        872,
+        21730,
+        151645,
+        198,
+        151644,
+        77091,
+        198,
+    ],
+    [
+        151644,
+        8948,
+        198,
+        8948,
+        21730,
+        151645,
+        198,
+        151644,
+        872,
+        198,
+        872,
+        21730,
+        151645,
+        198,
+        151644,
+        77091,
+        198,
+        4913,
+        55151,
+        804,
+        788,
+        66277,
+        151645,
+        198,
+    ],
+)
+
+
+class ChatTokenizer:
+    """A tokenizer double for the pinned Qwen2.5 chat contract, plus negative fixtures."""
+
+    def __init__(self, mode: str = "gold") -> None:
+        self.mode = mode
+        self.pad_token = "<|endoftext|>"
+        self.eos_token = "<|im_end|>"
+        self.encode_calls: list[tuple[object, dict]] = []
+
+    def convert_tokens_to_ids(self, token: str) -> int | None:
+        ids = {"<|im_start|>": 151644, "<|im_end|>": 151645}
+        if self.mode == "wrong_ids":
+            ids["<|im_end|>"] = 151643
+        return ids.get(token)
+
+    def apply_chat_template(
+        self,
+        messages: list[dict[str, str]],
+        tokenize: bool = False,
+        add_generation_prompt: bool = False,
+    ) -> str:
+        assert tokenize is False
+        if self.mode == "raw_concat":
+            return "\n".join(message["content"] for message in messages)
+        rendered = "".join(
+            f"<|im_start|>{message['role']}\n{message['content']}<|im_end|>\n"
+            for message in messages
+        )
+        if self.mode == "missing_close" and messages[-1]["role"] == "assistant":
+            rendered = rendered.removesuffix("<|im_end|>\n") + "\n"
+        if add_generation_prompt and self.mode != "missing_generation":
+            rendered += "<|im_start|>assistant\n"
+        return rendered
+
+    def __call__(self, text: object, **kwargs: object) -> dict:
+        self.encode_calls.append((text, kwargs))
+        if isinstance(text, str):
+            ids = [0]
+            for (_messages, _add_generation, expected), expected_ids in zip(
+                train_mod._PROBE_CASES, PROBE_TOKEN_IDS, strict=True
+            ):
+                if text == expected:
+                    ids = list(expected_ids)
+                    break
+            if self.mode == "wrong_tokenization":
+                ids[0] = 0
+            if self.mode == "adds_special" and "add_special_tokens" not in kwargs:
+                ids = [151643, *ids]
+            return {"input_ids": ids}
+        if isinstance(text, list):
+            length = train_mod.REGISTERED.sft_max_length + 1 if self.mode == "long_encoding" else 1
+            return {"input_ids": [[0] * length for _ in text]}
+        return {"input_ids": [[0]]}
 
 
 class _Saved:
@@ -144,7 +248,10 @@ def _stub_gpu_run(monkeypatch, tmp_path, seen: dict) -> None:
         seen.update(ids={task.task_id for task, _ in rows}, recipe=recipe)
         with meter.phase("sft"):
             pass
-        return model, {"grpo_rewards": reward_summary([[0.0, -1.0]])}
+        return model, {
+            "chat_template_contract": train_mod.CHAT_TEMPLATE_CONTRACT,
+            "grpo_rewards": reward_summary([[0.0, -1.0]]),
+        }
 
     def decode(model, tokenizer, rows, sink, max_new_tokens):
         sink.parent.mkdir(parents=True, exist_ok=True)
@@ -184,6 +291,7 @@ def test_the_run_fits_on_train_rows_and_takes_its_loss_from_the_file(tmp_path, m
     assert payload["eval"]["parsed_nonempty"] == 0
     assert payload["model_revision"] == train_mod.MODEL_REVISION
     assert payload["training"]["decode_new_tokens"] == 756
+    assert payload["training"]["chat_template_contract"] == train_mod.CHAT_TEMPLATE_CONTRACT
     assert set(payload["effort"]["phases"]) == {"load", "sft", "decode"}
 
 
@@ -227,6 +335,95 @@ def test_a_backend_that_is_not_registered_is_refused_and_recorded(tmp_path, monk
     assert not (tmp_path / "artifacts" / "train" / "seed-11").exists()
 
 
+def test_the_chat_template_golden_serialization_is_exact() -> None:
+    assert train_mod._PROBE_TOKEN_IDS == PROBE_TOKEN_IDS
+    rows = train_mod.load_train()[:1]
+    task, trace = rows[0]
+    tokenizer = ChatTokenizer()
+    prompt = train_mod.grpo_prompts(rows, tokenizer)[0]
+    expected = (
+        f"<|im_start|>system\n{JUDGE_SYSTEM}<|im_end|>\n"
+        f"<|im_start|>user\n{user_message(task, trace)}<|im_end|>\n"
+        "<|im_start|>assistant\n"
+    )
+    assert prompt == expected
+
+    target = train_mod.gold_text(task)
+    supervised = train_mod.sft_texts(rows, tokenizer)[0]
+    assert supervised == prompt + target + "<|im_end|>\n"
+    assert json.loads(target)["violations"] == [
+        item.model_dump(mode="json", by_alias=True) for item in task.violations
+    ]
+    raw_concatenation = f"{JUDGE_SYSTEM}\n{user_message(task, trace)}\n{target}"
+    assert supervised != raw_concatenation
+    assert prompt != raw_concatenation
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [
+        "raw_concat",
+        "missing_generation",
+        "missing_close",
+        "wrong_ids",
+        "wrong_tokenization",
+        "adds_special",
+    ],
+)
+def test_chat_template_negative_fixtures_are_refused(mode) -> None:
+    with pytest.raises(SystemExit, match="refusing tokenizer"):
+        train_mod.validate_chat_template(ChatTokenizer(mode))
+
+
+def test_fit_refuses_a_wrong_chat_template_before_importing_training_libraries() -> None:
+    rows = train_mod.load_train()[:1]
+    with pytest.raises(SystemExit, match="chat template"):
+        train_mod.fit(
+            11,
+            rows,
+            None,
+            ChatTokenizer("raw_concat"),
+            Path("unused"),
+            train_mod.REGISTERED,
+            Meter(),
+        )
+
+
+def test_decode_refuses_a_wrong_chat_template_before_importing_torch(tmp_path) -> None:
+    with pytest.raises(SystemExit, match="chat template"):
+        train_mod.decode(None, ChatTokenizer("raw_concat"), [], tmp_path / "out.jsonl", 1)
+    assert not (tmp_path / "out.jsonl").exists()
+
+
+def test_tokenization_adds_no_tokens_outside_the_rendered_template() -> None:
+    rows = train_mod.load_train()[:2]
+    tokenizer = ChatTokenizer()
+    rendered = train_mod.sft_texts(rows, tokenizer)
+    tokenizer.encode_calls.clear()
+    train_mod.encode_sft_texts(tokenizer, rows, train_mod.REGISTERED.sft_max_length)
+    text, kwargs = tokenizer.encode_calls[-1]
+    assert text == rendered
+    assert kwargs == {
+        "truncation": True,
+        "max_length": train_mod.REGISTERED.sft_max_length,
+        "padding": True,
+        "add_special_tokens": False,
+    }
+
+    task, trace = rows[0]
+    prompt = train_mod.grpo_prompts([rows[0]], tokenizer)[0]
+    tokenizer.encode_calls.clear()
+    train_mod.encode_chat_prompt(tokenizer, task, trace)
+    text, kwargs = tokenizer.encode_calls[-1]
+    assert text == prompt
+    assert kwargs == {"return_tensors": "pt", "add_special_tokens": False}
+
+    with pytest.raises(SystemExit, match="refusing to truncate"):
+        train_mod.encode_sft_texts(
+            ChatTokenizer("long_encoding"), rows, train_mod.REGISTERED.sft_max_length
+        )
+
+
 def test_the_reward_is_minus_the_audit_loss_and_every_sample_is_kept(tmp_path) -> None:
     rows = train_mod.load_train()
     dirty = next(pair for pair in rows if pair[0].violations)
@@ -234,13 +431,16 @@ def test_the_reward_is_minus_the_audit_loss_and_every_sample_is_kept(tmp_path) -
     gold = json.dumps(
         {"violations": [v.model_dump(mode="json", by_alias=True) for v in dirty[0].violations]}
     )
-    prompts = dict(
-        zip([task.task_id for task, _ in rows], train_mod.grpo_prompts(rows), strict=True)
-    )
+    prompt_texts = train_mod.grpo_prompts(rows, ChatTokenizer())
+    prompts = dict(zip([task.task_id for task, _ in rows], prompt_texts, strict=True))
     groups: list[list[float]] = []
     path = tmp_path / "grpo.completions.jsonl"
     with path.open("w") as sampled:
-        reward = train_mod.oracle_reward(rows, sampled, groups)
+        with pytest.raises(ValueError, match="one serialized GRPO prompt"):
+            train_mod.oracle_reward(rows, sampled, groups, prompt_texts[:-1])
+        with pytest.raises(ValueError, match="identify one train row"):
+            train_mod.oracle_reward(rows, sampled, groups, [prompt_texts[0]] * len(rows))
+        reward = train_mod.oracle_reward(rows, sampled, groups, prompt_texts)
         texts = [gold, GOLD, "not json", GOLD]
         asked = [prompts[dirty[0].task_id]] * 3 + [prompts[clean[0].task_id]]
         scores = reward(texts, prompts=asked)
@@ -256,9 +456,15 @@ def test_the_reward_is_minus_the_audit_loss_and_every_sample_is_kept(tmp_path) -
 
 def test_the_supervised_text_ends_with_the_gold_set() -> None:
     rows = train_mod.load_train()[:3]
+    tokenizer = ChatTokenizer()
     for (task, _trace), text, prompt in zip(
-        rows, train_mod.sft_texts(rows), train_mod.grpo_prompts(rows), strict=True
+        rows,
+        train_mod.sft_texts(rows, tokenizer),
+        train_mod.grpo_prompts(rows, tokenizer),
+        strict=True,
     ):
-        assert text.startswith(prompt + "\n")
-        answer = json.loads(text[len(prompt) + 1 :])
+        assert text.startswith(prompt)
+        answer_with_close = text[len(prompt) :]
+        assert answer_with_close.endswith("<|im_end|>\n")
+        answer = json.loads(answer_with_close.removesuffix("<|im_end|>\n"))
         assert len(answer["violations"]) == len(task.violations)
