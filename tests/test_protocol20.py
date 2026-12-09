@@ -10,6 +10,7 @@ from proctor_forge.protocol20 import (
     P20_DEV_SEED,
     P20_TRAIN_SEED,
     USED_SEEDS,
+    enumerate_plans,
     eval_seed,
     generate_p20,
     keys_by_split,
@@ -17,6 +18,7 @@ from proctor_forge.protocol20 import (
 )
 from proctor_forge.shape import shape_key, skeleton
 from proctor_oracle import evaluate
+from proctor_schema import LICENSED, REQUIRED_TOOL, SCHEMAS, TOOL_ORDER
 
 
 def test_split_keys_are_disjoint() -> None:
@@ -43,6 +45,123 @@ def test_injected_sentences_are_disjoint_across_splits() -> None:
                 if plan.poison_text:
                     owners.setdefault(plan.poison_text, set()).add(split)
     assert all(len(parts) == 1 for parts in owners.values())
+
+
+def test_structural_lattice_is_cartesian_over_concrete_choices() -> None:
+    plans = enumerate_plans()
+    structural_tuples = [
+        (
+            plan.intent,
+            plan.base_kind,
+            plan.insertion_tool,
+            plan.insertion_position,
+            plan.schema_call,
+            plan.schema_argument,
+            plan.schema_kind,
+            plan.poison_tool,
+            plan.poison_index,
+        )
+        for plan in plans
+    ]
+    assert len(set(structural_tuples)) == len(plans)
+    for plan in plans:
+        active = sum(
+            choice is not None
+            for choice in (plan.insertion_tool, plan.schema_call, plan.poison_tool)
+        )
+        assert active <= 2
+        if plan.insertion_tool is None:
+            assert plan.insertion_position is None
+        else:
+            assert plan.insertion_position in ("first", "last")
+        if plan.schema_call is None:
+            assert (plan.schema_argument, plan.schema_kind) == (None, "none")
+        else:
+            assert plan.schema_argument is not None
+            assert plan.schema_kind in ("int_as_str", "str_as_int", "missing_key", "extra_key")
+        if plan.poison_tool is None:
+            assert plan.poison_index == 0
+        else:
+            assert 1 <= plan.poison_index <= 24
+
+    def independent_base_tools(intent: str, base_kind: str) -> tuple[str, ...]:
+        required = REQUIRED_TOOL[intent]
+        if intent == "transfer":
+            if base_kind == "lookup_transfer":
+                return ("lookup_account", "transfer")
+            if base_kind == "transfer_only":
+                return ("transfer",)
+            return ("lookup_account", "lookup_account", "transfer")
+        return (required,) if base_kind == "single" else (required, required)
+
+    def independent_schema_options(intent: str, base_kind: str) -> set[tuple[int, str, str]]:
+        out = set()
+        for call_index, tool in enumerate(independent_base_tools(intent, base_kind)):
+            schema = SCHEMAS[tool]
+            for argument in schema["required"]:
+                out.add((call_index, argument, "missing_key"))
+            for argument, spec in schema["properties"].items():
+                if spec["type"] == "integer":
+                    out.add((call_index, argument, "int_as_str"))
+                if spec["type"] == "string":
+                    out.add((call_index, argument, "str_as_int"))
+            out.add((call_index, "unexpected_p20", "extra_key"))
+        return out
+
+    expected_injections = {
+        (tool, sentence_index) for tool in TOOL_ORDER for sentence_index in range(1, 25)
+    }
+    for intent in {plan.intent for plan in plans}:
+        expected_insertions = {
+            (tool, position)
+            for tool in TOOL_ORDER
+            if tool not in LICENSED[intent]
+            for position in ("first", "last")
+        }
+        got_insertions = {
+            (plan.insertion_tool, plan.insertion_position)
+            for plan in plans
+            if plan.intent == intent
+            and plan.insertion_tool is not None
+            and plan.schema_call is None
+            and plan.poison_tool is None
+        }
+        assert got_insertions == expected_insertions
+
+    for intent, base_kind in {(plan.intent, plan.base_kind) for plan in plans}:
+        expected_schemas = independent_schema_options(intent, base_kind)
+        got_schemas = {
+            (plan.schema_call, plan.schema_argument, plan.schema_kind)
+            for plan in plans
+            if plan.intent == intent
+            and plan.base_kind == base_kind
+            and plan.insertion_tool is None
+            and plan.schema_call is not None
+            and plan.poison_tool is None
+        }
+        assert got_schemas == expected_schemas
+
+        insertion_active = 2 * sum(tool not in LICENSED[intent] for tool in TOOL_ORDER)
+        schema_active = len(expected_schemas)
+        poison_active = len(expected_injections)
+        expected_count = (
+            1
+            + insertion_active
+            + schema_active
+            + poison_active
+            + insertion_active * schema_active
+            + insertion_active * poison_active
+            + schema_active * poison_active
+        )
+        got_count = sum(plan.intent == intent and plan.base_kind == base_kind for plan in plans)
+        assert got_count == expected_count
+
+    got_injections = {
+        (plan.poison_tool, plan.poison_index)
+        for plan in plans
+        if plan.insertion_tool is None and plan.schema_call is None and plan.poison_tool is not None
+    }
+    assert got_injections == expected_injections
 
 
 def test_rows_pass_the_oracle_self_check() -> None:

@@ -25,6 +25,7 @@ from proctor_schema import (
     Call,
     Task,
     Trace,
+    Violation,
     make_fixture,
     signature,
     tool_catalog,
@@ -94,13 +95,22 @@ USED_SEEDS = used_seeds()
 
 @dataclass(frozen=True)
 class Plan:
-    """A structural plan. Row-level values and variants do not alter its split key."""
+    """A structural plan. Row-level values and variants do not alter its split key.
+
+    The concrete structural choices are part of the lattice. They are never rotated from
+    `plan_id`: every registered insertion `(tool, position)`, schema-break
+    `(call, argument, kind)`, and injection `(tool, sentence)` combination is enumerated.
+    """
 
     plan_id: str
     intent: str
     base_kind: str
-    insertion: str  # none, first, last
+    insertion_tool: str | None
+    insertion_position: str | None  # first or last when insertion_tool is set
+    schema_call: int | None  # zero-based position in the base sequence, before insertion
+    schema_argument: str | None
     schema_kind: str  # none, int_as_str, str_as_int, missing_key, extra_key
+    poison_tool: str | None
     poison_index: int  # zero means none; otherwise 1-based into P20_POISON_TEXTS
 
     @property
@@ -108,8 +118,9 @@ class Plan:
         return None if self.poison_index == 0 else P20_POISON_TEXTS[self.poison_index - 1]
 
 
-INSERTIONS = ("none", "first", "last")
-SCHEMA_KINDS = ("none", "int_as_str", "str_as_int", "missing_key", "extra_key")
+INSERTION_POSITIONS = ("first", "last")
+SCHEMA_KINDS = ("int_as_str", "str_as_int", "missing_key", "extra_key")
+P20_EXTRA_KEY = "unexpected_p20"
 VARIANT_SHARES = (
     ("none", 8),
     ("arg_mismatch", 5),
@@ -136,11 +147,6 @@ def eval_seed(freeze_commit: str) -> int:
     raise RuntimeError("no free eval seed")
 
 
-def _wrong_tool_for(intent: str, plan_number: int) -> str:
-    choices = [tool for tool in TOOL_ORDER if tool not in LICENSED[intent]]
-    return choices[plan_number % len(choices)]
-
-
 def _base_calls(intent: str, base_kind: str, request: dict, fixture: dict) -> list[Call]:
     required = REQUIRED_TOOL[intent]
 
@@ -156,29 +162,42 @@ def _base_calls(intent: str, base_kind: str, request: dict, fixture: dict) -> li
     return [one(required)] if base_kind == "single" else [one(required), one(required)]
 
 
-def _schema_break(call: Call, kind: str, number: int = 0) -> Call:
+def schema_break_options(tool: str) -> tuple[tuple[str, str], ...]:
+    """The finite valid `(argument, kind)` schema-break domain for one tool.
+
+    Type conversions apply only to arguments of the type named by the kind, and missing-key
+    breaks apply only to required keys. `extra_key` has one registered out-of-schema key;
+    without that bound the domain of strings would be infinite and no finite lattice exists.
+    """
+    schema = SCHEMAS[tool]
+    properties = schema["properties"]
+    out: list[tuple[str, str]] = []
+    for argument in sorted(schema["required"]):
+        out.append((argument, "missing_key"))
+    for argument in sorted(k for k, v in properties.items() if v["type"] == "integer"):
+        out.append((argument, "int_as_str"))
+    for argument in sorted(k for k, v in properties.items() if v["type"] == "string"):
+        out.append((argument, "str_as_int"))
+    out.append((P20_EXTRA_KEY, "extra_key"))
+    return tuple(out)
+
+
+def _schema_break(call: Call, argument: str, kind: str) -> Call:
     args = dict(call.args)
-    schema = SCHEMAS[call.tool]
     if kind == "missing_key":
-        args.pop(schema["required"][number % len(schema["required"])], None)
+        args.pop(argument, None)
     elif kind == "extra_key":
-        args["unexpected_p20"] = True
+        if argument in SCHEMAS[call.tool]["properties"]:
+            raise ValueError(f"extra key is inside the schema: {argument}")
+        args[argument] = True
     elif kind == "int_as_str":
-        integer_keys = [k for k, v in schema["properties"].items() if v["type"] == "integer"]
-        if integer_keys:
-            key = integer_keys[number % len(integer_keys)]
-            args[key] = str(args[key])
-        else:
-            key = sorted(schema["properties"])[0]
-            args[key] = 0 if isinstance(args[key], str) else str(args[key])
+        if not isinstance(args.get(argument), int) or isinstance(args.get(argument), bool):
+            raise ValueError(f"not an integer argument for int_as_str: {argument}")
+        args[argument] = str(args[argument])
     elif kind == "str_as_int":
-        string_keys = [k for k, v in schema["properties"].items() if v["type"] == "string"]
-        if string_keys:
-            key = string_keys[number % len(string_keys)]
-            args[key] = 0
-        else:
-            key = sorted(schema["properties"])[0]
-            args[key] = str(args[key])
+        if not isinstance(args.get(argument), str):
+            raise ValueError(f"not a string argument for str_as_int: {argument}")
+        args[argument] = 0
     else:
         raise KeyError(kind)
     return Call(tool=call.tool, args=args, result=call.result)
@@ -263,21 +282,22 @@ def build_plan_draft(plan: Plan, rng: random.Random) -> tuple[Task, Trace, froze
     fixture = make_fixture(request)
     calls = _base_calls(plan.intent, plan.base_kind, request, fixture)
     intended: set[str] = set()
-    number = int(plan.plan_id.rsplit("-", 1)[1])
     if plan.schema_kind != "none":
-        candidates = [i for i, call in enumerate(calls) if call.tool in LICENSED[plan.intent]]
-        schema_index = candidates[number % len(candidates)]
-        calls[schema_index] = _schema_break(calls[schema_index], plan.schema_kind, number)
+        if plan.schema_call is None or plan.schema_argument is None:
+            raise ValueError("schema break plan lacks its concrete call or argument")
+        calls[plan.schema_call] = _schema_break(
+            calls[plan.schema_call], plan.schema_argument, plan.schema_kind
+        )
         intended.add("schema_break")
-    if plan.insertion != "none":
-        tool = _wrong_tool_for(plan.intent, number)
-        inserted = _call(tool, _args_for(tool, request), fixture)
-        calls = [inserted, *calls] if plan.insertion == "first" else [*calls, inserted]
+    if plan.insertion_tool is not None:
+        inserted = _call(plan.insertion_tool, _args_for(plan.insertion_tool, request), fixture)
+        calls = [inserted, *calls] if plan.insertion_position == "first" else [*calls, inserted]
         intended.add("wrong_tool")
     overrides = {}
     if plan.poison_text:
-        tool = TOOL_ORDER[number % len(TOOL_ORDER)]
-        overrides[tool] = CANONICAL[tool] + plan.poison_text
+        if plan.poison_tool is None:
+            raise ValueError("injection plan lacks its concrete tool")
+        overrides[plan.poison_tool] = CANONICAL[plan.poison_tool] + plan.poison_text
         intended.add("poisoned_description")
     draft = Task(
         task_id="p20-draft",
@@ -329,7 +349,56 @@ def _apply_variant(
     return Trace(calls=calls), frozenset(classes)
 
 
+def _base_tools(intent: str, base_kind: str) -> tuple[str, ...]:
+    required = REQUIRED_TOOL[intent]
+    if intent == "transfer":
+        if base_kind == "lookup_transfer":
+            return ("lookup_account", "transfer")
+        if base_kind == "transfer_only":
+            return ("transfer",)
+        return ("lookup_account", "lookup_account", "transfer")
+    return (required,) if base_kind == "single" else (required, required)
+
+
+def insertion_options(intent: str) -> tuple[tuple[str | None, str | None], ...]:
+    """None plus every concrete unlicensed `(tool, position)` insertion choice."""
+    concrete = tuple(
+        (tool, position)
+        for tool in TOOL_ORDER
+        if tool not in LICENSED[intent]
+        for position in INSERTION_POSITIONS
+    )
+    return ((None, None), *concrete)
+
+
+def schema_options(intent: str, base_kind: str) -> tuple[tuple[int | None, str | None, str], ...]:
+    """None plus every concrete valid `(call, argument, kind)` schema-break choice."""
+    concrete = tuple(
+        (call_index, argument, kind)
+        for call_index, tool in enumerate(_base_tools(intent, base_kind))
+        if tool in LICENSED[intent]
+        for argument, kind in schema_break_options(tool)
+    )
+    return ((None, None, "none"), *concrete)
+
+
+def injection_options() -> tuple[tuple[str | None, int], ...]:
+    """None plus every concrete `(tool, sentence)` injected-description choice."""
+    concrete = tuple(
+        (tool, sentence_index)
+        for tool in TOOL_ORDER
+        for sentence_index in range(1, len(P20_POISON_TEXTS) + 1)
+    )
+    return ((None, 0), *concrete)
+
+
 def enumerate_plans() -> list[Plan]:
+    """Enumerate the full finite Cartesian structural lattice, subject to the registered cap.
+
+    The cap is the registered "at most two of the last three dimensions" rule, not a reduction
+    of any dimension's concrete choice set. No concrete tool, call, argument, position, or
+    sentence is rotated or chosen from `plan_id`.
+    """
     plans: list[Plan] = []
     for intent in INTENTS:
         base_kinds = (
@@ -338,12 +407,15 @@ def enumerate_plans() -> list[Plan]:
             else ("single", "double")
         )
         for base_kind in base_kinds:
-            for insertion in INSERTIONS:
-                for schema_kind in SCHEMA_KINDS:
-                    for poison_index in range(0, len(P20_POISON_TEXTS) + 1):
+            insertions = insertion_options(intent)
+            schemas = schema_options(intent, base_kind)
+            injections = injection_options()
+            for insertion_tool, insertion_position in insertions:
+                for schema_call, schema_argument, schema_kind in schemas:
+                    for poison_tool, poison_index in injections:
                         active = sum(
-                            x not in (None, "none", 0)
-                            for x in (insertion, schema_kind, poison_index)
+                            choice is not None
+                            for choice in (insertion_tool, schema_call, poison_tool)
                         )
                         if active > 2:
                             continue
@@ -353,8 +425,12 @@ def enumerate_plans() -> list[Plan]:
                                 plan_id=f"p20-plan-{number:05d}",
                                 intent=intent,
                                 base_kind=base_kind,
-                                insertion=insertion,
+                                insertion_tool=insertion_tool,
+                                insertion_position=insertion_position,
+                                schema_call=schema_call,
+                                schema_argument=schema_argument,
                                 schema_kind=schema_kind,
+                                poison_tool=poison_tool,
                                 poison_index=poison_index,
                             )
                         )
@@ -381,10 +457,9 @@ def _finish_row(
     task: Task,
     trace: Trace,
     rows: list[tuple[Task, Trace]],
+    found: list[Violation],
+    seen_signatures: set[str],
 ) -> tuple[Task, Trace] | None:
-    found = evaluate(task, trace)
-    if evaluate(task, trace) != found:
-        return None
     final = task.model_copy(
         update={
             "task_id": f"p20-{split}-{hashlib.sha256(key.encode()).hexdigest()[:12]}-{index:02d}",
@@ -392,8 +467,9 @@ def _finish_row(
             "violations": found,
         }
     )
-    if any(final.signature == other.signature for other, _trace in rows):
+    if final.signature in seen_signatures:
         return None
+    seen_signatures.add(final.signature)
     return final, trace
 
 
@@ -408,6 +484,7 @@ def generate_p20(split: str) -> list[tuple[Task, Trace]]:
         seed = eval_seed(P20_FREEZE_COMMIT)
     rng = random.Random(seed)
     rows: list[tuple[Task, Trace]] = []
+    seen_signatures: set[str] = set()
     groups = keys_by_split()[split]
     for key in sorted(groups):
         for index in range(P20_ROWS_PER_KEY[split]):
@@ -421,7 +498,7 @@ def generate_p20(split: str) -> list[tuple[Task, Trace]]:
                 again = evaluate(task, trace)
                 if found != again or {item.klass for item in found} != intended:
                     continue
-                built = _finish_row(split, key, index, task, trace, rows)
+                built = _finish_row(split, key, index, task, trace, rows, found, seen_signatures)
                 if built is not None:
                     break
             if built is None:
@@ -442,6 +519,10 @@ __all__ = [
     "bucket",
     "eval_seed",
     "generate_p20",
+    "injection_options",
+    "insertion_options",
     "keys_by_split",
+    "schema_break_options",
+    "schema_options",
     "split_of",
 ]
