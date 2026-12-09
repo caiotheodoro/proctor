@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import sys
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import IO
 
@@ -30,7 +30,7 @@ from proctor_schema import JUDGE_MODEL, MODEL_SEEDS
 from proctor_model.effort import Meter, reward_summary
 
 ROOT = Path(__file__).resolve().parents[2]
-EVAL_SPLITS = ("dev", "test")
+EVAL_SPLITS = ("dev", "test", "eval")
 
 
 @dataclass(frozen=True)
@@ -53,18 +53,28 @@ class Recipe:
 
 
 REGISTERED = Recipe()
+P20_RECIPE = replace(REGISTERED, sft_steps=20)
+P20_RECIPE_LADDER = (P20_RECIPE, replace(REGISTERED, sft_steps=200))
 
 
-def refuse_non_train_rows(rows: list) -> None:
+def refuse_non_train_rows(rows: list, population: str = "1.0") -> None:
     """The assertion the protocol names. It runs in `fit`, before the first optimizer step."""
+    prefix = "p20-train-" if population == "2.0" else "train-"
     for task, _ in rows:
-        if not task.task_id.startswith("train-"):
+        if not task.task_id.startswith(prefix):
             raise SystemExit(f"seed 999 is untouched: {task.task_id} is not a train row")
 
 
-def load_train() -> list:
-    rows = generate("train")
-    refuse_non_train_rows(rows)
+def load_train(population: str = "1.0") -> list:
+    if population == "2.0":
+        from proctor_forge.protocol20 import generate_p20
+
+        rows = generate_p20("train")
+    elif population == "1.0":
+        rows = generate("train")
+    else:
+        raise SystemExit(f"training population is 1.0 or 2.0, not {population}")
+    refuse_non_train_rows(rows, population)
     return rows
 
 
@@ -81,12 +91,14 @@ def cuda_available() -> bool:
     return bool(torch.cuda.is_available())
 
 
-def manifest_for(seed: int, backend: str, rows: int) -> dict:
+def manifest_for(seed: int, backend: str, rows: int, population: str = "1.0") -> dict:
     return {
         "backend": backend,
         "data_seed_excluded": 999,
         "model": JUDGE_MODEL,
         "model_seed": seed,
+        "population": population,
+        "splits_excluded": ["eval"] if population == "2.0" else ["test"],
         "result": None,
         "rows": rows,
         "split": "train",
@@ -105,14 +117,18 @@ def train(
     backend: str,
     on_adapter: Callable[[Path], None] | None = None,
     eval_split: str = "test",
+    population: str = "1.0",
 ) -> dict:
     if seed not in MODEL_SEEDS:
         raise SystemExit(f"refusing model seed {seed}; allowed seeds are {MODEL_SEEDS}")
-    if eval_split not in EVAL_SPLITS:
-        raise SystemExit(f"decode split is one of {EVAL_SPLITS}, not {eval_split}")
+    allowed = ("dev", "eval") if population == "2.0" else ("dev", "test")
+    if eval_split not in allowed:
+        raise SystemExit(
+            f"decode split for population {population} is one of {allowed}, not {eval_split}"
+        )
     refuse_foreign("train")
-    rows = load_train()
-    payload = manifest_for(seed, backend, len(rows))
+    rows = load_train(population)
+    payload = manifest_for(seed, backend, len(rows), population)
     if backend == "loop-check":
         write_manifest(seed, payload)
         return payload
@@ -120,7 +136,7 @@ def train(
         raise SystemExit(f"unknown backend {backend}; a substitute is not a result")
     if not cuda_available():
         raise SystemExit("refusing to train without CUDA; the laptop is not a training device")
-    payload.update(_qlora_grpo(seed, rows, on_adapter, eval_split))
+    payload.update(_qlora_grpo(seed, rows, on_adapter, eval_split, population))
     payload["backend"] = "qlora-grpo"
     write_manifest(seed, payload)
     return payload
@@ -179,6 +195,7 @@ def _qlora_grpo(
     rows: list,
     on_adapter: Callable[[Path], None] | None = None,
     eval_split: str = "test",
+    population: str = "1.0",
 ) -> dict:
     """4-bit QLoRA supervised pass, then GRPO, then one greedy completion per eval task.
 
@@ -189,21 +206,30 @@ def _qlora_grpo(
     meter = Meter()
     with meter.phase("load"):
         model, tokenizer = load_4bit()
-    model, training = fit(seed, rows, model, tokenizer, folder, REGISTERED, meter)
+    recipe = P20_RECIPE if population == "2.0" else REGISTERED
+    model, training = fit(seed, rows, model, tokenizer, folder, recipe, meter, mask_prompt=True)
     adapter_path = _save_adapter(model, tokenizer, folder)
     if on_adapter is not None:
         on_adapter(adapter_path)
-    eval_rows = generate(eval_split)
+    if population == "2.0":
+        from proctor_forge.protocol20 import generate_p20
+
+        eval_rows = generate_p20(eval_split)
+    else:
+        eval_rows = generate(eval_split)
     sink = folder / f"{eval_split}.completions.jsonl"
     with meter.phase("decode"):
         training["decode_new_tokens"] = decode(
-            model, tokenizer, eval_rows, sink, REGISTERED.decode_max_new_tokens
+            model, tokenizer, eval_rows, sink, recipe.decode_max_new_tokens
         )
     out = scored_manifest(eval_rows, sink, eval_split)
+    if population == "2.0":
+        out["task_ids"] = [task.task_id for task, _trace in eval_rows]
     out.update(
         effort=meter.report(),
         model_revision=MODEL_REVISION,
-        recipe=asdict(REGISTERED),
+        chat_template_contract=CHAT_TEMPLATE_CONTRACT,
+        recipe=asdict(recipe),
         training=training,
     )
     return out
@@ -384,8 +410,8 @@ def masked_sft_labels(input_ids: list[int], prompt_ids: list[int]) -> list[int]:
     return [LABEL_IGNORE_INDEX] * len(prompt_ids) + input_ids[len(prompt_ids) :]
 
 
-def encode_sft_texts(tokenizer, rows: list, max_length: int):
-    """Tokenize rows unpadded and construct completion-only labels.
+def encode_sft_texts(tokenizer, rows: list, max_length: int, mask_prompt: bool = True):
+    """Tokenize rows unpadded and construct labels, completion-only when requested.
 
     Padding is deliberately left to the collator. A row that does not fit, loses its
     assistant target, or does not tokenize with its generation prompt as an exact prefix
@@ -404,7 +430,7 @@ def encode_sft_texts(tokenizer, rows: list, max_length: int):
     return {
         "input_ids": input_ids,
         "labels": [
-            masked_sft_labels(ids, prompt)
+            masked_sft_labels(ids, prompt) if mask_prompt else list(ids)
             for ids, prompt in zip(input_ids, prompt_ids, strict=True)
         ],
     }
@@ -510,13 +536,17 @@ def fit(
     folder: Path,
     recipe: Recipe,
     meter: Meter,
+    mask_prompt: bool = False,
 ) -> tuple:
     """LoRA on `q_proj` and `v_proj`, a supervised pass, then GRPO against the oracle.
 
     Sees `rows` and nothing else, and refuses a row that is not a train row before any step.
     Returns the adapted model and the training record: SFT log, GRPO log, GRPO reward groups.
     """
-    refuse_non_train_rows(rows)
+    inferred = (
+        "2.0" if rows and all(task.task_id.startswith("p20-train-") for task, _ in rows) else "1.0"
+    )
+    refuse_non_train_rows(rows, inferred)
     validate_chat_template(tokenizer)
     from datasets import Dataset
     from peft import LoraConfig, get_peft_model
@@ -535,7 +565,7 @@ def fit(
             target_modules=["q_proj", "v_proj"],
         ),
     )
-    encoded = encode_sft_texts(tokenizer, rows, recipe.sft_max_length)
+    encoded = encode_sft_texts(tokenizer, rows, recipe.sft_max_length, mask_prompt=mask_prompt)
     dataset = Dataset.from_dict(encoded)
 
     def collate(features: list[dict]) -> dict:
@@ -602,6 +632,7 @@ def fit(
     model.config.use_cache = True
     return model, {
         "chat_template_contract": CHAT_TEMPLATE_CONTRACT,
+        "mask_prompt": mask_prompt,
         "grpo_log": grpo.state.log_history,
         "grpo_rewards": reward_summary(groups),
         "sft_log": trainer.state.log_history,

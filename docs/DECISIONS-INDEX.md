@@ -58,3 +58,6 @@ Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 | 52 | 2026-12-09 | 1.0 | Documentation restructure completed offline: protocol details, exact number bindings, trained-loss provenance |  |
 | 53 | 2026-12-09 | 1.0 | Tau successor remains open; audit readiness is scaffolding only |  |
 | 54 | 2026-12-09 | 1.0 | Corrective, post hoc: external-checker runner execution seam | corrective |
+| 55 | 2026-12-09 | 2.0 | Protocol 2.0 pre-freeze spine is an unfrozen implementation seam |  |
+| 56 | 2026-12-09 | 2.0 | Corrective, pre-freeze: protocol 2.0 uses the full finite Cartesian structural lattice | the population-boundary paragraph of the immediately preceding protocol-2.0 spin |
+| 57 | 2026-12-09 | 2.0 | Corrective, pre-freeze: protocol 2.0 external manifests are split-specific | corrective |

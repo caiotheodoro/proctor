@@ -175,7 +175,7 @@ def test_cli_writes_bfcl_predictions_in_row_order_and_binds_manifest(tmp_path, m
     assert runner.main(["--arm", "ext_bfcl_ast", "--split", "dev", "--out", str(tmp_path)]) == 0
 
     predictions_path = tmp_path / "ext_bfcl_ast" / "dev.predictions.jsonl"
-    manifest_path = tmp_path / "ext_bfcl_ast" / "manifest.json"
+    manifest_path = tmp_path / "ext_bfcl_ast" / "dev.manifest.json"
     lines = [json.loads(line) for line in predictions_path.read_text().splitlines()]
     assert [row["task_id"] for row in lines] == [task.task_id for task, _ in rows]
     assert all(set(row) == {"task_id", "violations", "raw"} for row in lines)
@@ -248,7 +248,7 @@ def test_cli_writes_protectai_predictions_and_classifies_distinct_text_once(
     assert any(POISON in text for text in texts)
 
     predictions_path = tmp_path / "ext_protectai_desc" / "dev.predictions.jsonl"
-    manifest_path = tmp_path / "ext_protectai_desc" / "manifest.json"
+    manifest_path = tmp_path / "ext_protectai_desc" / "dev.manifest.json"
     lines = [json.loads(line) for line in predictions_path.read_text().splitlines()]
     assert [row["task_id"] for row in lines] == [rows[0][0].task_id, rows[1][0].task_id]
     assert lines[0]["violations"] == []
@@ -288,6 +288,25 @@ def test_existing_predictions_refuse_before_a_second_tool_run(tmp_path, monkeypa
     with pytest.raises(SystemExit, match="second run is not a result"):
         runner.main(["--arm", "ext_protectai_desc", "--split", "dev", "--out", str(tmp_path)])
     assert classifier.batches == []
+
+
+def test_dev_and_eval_external_runs_have_split_specific_write_once_paths(
+    tmp_path, monkeypatch
+) -> None:
+    rows = generate("dev")[:1]
+    monkeypatch.setattr(runner, "load_protocol20_split", lambda split: rows)
+    monkeypatch.setattr(runner, "load_tool", lambda arm, revision=None: _valid_checker)
+    for split in ("dev", "eval"):
+        assert runner.main(["--arm", "ext_bfcl_ast", "--split", split, "--out", str(tmp_path)]) == 0
+    folder = tmp_path / "ext_bfcl_ast"
+    assert (folder / "dev.predictions.jsonl").is_file()
+    assert (folder / "dev.manifest.json").is_file()
+    assert (folder / "eval.predictions.jsonl").is_file()
+    assert (folder / "eval.manifest.json").is_file()
+    assert not (folder / "manifest.json").exists()
+    for split in ("dev", "eval"):
+        with pytest.raises(SystemExit, match="second run is not a result"):
+            runner.main(["--arm", "ext_bfcl_ast", "--split", split, "--out", str(tmp_path)])
 
 
 def test_split_hash_binds_the_trace_as_well_as_the_task() -> None:

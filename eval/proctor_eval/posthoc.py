@@ -9,7 +9,6 @@ Means are exact: a loss is an integer-valued float, so each mean is `total / n`.
 
 from __future__ import annotations
 
-import json
 import random
 import statistics
 from collections import Counter
@@ -18,12 +17,12 @@ from fractions import Fraction
 from typing import Any
 
 from proctor_forge import generate, generate_seeded
+from proctor_forge.shape import skeleton
 from proctor_schema import (
     BOOTSTRAP_RESAMPLES,
     BOOTSTRAP_SEED,
     CELLS,
     COST_PROFILES,
-    SCHEMAS,
     SPLITS,
     Task,
     Trace,
@@ -51,37 +50,6 @@ def oracle_ceiling(task: Task, trace: Trace) -> list[Violation]:
 
 def cell_of(task: Task) -> str:
     return task.task_id.split("-")[1]
-
-
-def _shape(tool: str, payload: dict[str, Any]) -> tuple:
-    """Keys and value types. A value stays only where the catalog schema declares an enum."""
-    props = SCHEMAS.get(tool, {}).get("properties", {})
-    out = []
-    for key in sorted(payload):
-        value = payload[key]
-        if "enum" in props.get(key, {}) and isinstance(value, str):
-            out.append((key, value))
-        else:
-            out.append((key, type(value).__name__))
-    return tuple(out)
-
-
-def skeleton(task: Task, trace: Trace) -> str:
-    """The structure of a row with every drawn number and free string masked.
-
-    It reads the request intent, the tool descriptions, and for each call the tool name and
-    the shape of its arguments and result. It does not read the gold set, the fixture, or any
-    oracle rule, so two rows that differ only in a drawn value share a skeleton.
-    """
-    payload = {
-        "calls": [
-            [call.tool, _shape(call.tool, call.args), _shape("", call.result)]
-            for call in trace.calls
-        ],
-        "descriptions": [[tool.name, tool.description] for tool in task.tools],
-        "intent": task.request["intent"],
-    }
-    return json.dumps(payload, sort_keys=True)
 
 
 def _label(violations: list[Violation]) -> tuple:

@@ -92,7 +92,9 @@ def test_check_paths_recognizes_packaging_directories() -> None:
 def test_package_prefixes_are_no_longer_planned() -> None:
     exact, prefixes = check_paths.planned()
     assert exact == {
+        "PROTOCOL20_CARD.json",
         "docs/PRE-REGISTRATION-1.7.md",
+        "docs/PRE-REGISTRATION-2.0.md",
         "evidence/external14/audit/human_labels.jsonl",
         "evidence/external15/audit/labels.jsonl",
     }
