@@ -96,7 +96,7 @@ def test_package_prefixes_are_no_longer_planned() -> None:
         "evidence/external14/audit/human_labels.jsonl",
         "evidence/external15/audit/labels.jsonl",
     }
-    assert prefixes == ("artifacts/",)
+    assert prefixes == ("artifacts/", "evidence/protocol20/")
 
 
 def test_check_paths_fails_on_a_path_that_does_not_exist(tmp_path, monkeypatch, capsys) -> None:

@@ -56,4 +56,6 @@ Every package directory is in the tree, so those prefixes are gone and `make che
 
 planned: `artifacts/`, `docs/PRE-REGISTRATION-1.7.md`, `evidence/external14/audit/human_labels.jsonl`, `evidence/external15/audit/labels.jsonl`
 
+planned: `evidence/protocol20/`
+
 **Open:** nothing in the protocol. H4 and the judge loss are in `MEASUREMENT_CARD.json`. The frozen pre-registration still names the triggers; it is not edited.
