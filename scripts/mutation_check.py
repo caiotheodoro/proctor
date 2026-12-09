@@ -41,7 +41,8 @@ EXTERNAL = "forge/proctor_forge/external.py"
 EXT13 = "eval/proctor_eval/external13.py"
 ROBUST = "eval/proctor_eval/robust.py"
 SENS12 = "eval/proctor_eval/sensitivity12.py"
-EXT14 = "eval/proctor_eval/external14.py"
+EXT14_ADMISSION = "eval/proctor_eval/external14_admission.py"
+PROTOCOL_COMMON = "eval/proctor_eval/protocol_common.py"
 AUDIT14 = "eval/proctor_eval/audit14.py"
 # Seconds one suite run may take. The full suite takes a few seconds; a mutant that loops
 # forever would otherwise hold the CI job until the job limit with nothing printed.
@@ -424,17 +425,18 @@ MUTANTS = [
     ),
     (
         "m49",
-        EXT14,
+        EXT14_ADMISSION,
         "a 1.4 manifest that does not match its completions, model, prompt or tasks still loads",
         "if not all(checks):",
         "if False:",
     ),
     (
         "m50",
-        EXT14,
+        PROTOCOL_COMMON,
         "failed rows carry the clean prevalence weight",
-        'key = "scaled_weight_clean" if label == "clean" else "scaled_weight_failed"',
-        'key = "scaled_weight_clean"',
+        'return float(frame["scaled_weight_clean" '
+        'if label == "clean" else "scaled_weight_failed"])',
+        'return float(frame["scaled_weight_clean"])',
     ),
     (
         "m51",

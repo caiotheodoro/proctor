@@ -14,14 +14,16 @@ help: ## List targets.
 install: ## uv sync with the dev group.
 	uv sync --group dev
 
-lint: ## ruff over packages, tests, and scripts. Scripts only until packages exist.
+lint: ## ruff, then mypy, over packages, tests, and scripts.
 	@set -e; \
 	targets="scripts"; \
 	for d in cli examples schema forge oracle eval baselines model cloud tests; do \
 	  if [ -d $$d ]; then targets="$$targets $$d"; fi; \
 	done; \
 	uv run ruff check $$targets; \
-	uv run ruff format --check $$targets
+	uv run ruff format --check $$targets; \
+	MYPYPATH="$(PYTHONPATH)" uv run mypy -p proctor_schema -p proctor_forge -p proctor_oracle \
+	  -p proctor_eval -p proctor_schema_check -p proctor_judge -p proctor_model -p proctor_cli
 
 test: ## pytest. Skips with a notice until tests exist.
 	@if ls tests/test_*.py >/dev/null 2>&1; then uv run pytest -q; else echo "test: no tests yet"; fi

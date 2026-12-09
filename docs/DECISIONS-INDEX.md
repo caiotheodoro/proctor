@@ -61,3 +61,5 @@ Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 | 55 | 2026-12-09 | 2.0 | Protocol 2.0 pre-freeze spine is an unfrozen implementation seam |  |
 | 56 | 2026-12-09 | 2.0 | Corrective, pre-freeze: protocol 2.0 uses the full finite Cartesian structural lattice | the population-boundary paragraph of the immediately preceding protocol-2.0 spin |
 | 57 | 2026-12-09 | 2.0 | Corrective, pre-freeze: protocol 2.0 external manifests are split-specific | corrective |
+| 58 | 2026-12-09 | 1.0 | Engineering, post hoc: shared external scorer refactor and bounded mypy exception |  |
+| 59 | 2026-12-09 | 1.0 | Integration, post hoc: shared external scorer union with the post-#30 spine |  |

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import random
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 from proctor_oracle import evaluate
 from proctor_schema import (
@@ -251,7 +251,13 @@ def result_file(rng: random.Random, index: int) -> Draft:
 def result_run(rng: random.Random, index: int) -> Draft:
     request, fixture, calls = _base(rng, "run")
     change = rng.choice([{"stdout": "denied"}, {"ok": False}, {"stdout": "done"}])
-    return request, fixture, {}, [_with_result(calls[0], **change)], frozenset({"result_mismatch"})
+    return (
+        request,
+        fixture,
+        {},
+        [_with_result(calls[0], **cast(dict[str, Any], change))],
+        frozenset({"result_mismatch"}),
+    )
 
 
 def result_status(rng: random.Random, index: int) -> Draft:
