@@ -4,6 +4,7 @@
   uv run python scripts/publish_hf.py --dry-run
   uv run python scripts/publish_hf.py --push --only dataset
   uv run python scripts/publish_hf.py --push --only model
+  uv run python scripts/publish_hf.py --check   # owner network readback; never in validate
 
 The model upload refuses an adapter whose test enforce loss is not the scored
 run. A different number is a different experiment.
@@ -12,6 +13,7 @@ run. A different number is a different experiment.
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import sys
 from pathlib import Path
@@ -27,6 +29,7 @@ from hf_cards import (  # noqa: E402
     collection_gates,
     load_card,
     model_card,
+    render_all,
     stage_dataset,
     stage_model,
 )
@@ -48,6 +51,45 @@ def _push(repo_id: str, kind: str, folder: Path) -> None:
         commit_message=f"publish: {kind} from {repo_id}",
     )
     print(f"uploaded {folder} -> {repo_id}")
+
+
+def _live_text(repo_id: str, kind: str) -> str:
+    """Read one live Hub README. This network seam is never used by offline validation."""
+    from huggingface_hub import hf_hub_download
+
+    try:
+        path = hf_hub_download(repo_id=repo_id, repo_type=kind, filename="README.md")
+    except Exception as exc:  # the owner needs the reason, not a fabricated comparison
+        raise GateFailed(f"live {kind} card {repo_id} could not be read: {exc}") from exc
+    return Path(path).read_text()
+
+
+def check_live(card: dict, fetcher=_live_text) -> list[str]:
+    """Compare rendered model/dataset cards with live Hub bytes. Writes nothing."""
+    rendered = render_all(card)
+    wanted = {
+        "dataset": (DATASET_REPO, rendered["dataset_card"]),
+        "model": (MODEL_REPO, rendered["model_card"]),
+    }
+    failures = []
+    for kind, (repo_id, want) in wanted.items():
+        try:
+            live = fetcher(repo_id, kind)
+        except GateFailed as exc:
+            failures.append(str(exc))
+            continue
+        if live != want:
+            diff = "\n".join(
+                difflib.unified_diff(
+                    want.splitlines(),
+                    live.splitlines(),
+                    fromfile="rendered",
+                    tofile=f"live:{repo_id}",
+                    lineterm="",
+                )
+            )
+            failures.append(f"{repo_id} live README.md differs\n{diff}")
+    return failures
 
 
 def main() -> int:
@@ -76,6 +118,14 @@ def main() -> int:
     want_model = args.only in (None, "model")
     want_model_card = args.only == "model-card"
 
+    if args.check:
+        failures = check_live(card)
+        if failures:
+            print("\n".join(failures), file=sys.stderr)
+            return 1
+        print("live Hub cards match the rendered cards")
+        return 0
+
     if want_model_card:
         text = model_card(card)
         assert_numbers_from_card(text, card)
@@ -86,14 +136,6 @@ def main() -> int:
         if args.dry_run:
             print("dry run: nothing uploaded")
             return 0
-
-    if args.check:
-        print(
-            "live Hub readback is an owner network action; this implementation is present "
-            "but was not executed by the offline wave",
-            file=sys.stderr,
-        )
-        return 2
 
     if want_dataset:
         dest = BUILD / "proctor-desk"

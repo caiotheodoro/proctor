@@ -186,7 +186,9 @@ def model_card(card: dict) -> str:
                 f"{SERIALIZATION_CAVEAT}. This repository is seed {SCORED_SEED}. "
                 "The other three checkpoints were not kept. "
                 "This file is a same-recipe rerun, and it is uploaded only when "
-                "its test enforce loss matches the scored run."
+                "its test enforce loss matches the scored run. For context, "
+                f"flag_everything enforce loss is {pub['flag_enforce']:.2f} and the "
+                f"schema_only paired difference from it is {pub['h1_diff']:.2f}."
             ),
             "",
             (
@@ -341,6 +343,7 @@ def stage_dataset(dest: Path, card: dict | None = None) -> dict[str, int]:
         raise GateFailed("secret-shaped string in the staged desk")
     readme = dataset_card(card, counts)
     assert_surface(readme, card)
+    assert_numbers_from_card(readme, card)
     (dest / "README.md").write_text(readme)
     return counts
 
@@ -384,4 +387,5 @@ def stage_model(dest: Path, adapter_dir: Path, manifest: dict, card: dict | None
             shutil.copyfile(item, dest / item.name)
     readme = model_card(card)
     assert_surface(readme, card)
+    assert_numbers_from_card(readme, card)
     (dest / "README.md").write_text(readme)

@@ -8,6 +8,7 @@ from hf_cards import (
     SCORED_LOSS,
     SERIALIZATION_CAVEAT,
     GateFailed,
+    assert_numbers_from_card,
     assert_scored_manifest,
     assert_surface,
     collection_description,
@@ -99,3 +100,44 @@ def test_assert_surface_rejects_a_trained_figure_without_caveat() -> None:
 
 def test_scored_loss_is_bound_to_the_card() -> None:
     assert SCORED_LOSS == scored_loss(load_card())
+
+
+def test_staged_card_texts_pass_the_offline_number_gate() -> None:
+    card = load_card()
+    counts = {split: card["contract"][f"{split}_tasks"] for split in ("train", "dev", "test")}
+    assert_numbers_from_card(dataset_card(card, counts), card)
+    assert_numbers_from_card(model_card(card), card)
+
+
+def test_check_mode_compares_before_any_staging(monkeypatch) -> None:
+    import publish_hf
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("check mode staged or rendered an upload artifact")
+
+    monkeypatch.setattr(publish_hf, "check_live", lambda card: [])
+    monkeypatch.setattr(publish_hf, "stage_dataset", forbidden)
+    monkeypatch.setattr(publish_hf, "stage_model", forbidden)
+    monkeypatch.setattr(publish_hf, "model_card", forbidden)
+    monkeypatch.setattr("sys.argv", ["publish_hf.py", "--check", "--only", "model-card"])
+    assert publish_hf.main() == 0
+
+
+def test_live_hub_check_compares_without_writing(monkeypatch) -> None:
+    import publish_hf
+    from hf_cards import render_all
+
+    card = load_card()
+    rendered = render_all(card)
+
+    def matching(repo_id, kind):
+        return rendered["dataset_card"] if kind == "dataset" else rendered["model_card"]
+
+    assert publish_hf.check_live(card, fetcher=matching) == []
+
+    def stale(repo_id, kind):
+        return "stale\n"
+
+    failures = publish_hf.check_live(card, fetcher=stale)
+    assert len(failures) == 2
+    assert "differs" in failures[0]

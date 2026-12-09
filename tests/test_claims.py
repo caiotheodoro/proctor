@@ -12,16 +12,9 @@ import re
 from pathlib import Path
 
 import pytest
+from claims_numbers import NUMBER, measurement_numbers
 
 ROOT = Path(__file__).resolve().parents[1]
-NUMBER = re.compile(r"\d+(?:\.\d+)?")
-URL = re.compile(r"https?://\S+")
-TAG = re.compile(r"\bv\d+\.\d+\.\d+\b")
-ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
-
-
-def measurement_numbers(text: str) -> set[str]:
-    return set(NUMBER.findall(ISO_DATE.sub(" ", TAG.sub(" ", URL.sub(" ", text)))))
 
 
 def test_url_and_tag_digits_are_not_measurements() -> None:
