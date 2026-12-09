@@ -26,6 +26,7 @@ from hf_cards import (  # noqa: E402
     ROOT,
     GateFailed,
     assert_numbers_from_card,
+    assert_surface,
     collection_gates,
     load_card,
     model_card,
@@ -65,8 +66,12 @@ def _live_text(repo_id: str, kind: str) -> str:
 
 
 def check_live(card: dict, fetcher=_live_text) -> list[str]:
-    """Compare rendered model/dataset cards with live Hub bytes. Writes nothing."""
+    """Compare gated rendered model/dataset cards with live Hub bytes. Writes nothing."""
     rendered = render_all(card)
+    for key in ("dataset_card", "model_card"):
+        assert_surface(rendered[key], card)
+    for text in rendered.values():
+        assert_numbers_from_card(text, card)
     wanted = {
         "dataset": (DATASET_REPO, rendered["dataset_card"]),
         "model": (MODEL_REPO, rendered["model_card"]),
@@ -104,6 +109,8 @@ def main() -> int:
         help="compare live Hub cards with rendered text; network, owner-run, never in validate",
     )
     args = ap.parse_args()
+    if args.check and args.push:
+        ap.error("--check is read-only and cannot be combined with --push")
     if not args.dry_run and not args.push:
         args.dry_run = True
 
@@ -128,6 +135,7 @@ def main() -> int:
 
     if want_model_card:
         text = model_card(card)
+        assert_surface(text, card)
         assert_numbers_from_card(text, card)
         dest = BUILD / "proctor-model-card"
         dest.mkdir(parents=True, exist_ok=True)

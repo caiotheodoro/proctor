@@ -53,3 +53,4 @@ Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 | 47 | 2026-12-09 | 1.0 | Corrective, post hoc: the training harness uses the pinned chat template fail-closed | corrective |
 | 48 | 2026-12-09 | 1.0 | Corrective, post hoc: SFT labels mask prompt and padding tokens | corrective |
 | 49 | 2026-12-09 | 1.0 | Documentation restructure substrate: serialization caveat, generated decision index, offline Hub gates |  |
+| 50 | 2026-12-09 | 1.0 | Documentation restructure completed offline: protocol details, exact number bindings, trained-loss provenance |  |

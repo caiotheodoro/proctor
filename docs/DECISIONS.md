@@ -671,3 +671,15 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Alternatives rejected.** Editing the append-only decision log in place; hiding the caveat below a link; uploading corrected Hub cards from an unattended wave; treating the repository-side caveat as proof that the live Hub surface changed.
 
 **Open:** live Hub correction and readback. Trigger: the owner pushes `--only model-card` and any needed dataset card update, then runs the network check with the proper token.
+
+## 2026-12-09 — Documentation restructure completed offline: protocol details, exact number bindings, trained-loss provenance
+
+**Decision.** Move the long later-protocol paragraphs from the README into `docs/PROTOCOLS.md`, leave one plain block per later protocol in the README, round protocol-detail figures to three significant digits while keeping counts, seeds, identifiers and integers exact, and bind those details back to their own cards or the protocol-1.6 stage-0 artifact. Split the protocol-1.0 post-hoc paragraph at the lookup-table passage without removing its figures. Keep the serialization caveat beside trained-arm figures.
+
+**Number-gate correction.** The offline Hub gate now extracts every numeric-token occurrence, including digits embedded in identifiers and real negative signs, and binds each occurrence in its sentence context to `MEASUREMENT_CARD.json` or the registered training recipe literals. Recognized Hub surfaces also fail closed when a bound number sentence is dropped. A number that merely exists somewhere else in the card does not pass outside its bound context. The seed-11 scored loss is read from the seed-indexed `results.h4.losses` trained-arm evidence, not from the numerically coincident post-hoc `flag_nothing` total.
+
+**What does not change.** No live Hub object was read or written. No frozen protocol, schema, contract, evidence byte, card byte, outcome, seed boundary or decision text above this entry changed. Protocol 1.6 remains read-only. The protocol-2.0 lead, stakes integration and live Hub readback remain integration or owner actions outside this offline correction.
+
+**Evidence.** `tests/test_claims.py` now holds the README paragraph-length gate, short later-protocol block gate, protocol-detail membership/context bindings, link-anchor gate and exponent-free three-significant-digit formatter cases. `tests/test_publish.py` holds seed, recipe, inserted-number, repeated-valid-number, rendered-surface and trained-loss provenance probes. `make publish-dry` runs the offline gates without uploading. `scripts/publish_hf.py --check` remains an owner-run readback seam and was not executed against the network.
+
+**Alternatives rejected.** Deleting detail rather than moving it; keeping membership-only number checks; deriving the scored seed from an unrelated constant arm; treating large rounded values in exponent notation as acceptable prose; executing a live Hub readback from an unattended correction lane.
