@@ -1,8 +1,8 @@
 """Score the model-free arms, check them against the committed card, and write the card.
 
-`baselines` scores. It writes the card only when the model-arm artifacts are on disk, or when
-no card carries model-arm blocks yet. Otherwise it compares what it scored with the committed
-card and exits non-zero on drift, so the documented run path cannot demote the card.
+`baselines` scores and compares only. It never writes the card. `card` is the sole writer,
+and it refuses to rewrite a committed card whose model-free keys do not match the artifacts
+on disk, so neither command can silently demote or alter the reference.
 """
 
 from __future__ import annotations
@@ -310,7 +310,16 @@ def emit_card(results: dict | None = None) -> None:
     if results is None and (ARTIFACTS / "baselines.json").exists():
         results = json.loads((ARTIFACTS / "baselines.json").read_text())
     scored = _with_model_arms(results)
-    dropped = blocks_a_rewrite_would_drop(scored, committed_card())
+    card = committed_card()
+    if card is not None and results is not None:
+        drift = drift_report(results, card)
+        if drift:
+            keys = ", ".join(sorted(drift))
+            raise SystemExit(
+                f"card: {len(drift)} model-free keys differ from the committed card ({keys}); "
+                "nothing was written. Inspect the drift or correct the scorer/artifacts first."
+            )
+    dropped = blocks_a_rewrite_would_drop(scored, card)
     if dropped:
         raise SystemExit(
             f"card: the committed card carries {dropped} and the artifacts that produced them "
@@ -337,11 +346,12 @@ def baselines() -> None:
     results = score_baselines()
     write_artifacts(results)
     card = committed_card()
+    if card is None:
+        raise SystemExit(
+            "baselines: no committed card; model-free artifacts were written and no card was. "
+            "`make card` is the only writer."
+        )
     dropped = blocks_a_rewrite_would_drop(_with_model_arms(results), card)
-    if not dropped:
-        emit_card(results)
-        print("baselines: card written")
-        return
     drift = drift_report(results, card)
     if drift:
         for key, (committed, recomputed) in sorted(drift.items()):
@@ -353,8 +363,8 @@ def baselines() -> None:
         raise SystemExit(f"baselines: {len(drift)} model-free keys drifted; card left untouched")
     print(
         f"baselines: {len(_flatten(results))} model-free keys match the committed card; "
-        f"card left untouched. Model-arm blocks {dropped} were not recomputed: "
-        "their artifacts are not on disk."
+        "card left untouched. `baselines` is compare-only. "
+        f"Model-arm blocks {dropped} were not recomputed: their artifacts are not on disk."
     )
 
 
