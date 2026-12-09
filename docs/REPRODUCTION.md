@@ -124,6 +124,18 @@ A finished future artifact would be `/tmp/proctor15-evidence/eval/<arm>/` and wo
 
 The preserved round-26 generation-loop effort is bounded rather than corrected: p13 records 176778.4 CPU-seconds over 36974.9 measured wall-seconds and p14 records 120663.7 CPU-seconds over 20138.5 measured wall-seconds, but both scopes omit model construction/load and both CPU figures include the unintended batch/prompt-processing threads. The self-written whole-second timestamp spans leave approximately 39.1 seconds for p13 and 9.5 seconds for p14 outside the measured clock scope. No corrected total effort is estimated.
 
+## Protocol 2.0 pre-freeze population audit
+
+`PROTOCOL20_POPULATION_AUDIT.json` is deterministic pre-freeze design evidence. It is not an outcome card, not eval evidence, and not permission to freeze or train on the current population. Its dev money surface is a synthetic-population measurement under the declared cost inputs, not realistic deployment cost evidence.
+
+```sh
+make protocol20-population-audit            # sole writer of the audit artifact
+make protocol20-population-audit-check      # fast structural check; part of make validate
+make protocol20-population-audit-deep-check # explicit full regeneration, compare-only
+```
+
+The fast check regenerates the lattice, split, structural-mix, exact token-set-duplication and compute-envelope blocks and compares them with the committed artifact. It also applies the single regression-constant table to the committed deep blocks, but it deliberately does not generate dev rows or recompute the dev money scan; that limitation is the runtime split. The deep target regenerates the complete artifact, including `generate_p20("dev")` and the money surface, and fails unless every byte matches. Neither command generates eval rows, opens a socket, calls a model, measures wall time or chooses a successor population. `train_nearest` is not accelerated in this lane; the audit reports arithmetic comparison counts and leaves the registered floor implementation unchanged.
+
 ## Protocol 1.6
 
 `make validate` includes `make external16-check`. That target is intentionally a read-only validation gate, not a regeneration of the census. It reads only committed repository files and verifies:
