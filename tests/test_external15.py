@@ -1,6 +1,7 @@
 """Protocol 1.5 harness tests: synthetic fixtures only, no fresh benchmark outcomes."""
 
 import hashlib
+import itertools
 import json
 import os
 from pathlib import Path
@@ -35,6 +36,53 @@ def test_cluster_merge_merges_exact_duplicate_text_across_scenarios() -> None:
     assert items[0]["cluster_id"] == items[2]["cluster_id"] == "live_simple:0"
     assert items[1]["cluster_id"] == "live_simple:0"
     assert items[3]["cluster_id"] == "live_simple:2"
+
+
+def test_cluster_merge_unions_live_simple_9_and_10_in_arrival_order() -> None:
+    items = [
+        {"item_id": "live_simple_32-9-0", "question": "same"},
+        {"item_id": "live_simple_33-10-0", "question": "same"},
+    ]
+    forge15._merge_clusters(items)
+    assert [item["cluster_id"] for item in items] == ["live_simple:10", "live_simple:10"]
+
+
+def test_cluster_merge_is_permutation_invariant() -> None:
+    base = [
+        {"item_id": "live_simple_32-9-0", "question": "same"},
+        {"item_id": "live_simple_33-10-0", "question": "same"},
+        {"item_id": "live_simple_34-10-1", "question": "same"},
+        {"item_id": "live_simple_35-11-0", "question": "other"},
+    ]
+    want_items = [dict(item) for item in base]
+    forge15._merge_clusters(want_items)
+    want = {item["item_id"]: item["cluster_id"] for item in want_items}
+    for order in itertools.permutations(base):
+        items = [dict(item) for item in order]
+        forge15._merge_clusters(items)
+        assert {item["item_id"]: item["cluster_id"] for item in items} == want
+
+
+def test_cluster_merge_is_transitive_across_exact_text_links() -> None:
+    items = [
+        {"item_id": "live_simple_32-9-0", "question": "first"},
+        {"item_id": "live_simple_33-10-0", "question": "first"},
+        {"item_id": "live_simple_34-10-1", "question": "second"},
+        {"item_id": "live_simple_35-11-0", "question": "second"},
+    ]
+    forge15._merge_clusters(items)
+    assert {item["cluster_id"] for item in items} == {"live_simple:10"}
+
+
+def test_cluster_merge_repeated_scenario_keys_do_not_change_the_partition() -> None:
+    items = [
+        {"item_id": "live_simple_32-9-0", "question": "same"},
+        {"item_id": "live_simple_33-9-1", "question": "same"},
+        {"item_id": "live_simple_34-10-0", "question": "same"},
+        {"item_id": "live_simple_35-10-1", "question": "same"},
+    ]
+    forge15._merge_clusters(items)
+    assert {item["cluster_id"] for item in items} == {"live_simple:10"}
 
 
 def test_ratio_loss_is_severity_weighted_fp_plus_r_fn() -> None:

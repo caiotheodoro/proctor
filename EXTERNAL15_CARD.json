@@ -738,7 +738,13 @@
     "registered_protocol_1_5_model_evidence": false,
     "sample_clusters": 268,
     "sample_tasks": 536,
-    "tests": 26
+    "tests": 26,
+    "unit_integrity": {
+      "corrected_cluster_count": 366,
+      "frozen_cluster_count": 369,
+      "frozen_frame_off_unit": true,
+      "reassigned_trace_row_count": 28
+    }
   },
   "ratios": {
     "ratio_0.2": {
@@ -1863,6 +1869,21 @@
   },
   "tests_in_family": 26,
   "unit": "inferred live-id scenario group merged across exact duplicate question texts; intervals resample whole matched cluster pairs",
+  "unit_integrity": {
+    "affected_item_ids": [
+      "live_simple_32-9-0",
+      "live_simple_96-57-0",
+      "live_simple_97-57-1",
+      "live_simple_122-78-0"
+    ],
+    "corrected_cluster_count": 366,
+    "frozen_cluster_count": 369,
+    "frozen_frame_status": "off-unit for the intended registered unit",
+    "outcome_rescore": "unavailable: corrected-only tasks have no completions; no inference is rerun",
+    "reassigned_trace_row_count": 28,
+    "source": "evidence/external15/unit_audit.json",
+    "status": "frozen implementation artifacts are off-unit; no inference is rerun and no corrected outcome is estimated"
+  },
   "unmet": [
     "registered H15/H16 protocol-1.5 model-arm evidence: unavailable because the round-26 decode used generation n_threads=3 with omitted n_threads_batch, which fell through to 8 batch/prompt-processing threads on the recorded host; the one allowed decode is consumed and its outputs are demoted to post-hoc descriptive non-registered evidence",
     "registered human audit: cases.jsonl and labels.jsonl are not both present"

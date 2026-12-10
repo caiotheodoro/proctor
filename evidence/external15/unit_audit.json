@@ -1,0 +1,28 @@
+{
+  "affected_item_ids": [
+    "live_simple_32-9-0",
+    "live_simple_96-57-0",
+    "live_simple_97-57-1",
+    "live_simple_122-78-0"
+  ],
+  "corrected": {
+    "cluster_count": 366,
+    "items_sha256": "530f9c1db69e16b9ada81f9f9e95a00cf555339f8ba0ee501c8a4bdd69aaea7c",
+    "traces_sha256": "f7264f475fb2a5fb1951a0b8c2a326dda0e195427b69708e180cd1cb71d37130"
+  },
+  "evidence_status": "post_hoc_unit_integrity_audit_not_outcome_evidence",
+  "frozen": {
+    "cluster_count": 369,
+    "items_sha256": "f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766",
+    "traces_sha256": "b62127f9477cc943ebdbb53f235e4d26190a2cc39beaa89f728a3683037e0c87"
+  },
+  "input_sha256": {
+    "decode_tasks": "5d54abe381b0f8504853b89fc895df1d066e15dff93bc76375ef6114a6333b23",
+    "dropped": "2bcf8786715d1efddf998bfdf6a866610cd23cf5a58a42e1f18402e465e626ad",
+    "items": "f576e4f8e69f3cda2f85bee91a654ec4c4fed4825f3499dc3bf14ac9745ed766",
+    "traces": "b62127f9477cc943ebdbb53f235e4d26190a2cc39beaa89f728a3683037e0c87"
+  },
+  "outcome_rescore": "unavailable: corrected-only tasks have no completions; no inference is rerun",
+  "reassigned_trace_row_count": 28,
+  "unit_defect": "the frozen builder chose the sorted-first scenario key as the union target but iterated the arrival-order key list; when the first arrival-order key was not the sorted-first key, that scenario group was never unioned"
+}

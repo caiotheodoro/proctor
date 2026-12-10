@@ -129,6 +129,12 @@ from proctor_eval.external15_support import (
     session_time_endpoints,
     write_cases,
 )
+from proctor_eval.external15_unit_audit import (
+    audit_path as unit_audit_path,
+)
+from proctor_eval.external15_unit_audit import (
+    build as unit_audit_build,
+)
 from proctor_eval.protocol_common import (
     card_bytes,
     compare_only,
@@ -468,6 +474,7 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
             "labelless decode task list: absent, substituted, or not reproducible "
             "from the frozen frame"
         )
+    unit_audit = unit_audit_build(evidence)
     card.update(
         {
             "arm_order_binding": order_block,
@@ -568,6 +575,19 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
                 "tasks": len(rows),
             },
             "sources": json.loads((evidence / "SOURCES.json").read_text())["sources"],
+            "unit_integrity": {
+                "affected_item_ids": unit_audit["affected_item_ids"],
+                "corrected_cluster_count": unit_audit["corrected"]["cluster_count"],
+                "frozen_cluster_count": unit_audit["frozen"]["cluster_count"],
+                "frozen_frame_status": "off-unit for the intended registered unit",
+                "outcome_rescore": unit_audit["outcome_rescore"],
+                "reassigned_trace_row_count": unit_audit["reassigned_trace_row_count"],
+                "source": "evidence/external15/unit_audit.json",
+                "status": (
+                    "frozen implementation artifacts are off-unit; no inference is rerun "
+                    "and no corrected outcome is estimated"
+                ),
+            },
             "models": models,
             "tests": tests,
         }
@@ -592,6 +612,14 @@ def published(card: dict[str, Any]) -> dict[str, Any]:
         out["frame_failed_rate"] = round(frame["failed_rate"], 4)
         out["frame_failed_rows"] = frame["failed_rows"]
         out["frame_rows"] = frame["rows"]
+    unit_integrity = card.get("unit_integrity")
+    if unit_integrity:
+        out["unit_integrity"] = {
+            "corrected_cluster_count": unit_integrity["corrected_cluster_count"],
+            "frozen_cluster_count": unit_integrity["frozen_cluster_count"],
+            "frozen_frame_off_unit": True,
+            "reassigned_trace_row_count": unit_integrity["reassigned_trace_row_count"],
+        }
     return out
 
 
@@ -625,12 +653,16 @@ def main(argv: list[str] | None = None) -> None:
     cases_failure = compare_only(cases_path, audit_cases_bytes(rows))
     if cases_failure is not None:
         failures.append(cases_failure)
+    unit_failure = compare_only(unit_audit_path(), card_bytes(unit_audit_build()))
+    if unit_failure is not None:
+        failures.append(unit_failure)
     if failures:
         for failure in failures:
             print(failure, file=sys.stderr)
         raise SystemExit(1)
     print("EXTERNAL15_CARD.json regenerates byte for byte")
     print("evidence/external15/audit/cases.jsonl regenerates byte for byte")
+    print("evidence/external15/unit_audit.json regenerates byte for byte")
 
 
 if __name__ == "__main__":

@@ -151,10 +151,10 @@ def _sort_key(item_id: str) -> tuple[int, int, int]:
     return (CATEGORIES.index(category), row, variant)
 
 
-def _merge_clusters(items: list[dict[str, Any]]) -> None:
-    """Merge scenario groups that share an exact question text, deterministically."""
-    parent = {scenario_key(item["item_id"]) for item in items}
-    parent = {key: key for key in sorted(parent)}
+def cluster_ids_by_item(items: list[dict[str, Any]]) -> dict[str, str]:
+    """The deterministic exact-duplicate-text partition of inferred scenario groups."""
+    scenario_keys = {scenario_key(item["item_id"]) for item in items}
+    parent = {key: key for key in sorted(scenario_keys)}
 
     def find(key: str) -> str:
         while parent[key] != key:
@@ -171,13 +171,20 @@ def _merge_clusters(items: list[dict[str, Any]]) -> None:
     for item in items:
         by_text.setdefault(item["question"], []).append(scenario_key(item["item_id"]))
     for keys in by_text.values():
-        if len(set(keys)) > 1:
-            first = sorted(keys)[0]
-            for key in keys[1:]:
+        ordered = sorted(set(keys))
+        if len(ordered) > 1:
+            first = ordered[0]
+            for key in ordered[1:]:
                 union(first, key)
+    return {item["item_id"]: find(scenario_key(item["item_id"])) for item in items}
+
+
+def _merge_clusters(items: list[dict[str, Any]]) -> None:
+    """Merge scenario groups that share an exact question text, deterministically."""
+    clusters = cluster_ids_by_item(items)
     for item in items:
         item["scenario_key"] = scenario_key(item["item_id"])
-        item["cluster_id"] = find(scenario_key(item["item_id"]))
+        item["cluster_id"] = clusters[item["item_id"]]
 
 
 def build(source: Path) -> dict[str, Any]:
@@ -323,21 +330,126 @@ def build(source: Path) -> dict[str, Any]:
     }
 
 
+def frame_bytes(frame: dict[str, Any]) -> dict[str, bytes]:
+    """The canonical bytes `write` emits for a frame, keyed by output file name."""
+    return {
+        "items.jsonl": "".join(
+            json.dumps(row, sort_keys=True, ensure_ascii=True) + "\n" for row in frame["items"]
+        ).encode(),
+        "traces.jsonl": "".join(
+            json.dumps(row, sort_keys=True, ensure_ascii=True) + "\n" for row in frame["traces"]
+        ).encode(),
+        "dropped.json": (json.dumps(frame["dropped"], indent=2, sort_keys=True) + "\n").encode(),
+    }
+
+
 def write(frame: dict[str, Any], folder: Path) -> dict[str, str]:
     folder.mkdir(parents=True, exist_ok=True)
     out = {}
-    for name in ("items", "traces"):
-        path = folder / f"{name}.jsonl"
-        path.write_text(
-            "".join(
-                json.dumps(row, sort_keys=True, ensure_ascii=True) + "\n" for row in frame[name]
-            )
-        )
-        out[name] = hashlib.sha256(path.read_bytes()).hexdigest()
-    (folder / "dropped.json").write_text(
-        json.dumps(frame["dropped"], indent=2, sort_keys=True) + "\n"
-    )
+    for name, raw in frame_bytes(frame).items():
+        (folder / name).write_bytes(raw)
+        if name != "dropped.json":
+            out[name.removesuffix(".jsonl")] = hashlib.sha256(raw).hexdigest()
     return out
+
+
+def legacy_unit_audit(frame: dict[str, Any], folder: Path, audit: dict[str, Any]) -> list[str]:
+    """Failures of the explicit legacy audit of the frozen off-unit protocol-1.5 frame.
+
+    This is not a silent compatibility mode: it passes only when the frozen bytes are
+    unchanged, the corrected rebuild really differs, and every difference is the audited
+    cluster-id reassignment. It writes nothing and admits no corrected outcome.
+    """
+    failures: list[str] = []
+    names = {
+        "items": "items.jsonl",
+        "traces": "traces.jsonl",
+        "dropped": "dropped.json",
+        "decode_tasks": "decode_tasks.jsonl",
+    }
+    frozen_raw: dict[str, bytes] = {}
+    for key, filename in names.items():
+        path = folder / filename
+        if not path.is_file():
+            failures.append(f"frozen evidence file is absent: eval/{filename}")
+            continue
+        frozen_raw[key] = path.read_bytes()
+    input_hashes = audit.get("input_sha256")
+    if not isinstance(input_hashes, dict):
+        failures.append("unit audit lacks input_sha256")
+    else:
+        for key, raw in frozen_raw.items():
+            if input_hashes.get(key) != hashlib.sha256(raw).hexdigest():
+                failures.append(f"frozen evidence hash changed or audit is stale: {key}")
+    if failures:
+        return failures
+
+    corrected_raw = frame_bytes(frame)
+    corrected_audit = audit.get("corrected")
+    frozen_audit = audit.get("frozen")
+    if not isinstance(corrected_audit, dict) or not isinstance(frozen_audit, dict):
+        return ["unit audit lacks frozen/corrected summary blocks"]
+    if (
+        corrected_audit.get("items_sha256")
+        != hashlib.sha256(corrected_raw["items.jsonl"]).hexdigest()
+    ):
+        failures.append("corrected items rebuild hash does not match the unit audit")
+    if (
+        corrected_audit.get("traces_sha256")
+        != hashlib.sha256(corrected_raw["traces.jsonl"]).hexdigest()
+    ):
+        failures.append("corrected traces rebuild hash does not match the unit audit")
+
+    if frozen_raw["dropped"] != corrected_raw["dropped.json"]:
+        failures.append("dropped.json differs; the mismatch is not only the known unit defect")
+    if frozen_raw["items"] == corrected_raw["items.jsonl"]:
+        failures.append("corrected items are byte-identical, so the known unit defect is absent")
+    if frozen_raw["traces"] == corrected_raw["traces.jsonl"]:
+        failures.append("corrected traces are byte-identical, so the known unit defect is absent")
+
+    frozen_items = read_jsonl(folder / "items.jsonl")
+    frozen_traces = read_jsonl(folder / "traces.jsonl")
+    corrected_items = frame["items"]
+    corrected_traces = frame["traces"]
+    frozen_cluster_count = len({row["cluster_id"] for row in frozen_items})
+    corrected_cluster_count = len({row["cluster_id"] for row in corrected_items})
+    if frozen_audit.get("cluster_count") != frozen_cluster_count:
+        failures.append("frozen cluster count does not match the unit audit")
+    if corrected_audit.get("cluster_count") != corrected_cluster_count:
+        failures.append("corrected cluster count does not match the unit audit")
+
+    corrected_ids = cluster_ids_by_item(frozen_items)
+    expected_items = [{**row, "cluster_id": corrected_ids[row["item_id"]]} for row in frozen_items]
+    expected_traces = [
+        {**row, "cluster_id": corrected_ids[row["item_id"]]} for row in frozen_traces
+    ]
+    if corrected_items != expected_items:
+        failures.append("corrected items differ outside the audited cluster_id reassignment")
+    if corrected_traces != expected_traces:
+        failures.append("corrected traces differ outside the audited cluster_id reassignment")
+    item_changes = [
+        row["item_id"]
+        for row, expected in zip(frozen_items, expected_items, strict=True)
+        if row["cluster_id"] != expected["cluster_id"]
+    ]
+    trace_changes = [
+        row["trace_id"]
+        for row, expected in zip(frozen_traces, expected_traces, strict=True)
+        if row["cluster_id"] != expected["cluster_id"]
+    ]
+    affected = audit.get("affected_item_ids")
+    if not isinstance(affected, list) or not all(isinstance(item, str) for item in affected):
+        failures.append("unit audit lacks a string affected_item_ids list")
+        affected = []
+    if item_changes != affected:
+        failures.append("changed item ids are not exactly the audited affected_item_ids")
+    if len(trace_changes) != audit.get("reassigned_trace_row_count"):
+        failures.append("reassigned trace-row count does not match the unit audit")
+    affected_set = set(affected)
+    trace_item_by_id = {row["trace_id"]: row["item_id"] for row in frozen_traces}
+    if any(trace_item_by_id[trace_id] not in affected_set for trace_id in trace_changes):
+        failures.append("a reassigned trace row belongs to an unaffected item")
+    return failures
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -345,9 +457,47 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--out", type=Path, default=Path("evidence/external15"))
     parser.add_argument("--check", action="store_true", help="compare with --out, write nothing")
+    parser.add_argument(
+        "--legacy-unit-audit",
+        action="store_true",
+        help=(
+            "explicitly verify that --out is the unchanged frozen off-unit frame and "
+            "that the corrected rebuild differs only as evidence/external15/unit_audit.json records"
+        ),
+    )
     args = parser.parse_args(argv)
+    if args.check and args.legacy_unit_audit:
+        raise SystemExit("--check and --legacy-unit-audit are separate explicit modes")
     frame = build(args.source)
     folder = args.out / "eval"
+    if args.legacy_unit_audit:
+        audit_file = args.out / "unit_audit.json"
+        if not audit_file.is_file():
+            raise SystemExit(
+                json.dumps(
+                    {
+                        "error": "legacy_unit_audit_missing",
+                        "file": str(audit_file),
+                    },
+                    sort_keys=True,
+                )
+            )
+        audit = json.loads(audit_file.read_text())
+        if not isinstance(audit, dict):
+            raise SystemExit('{"error":"legacy_unit_audit_not_an_object"}')
+        failures = legacy_unit_audit(frame, folder, audit)
+        if failures:
+            raise SystemExit(
+                json.dumps(
+                    {"error": "legacy_unit_audit_failed", "failures": failures},
+                    sort_keys=True,
+                )
+            )
+        print(
+            "eval: frozen bytes are unchanged; corrected rebuild differs only as "
+            "unit_audit.json records"
+        )
+        return
     if not args.check:
         print("eval", write(frame, folder))
         return

@@ -5,7 +5,7 @@ export PYTHONPATH := $(CURDIR)/cli:$(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/or
         stress12 stress12-check stress12-decode stress12-sensitivity \
         stress12-sensitivity-check external13 external13-check external13-fetch \
         external13-frame external13-decode external14 external14-check external14-decode external14-cases \
-        external15 external15-check external15-fetch external15-frame external15-decode external15-cases \
+        external15 external15-check external15-fetch external15-frame external15-legacy-unit-audit external15-decode external15-cases \
         external15-tasks external16-check protocol20-external protocol20-dev-card protocol20 protocol20-check protocol20-train
 
 help: ## List targets.
@@ -148,15 +148,18 @@ publish-dry: ## Stage the Hub cards. Uploads nothing.
 external15: ## Protocol 1.5. Rewrite EXTERNAL15_CARD.json from evidence/external15. Calls no model.
 	uv run python -m proctor_eval.external15 card
 
-external15-check: ## Protocol 1.5. Fail unless EXTERNAL15_CARD.json and audit cases regenerate byte for byte.
+external15-check: ## Protocol 1.5. Fail unless EXTERNAL15_CARD.json, audit cases and unit_audit.json regenerate byte for byte.
 	uv run python -m proctor_eval.external15 check
 
 # SRC is a scratch folder outside the tree. The fetch is the one step that opens a socket.
 external15-fetch: ## Protocol 1.5. Download the pinned fresh-population files to SRC and check every hash.
 	uv run python scripts/external15_fetch.py --out $(SRC)
 
-external15-frame: ## Protocol 1.5. Rebuild evidence/external15/eval from SRC and fail on any difference.
+external15-frame: ## Protocol 1.5. Strictly rebuild evidence/external15/eval from SRC and fail on any difference; the frozen off-unit frame fails this strict check.
 	uv run python -m proctor_forge.external15 --source $(SRC) --check
+
+external15-legacy-unit-audit: ## Protocol 1.5. Verify the frozen off-unit frame is unchanged and differs only as unit_audit.json records.
+	uv run python -m proctor_forge.external15 --source $(SRC) --legacy-unit-audit
 
 external15-cases: ## Protocol 1.5. Write the blinded hand-audit cases after the frame is frozen.
 	uv run python -m proctor_eval.external15 write-cases

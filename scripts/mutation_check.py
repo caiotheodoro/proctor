@@ -18,7 +18,8 @@ m40 to m48 are protocol 1.3 and the second readings: the split rule, the two-par
 the checks that tie an arm to its completions, the family size, the matched pair, the t
 interval, the email drop, and the flag that says a protocol 1.2 verdict survives its second
 readings (docs/DECISIONS.md, 2026-12-04). m49 to m51 are the protocol 1.4 evidence binding,
-prevalence weight and deterministic audit seed (docs/DECISIONS.md, 2026-12-05).
+prevalence weight and deterministic audit seed (docs/DECISIONS.md, 2026-12-05). m52 is the
+protocol 1.5 exact-duplicate scenario-union ordering regression (docs/DECISIONS.md, 2026-12-09).
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ COMPLETIONS = "baselines/judge/proctor_judge/completions.py"
 CARD_CLI = "eval/proctor_eval/cli.py"
 TRAIN = "model/proctor_model/train.py"
 EXTERNAL = "forge/proctor_forge/external.py"
+EXT15_FORGE = "forge/proctor_forge/external15.py"
 EXT13 = "eval/proctor_eval/external13.py"
 ROBUST = "eval/proctor_eval/robust.py"
 SENS12 = "eval/proctor_eval/sensitivity12.py"
@@ -444,6 +446,13 @@ MUTANTS = [
         "the audit sample seed moves",
         "AUDIT_SEED = 14101",
         "AUDIT_SEED = 14102",
+    ),
+    (
+        "m52",
+        EXT15_FORGE,
+        "protocol 1.5 exact-duplicate unions skip a scenario key not first in arrival order",
+        "for key in ordered[1:]:",
+        "for key in keys[1:]:",
     ),
 ]
 
