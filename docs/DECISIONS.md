@@ -833,3 +833,13 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Boundary.** No dataset/model card is uploaded, no Hub drift is repaired, no frozen protocol/evidence/card byte is changed, and no live-check success is claimed by this entry. Current live drift remains an owner upload/readback blocker until a real networked run exits zero and its output is recorded.
 
 **Alternatives rejected.** Using an unpinned `huggingface_hub`; putting the networked check in offline validation; treating the self-referential collection constant as adequate provenance; editing the measurement card to match stale Hub text.
+
+## 2026-12-10 — Pre-freeze: fixture-only protocol 2.0 external-arm ingestion and H21 harness
+
+**Decision.** Build the protocol-2.0 external-arm ingestion and scoring harness as a pure offline measurement surface before any external outcome is inspected. The harness admits only split-specific `<split>.predictions.jsonl` and `<split>.manifest.json` pairs for `ext_bfcl_ast` and `ext_protectai_desc`, verifies prediction and split hashes plus task order, constructs `ext_stack` by deduplicating `(class, call_index)` while retaining the higher severity, computes expected-loss and `own_terms` blocks only from already committed prediction bytes, and keeps real external evidence explicitly `unmet` while those files are absent or unbound. Tests use miniature synthetic fixture rows and local temporary files only.
+
+**Boundary.** This entry is pre-outcome governance for harness construction. No BFCL or ProtectAI asset is downloaded, installed, imported or executed; no socket-opening target enters validation; no eval row is generated; no checker output, external prediction, trained-arm comparison, H21 verdict or head-to-head outcome is created or claimed. `forge/proctor_forge/external.py`, frozen protocols, contracts, schema, seeds and existing evidence bytes are not edited. The pre-freeze population-audit input-hash surface is not invalidated by this lane.
+
+**Planned verification seam.** Focused negative controls cover malformed manifests, prediction-hash mismatch, duplicate-key severity choice, missing gold, wrong split, absent real files remaining unmet and refusal of malformed, unbound, or hash-tampered output. Internally coherent fixture bytes remain fixtures rather than proof of real checker execution; validation results belong in the implementation report after the bytes exist, not in this entry.
+
+**Alternatives rejected.** Fabricating external predictions from adapters; treating a manifest scan as admitted evidence; running the real pinned tools without authorization; weakening write-once or split-order binding; editing frozen external frame machinery; and wiring any network path into offline validation.
