@@ -6,7 +6,7 @@ export PYTHONPATH := $(CURDIR)/cli:$(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/or
         stress12-sensitivity-check external13 external13-check external13-fetch \
         external13-frame external13-decode external14 external14-check external14-decode external14-cases \
         external15 external15-check external15-fetch external15-frame external15-legacy-unit-audit external15-decode external15-cases \
-        external15-tasks external16-check protocol20-external protocol20-dev-card protocol20 protocol20-check protocol20-train \
+        external15-tasks external16-check external-robustness external-robustness-check protocol20-external protocol20-dev-card protocol20 protocol20-check protocol20-train \
         protocol20-population-audit protocol20-population-audit-check protocol20-population-audit-deep-check \
         reproducibility-check
 
@@ -67,6 +67,7 @@ validate: ## Exit condition.
 	$(MAKE) external14-check
 	$(MAKE) external15-check
 	$(MAKE) external16-check
+	$(MAKE) external-robustness-check
 	$(MAKE) protocol20-check
 	$(MAKE) protocol20-population-audit-check
 
@@ -176,6 +177,13 @@ external15-tasks: ## Protocol 1.5. Rewrite the labelless frozen decode task list
 
 external16-check: ## Protocol 1.6. Read-only gate: frozen bytes, stage-0-only surface, aggregate-only artifact. Writes nothing.
 	uv run python scripts/check_external16_readonly.py
+
+
+external-robustness: ## Post hoc. Rewrite EXTERNAL_ROBUSTNESS.json from frozen external evidence. Calls no model.
+	uv run python -m proctor_eval.external_robustness write
+
+external-robustness-check: ## Post hoc. Fail unless EXTERNAL_ROBUSTNESS.json regenerates byte for byte.
+	uv run python -m proctor_eval.external_robustness check
 
 # ARM is a key of MODEL_ARMS in eval/proctor_eval/external15.py; GGUF is the pinned file on disk.
 # OUT must be outside the repository so inference can start and end with a clean git tree.
