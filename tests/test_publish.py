@@ -133,14 +133,70 @@ def test_live_hub_check_compares_without_writing(monkeypatch) -> None:
     def matching(repo_id, kind):
         return rendered["dataset_card"] if kind == "dataset" else rendered["model_card"]
 
-    assert publish_hf.check_live(card, fetcher=matching) == []
+    collection = {"description": rendered["collection_description"]}
+    assert (
+        publish_hf.check_live(card, fetcher=matching, collection_fetcher=lambda slug: collection)
+        == []
+    )
 
     def stale(repo_id, kind):
         return "stale\n"
 
-    failures = publish_hf.check_live(card, fetcher=stale)
+    failures = publish_hf.check_live(
+        card, fetcher=stale, collection_fetcher=lambda slug: collection
+    )
     assert len(failures) == 2
     assert "differs" in failures[0]
+
+
+def test_live_hub_check_compares_collection_description_without_network(monkeypatch) -> None:
+    import publish_hf
+    from hf_cards import COLLECTION_SLUG, render_all
+
+    card = load_card()
+    rendered = render_all(card)
+
+    def matching_cards(repo_id, kind):
+        return rendered["dataset_card"] if kind == "dataset" else rendered["model_card"]
+
+    seen = []
+
+    def matching_collection(slug):
+        seen.append(slug)
+        return {"description": rendered["collection_description"]}
+
+    assert (
+        publish_hf.check_live(card, fetcher=matching_cards, collection_fetcher=matching_collection)
+        == []
+    )
+    assert seen == [COLLECTION_SLUG]
+
+    def stale_collection(slug):
+        return type("Collection", (), {"description": "stale collection"})()
+
+    failures = publish_hf.check_live(
+        card, fetcher=matching_cards, collection_fetcher=stale_collection
+    )
+    assert len(failures) == 1
+    assert COLLECTION_SLUG in failures[0]
+    assert "collection description differs" in failures[0]
+
+
+def test_live_hub_check_records_collection_read_failure() -> None:
+    import publish_hf
+    from hf_cards import GateFailed, render_all
+
+    card = load_card()
+    rendered = render_all(card)
+
+    def matching_cards(repo_id, kind):
+        return rendered["dataset_card"] if kind == "dataset" else rendered["model_card"]
+
+    def broken(slug):
+        raise GateFailed("collection unavailable")
+
+    failures = publish_hf.check_live(card, fetcher=matching_cards, collection_fetcher=broken)
+    assert failures == ["collection unavailable"]
 
 
 def test_number_gate_rejects_a_seed_change_even_when_the_value_is_in_the_card() -> None:

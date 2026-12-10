@@ -22,6 +22,7 @@ SCORED_SEED = 11
 DESCRIPTION_LIMIT = 150
 NOTE_LIMIT = 500
 TITLE = "Proctor: oracle-priced agent actions"
+COLLECTION_SLUG = "caiotheodoro/proctor-oracle-priced-agent-actions-6ac7cff4a4cc3304ff39f12c"
 DISCLAIMERS = ("synthetic", "not production-validated")
 SERIALIZATION_CAVEAT = (
     "historical output of the former mismatched chat serialization (docs/DECISIONS.md, 2026-12-09)"
