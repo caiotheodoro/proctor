@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from hf_cards import (  # noqa: E402
+    COLLECTION_SLUG,
     DATASET_REPO,
     MODEL_REPO,
     ROOT,
@@ -65,8 +66,24 @@ def _live_text(repo_id: str, kind: str) -> str:
     return Path(path).read_text()
 
 
-def check_live(card: dict, fetcher=_live_text) -> list[str]:
-    """Compare gated rendered model/dataset cards with live Hub bytes. Writes nothing."""
+def _live_collection(slug: str):
+    """Read one live Hub collection. This network seam is never used by offline validation."""
+    from huggingface_hub import get_collection
+
+    try:
+        return get_collection(slug)
+    except Exception as exc:  # the owner needs the reason, not a fabricated comparison
+        raise GateFailed(f"live collection {slug} could not be read: {exc}") from exc
+
+
+def _field(obj, name: str):
+    if isinstance(obj, dict):
+        return obj.get(name)
+    return getattr(obj, name, None)
+
+
+def check_live(card: dict, fetcher=_live_text, collection_fetcher=_live_collection) -> list[str]:
+    """Compare gated rendered cards and collection text with live Hub bytes. Writes nothing."""
     rendered = render_all(card)
     for key in ("dataset_card", "model_card"):
         assert_surface(rendered[key], card)
@@ -76,6 +93,7 @@ def check_live(card: dict, fetcher=_live_text) -> list[str]:
         "dataset": (DATASET_REPO, rendered["dataset_card"]),
         "model": (MODEL_REPO, rendered["model_card"]),
     }
+    want_collection = rendered["collection_description"]
     failures = []
     for kind, (repo_id, want) in wanted.items():
         try:
@@ -94,6 +112,23 @@ def check_live(card: dict, fetcher=_live_text) -> list[str]:
                 )
             )
             failures.append(f"{repo_id} live README.md differs\n{diff}")
+    try:
+        collection = collection_fetcher(COLLECTION_SLUG)
+    except GateFailed as exc:
+        failures.append(str(exc))
+    else:
+        live_description = _field(collection, "description")
+        if live_description != want_collection:
+            diff = "\n".join(
+                difflib.unified_diff(
+                    want_collection.splitlines(),
+                    str(live_description).splitlines(),
+                    fromfile="rendered",
+                    tofile=f"live:{COLLECTION_SLUG}",
+                    lineterm="",
+                )
+            )
+            failures.append(f"{COLLECTION_SLUG} live collection description differs\n{diff}")
     return failures
 
 
@@ -130,7 +165,7 @@ def main() -> int:
         if failures:
             print("\n".join(failures), file=sys.stderr)
             return 1
-        print("live Hub cards match the rendered cards")
+        print("live Hub cards and collection description match the rendered text")
         return 0
 
     if want_model_card:
