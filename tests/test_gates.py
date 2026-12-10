@@ -24,6 +24,8 @@ PLANTED = {
     "stripe": "sk_" + "live_" + "4eC3" * 6,
     "gitlab": "glp" + "at-" + "h8J_" * 5,
     "bearer": "Bearer " + "eyJh" * 6,
+    "modal_token_id": "ak-" + "A0b1C2d3E4f5G6h7I8j9K0",
+    "modal_token_secret": "as-" + "Z9y8X7w6V5u4T3s2R1q0P9",
     "pem": "-----BEGIN " + "RSA PRIVATE " + "KEY-----",
 }
 # Shapes that are not keys and share a prefix with one. The gate has to stay quiet on these,
@@ -33,6 +35,11 @@ BENIGN = [
     "risk-adjusted-expected-loss-profile",
     "desk-" + "a1b2" * 8,
     "sk-short",
+    "ak-short",
+    "as-short",
+    "ak-" + "0123456789abcdefghijk",  # one short of the Modal token-id shape
+    "as-" + "mnopqrstuvwxyz01234567x",  # one past the Modal token-secret shape
+    "oak-0123456789abcdefghijkl",
     "sk_" + "test_fixture",
     "hf_hub",
     "ghp_x",

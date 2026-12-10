@@ -26,6 +26,8 @@ KEY = re.compile(
     rb"|gh[pousr]_[A-Za-z0-9]{20,}"
     rb"|github_pat_[A-Za-z0-9_]{20,}"
     rb"|(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20,}"  # GitLab
+    rb"|(?<![A-Za-z0-9])ak-[A-Za-z0-9]{22}(?![A-Za-z0-9])"  # Modal token id
+    rb"|(?<![A-Za-z0-9])as-[A-Za-z0-9]{22}(?![A-Za-z0-9])"  # Modal token secret
     rb"|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
 )
 

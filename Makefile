@@ -7,7 +7,8 @@ export PYTHONPATH := $(CURDIR)/cli:$(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/or
         external13-frame external13-decode external14 external14-check external14-decode external14-cases \
         external15 external15-check external15-fetch external15-frame external15-legacy-unit-audit external15-decode external15-cases \
         external15-tasks external16-check protocol20-external protocol20-dev-card protocol20 protocol20-check protocol20-train \
-        protocol20-population-audit protocol20-population-audit-check protocol20-population-audit-deep-check
+        protocol20-population-audit protocol20-population-audit-check protocol20-population-audit-deep-check \
+        reproducibility-check
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -46,6 +47,9 @@ check-paths: ## Backticked repo paths exist or are declared planned in docs/HAND
 decisions-index-check: ## Fail unless docs/DECISIONS-INDEX.md regenerates byte for byte.
 	python3 scripts/decisions_index.py --check
 
+reproducibility-check: ## Compare-only check of the h4/judge regeneration ledger and release mismatch disclosure.
+	uv run python -m proctor_eval.reproducibility check
+
 validate: ## Exit condition.
 	$(MAKE) lint
 	$(MAKE) test
@@ -54,6 +58,7 @@ validate: ## Exit condition.
 	$(MAKE) check-no-tbd
 	$(MAKE) check-paths
 	$(MAKE) decisions-index-check
+	$(MAKE) reproducibility-check
 	$(MAKE) costs-check
 	$(MAKE) stress-check
 	$(MAKE) stress12-check

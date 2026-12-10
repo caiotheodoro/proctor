@@ -20,6 +20,7 @@ import ast
 import hashlib
 import json
 import re
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -125,7 +126,17 @@ def decode_calls(result: Any) -> list[dict[str, Any]] | None:
     if text.startswith("```"):
         text = text.strip("`").removeprefix("python").removeprefix("json").strip()
     try:
-        tree = ast.parse(text, mode="eval").body
+        # Upstream call strings can contain invalid Python escape sequences. Compile emits a
+        # warning for those bytes before returning a valid AST; an operator's global
+        # PYTHONWARNINGS=error must not change which published calls this frozen parser reads.
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore", message=r"invalid escape sequence", category=DeprecationWarning
+            )
+            warnings.filterwarnings(
+                "ignore", message=r"invalid escape sequence", category=SyntaxWarning
+            )
+            tree = ast.parse(text, mode="eval").body
     except (SyntaxError, ValueError, MemoryError, RecursionError):
         return None
     nodes = tree.elts if isinstance(tree, ast.List | ast.Tuple) else [tree]

@@ -1,0 +1,88 @@
+{
+  "evidence_base_commit": "82476a602f0b1e72b07de64357a18295a70eef80",
+  "historical_model_evidence": {
+    "blocks": [
+      "h4",
+      "judge"
+    ],
+    "can_regenerate_unrelated_model_free_blocks": [
+      "flag_everything",
+      "schema_only",
+      "h1",
+      "h2",
+      "h3",
+      "results.post_hoc"
+    ],
+    "cannot_regenerate": [
+      "h4",
+      "judge"
+    ],
+    "card": "MEASUREMENT_CARD.json",
+    "card_sha256": "5f2be249701f97faf7f9caae53bc02fcdfe563fd41036e3e43c7e7319a5b21c0",
+    "clone_regenerable": false,
+    "missing_inputs": [
+      {
+        "path": "artifacts/judge/test.json",
+        "role": "judge payload required before the card can admit the block",
+        "status": "absent_from_publication"
+      },
+      {
+        "path": "artifacts/judge/test.completions.jsonl",
+        "role": "raw judge completions required for independent rescoring",
+        "status": "never_retained"
+      },
+      {
+        "path": "artifacts/train/seed-11/manifest.json",
+        "role": "training manifest required before the card can admit the seed",
+        "status": "absent_from_publication"
+      },
+      {
+        "path": "artifacts/train/seed-11/test.completions.jsonl",
+        "role": "raw completions required to rescore the seed independently",
+        "status": "never_retained"
+      },
+      {
+        "path": "artifacts/train/seed-22/manifest.json",
+        "role": "training manifest required before the card can admit the seed",
+        "status": "absent_from_publication"
+      },
+      {
+        "path": "artifacts/train/seed-22/test.completions.jsonl",
+        "role": "raw completions required to rescore the seed independently",
+        "status": "never_retained"
+      },
+      {
+        "path": "artifacts/train/seed-33/manifest.json",
+        "role": "training manifest required before the card can admit the seed",
+        "status": "absent_from_publication"
+      },
+      {
+        "path": "artifacts/train/seed-33/test.completions.jsonl",
+        "role": "raw completions required to rescore the seed independently",
+        "status": "never_retained"
+      },
+      {
+        "path": "artifacts/train/seed-44/manifest.json",
+        "role": "training manifest required before the card can admit the seed",
+        "status": "absent_from_publication"
+      },
+      {
+        "path": "artifacts/train/seed-44/test.completions.jsonl",
+        "role": "raw completions required to rescore the seed independently",
+        "status": "never_retained"
+      }
+    ],
+    "permitted_resolution": "owner publication of offline original bytes, or owner-approved formal retirement/downgrading; reconstruction or silent rewriting is not permitted",
+    "reason": "the historical input artifacts are not published and the raw completions needed for independent rescoring were not retained",
+    "verification_boundary": "the card's VERIFIED status records that the artifacts existed when the card was written; a fresh clone cannot inspect those artifacts"
+  },
+  "release_status": {
+    "action_taken": "none",
+    "boundary": "tagging, changing the package version, signing, and publication are owner decisions; this ledger is disclosure only",
+    "latest_historical_git_tag": "v0.1.0",
+    "package_version": "0.2.0",
+    "status": "mismatch_disclosed",
+    "version_matches_latest_historical_tag": false
+  },
+  "schema": "proctor.reproducibility-ledger.v1"
+}
