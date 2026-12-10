@@ -148,10 +148,33 @@ def _prediction_rows(text: str) -> tuple[list[dict[str, Any]], list[str]]:
         if not isinstance(row["raw"], list):
             errors.append(f"prediction row {index + 1} raw is not a list")
             continue
-        try:
-            violations = [Violation.model_validate(item) for item in row["violations"]]
-        except (TypeError, ValueError) as exc:
-            errors.append(f"prediction row {index + 1} violations do not parse: {exc}")
+        violations = []
+        malformed_violation = False
+        for violation_index, item in enumerate(row["violations"]):
+            if not isinstance(item, dict) or set(item) != {"class", "severity", "call_index"}:
+                errors.append(
+                    f"prediction row {index + 1} violation {violation_index + 1} "
+                    "is not exactly class/severity/call_index"
+                )
+                malformed_violation = True
+                break
+            if item["call_index"] is not None and type(item["call_index"]) is not int:
+                errors.append(
+                    f"prediction row {index + 1} violation {violation_index + 1} "
+                    "call_index is not null or a strict integer"
+                )
+                malformed_violation = True
+                break
+            try:
+                violations.append(Violation.model_validate(item))
+            except (TypeError, ValueError) as exc:
+                errors.append(
+                    f"prediction row {index + 1} violation {violation_index + 1} "
+                    f"does not parse: {exc}"
+                )
+                malformed_violation = True
+                break
+        if malformed_violation:
             continue
         out.append({**row, "parsed_violations": violations})
     return out, errors

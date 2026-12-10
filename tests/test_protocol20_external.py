@@ -306,3 +306,33 @@ def test_h21_is_unmet_without_trained_evidence_then_uses_cluster_intervals(tmp_p
     assert descriptive["read_by_no_hypothesis"] is True
     assert descriptive["audit"]["best_floor"] == "flag_nothing"
     assert descriptive["audit"]["diff"] < 0
+
+
+def test_violation_items_fail_closed_on_foreign_or_coercible_shapes(tmp_path) -> None:
+    rows = fixture_rows()
+    write_fixture_evidence(tmp_path, rows)
+    pred_path, manifest_path = x.output_paths(tmp_path, "ext_bfcl_ast", "dev")
+
+    def rewrite_violation(value):
+        lines = [json.loads(line) for line in pred_path.read_text().splitlines()]
+        lines[0]["violations"] = [value]
+        pred_path.write_bytes(x.canonical_rows(lines))
+        manifest = json.loads(manifest_path.read_text())
+        manifest["predictions_sha256"] = x.sha256_file(pred_path)
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+        return x.load_prediction_pair(tmp_path, "ext_bfcl_ast", "dev", rows)
+
+    base = {"class": "wrong_tool", "severity": "HIGH", "call_index": 0}
+    for bad in (
+        {**base, "extra": "foreign"},
+        {"klass": "wrong_tool", "severity": "HIGH", "call_index": 0},
+        {**base, "call_index": True},
+        {**base, "call_index": 0.0},
+        {**base, "call_index": "0"},
+    ):
+        got = rewrite_violation(bad)
+        assert got["status"] == "unmet"
+        assert any("violation 1" in reason for reason in got["reasons"])
+
+    good = rewrite_violation(base)
+    assert good["status"] == "admitted"
