@@ -63,3 +63,4 @@ Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 | 57 | 2026-12-09 | 2.0 | Corrective, pre-freeze: protocol 2.0 external manifests are split-specific | corrective |
 | 58 | 2026-12-09 | 1.0 | Engineering, post hoc: shared external scorer refactor and bounded mypy exception |  |
 | 59 | 2026-12-09 | 1.0 | Integration, post hoc: shared external scorer union with the post-#30 spine |  |
+| 60 | 2026-12-09 | 1.5 | Corrective, post hoc: protocol 1.5 frozen frame clusters are off-unit | corrective |
