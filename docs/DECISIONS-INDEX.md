@@ -68,3 +68,4 @@ Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 | 62 | 2026-12-10 | 1.0 | Corrective, post hoc: warning-invariant external parsing, Modal key shapes, and reproduction ledger | corrective |
 | 63 | 2026-12-10 | 1.0 | Post hoc: external-evidence dependence and checker-label-noise sensitivity artifact |  |
 | 64 | 2026-12-10 | 1.0 | Engineering, pre-live-check: pinned Hub readback client |  |
+| 65 | 2026-12-10 | 2.0 | Pre-freeze: fixture-only protocol 2.0 external-arm ingestion and H21 harness |  |
