@@ -65,3 +65,4 @@ Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 | 59 | 2026-12-09 | 1.0 | Integration, post hoc: shared external scorer union with the post-#30 spine |  |
 | 60 | 2026-12-09 | 1.5 | Corrective, post hoc: protocol 1.5 frozen frame clusters are off-unit | corrective |
 | 61 | 2026-12-09 | 2.0 | Pre-freeze: protocol 2.0 population and compute-envelope audit |  |
+| 62 | 2026-12-10 | 1.0 | Corrective, post hoc: warning-invariant external parsing, Modal key shapes, and reproduction ledger | corrective |
