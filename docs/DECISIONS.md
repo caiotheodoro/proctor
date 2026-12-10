@@ -825,3 +825,11 @@ This is a binding tightening, not a population, prompt, sampling, estimand, test
 **Verification seam.** `eval/proctor_eval/external_robustness.py` is the sole writer through `make external-robustness`; `make external-robustness-check` is compare-only and is part of `make validate`. Focused tests pin exact sign-test arithmetic, deterministic regeneration, collapse/design-effect fields, generator-matched pair availability, explicit noise non-identifiability and conclusion vocabulary. Validation results are recorded in the implementation report rather than invented here.
 
 **Alternatives rejected.** Editing frozen cards or evidence; rerunning inference; treating implementation-agent audit labels as truth; fitting a sensitivity/specificity noise model without independent human labels; reporting only unrounded p-values without dependence sensitivity; interpreting same-generator pair contrasts causally; and adding hierarchical model complexity when effective cluster counts are insufficient.
+
+## 2026-12-10 — Engineering, pre-live-check: pinned Hub readback client
+
+**Decision.** `make publish-check` is the owner-run networked readback gate and invokes `uv run --with huggingface_hub==2.6.0 python scripts/publish_hf.py --check`. The exact client pin is `huggingface_hub==2.6.0`; the target is never part of `make validate`, uploads nothing, and does not itself evidence that the live Hub currently matches. The collection target is independently bound to the collection URL in `README.md` so a wrong configured collection cannot silently satisfy the readback gate.
+
+**Boundary.** No dataset/model card is uploaded, no Hub drift is repaired, no frozen protocol/evidence/card byte is changed, and no live-check success is claimed by this entry. Current live drift remains an owner upload/readback blocker until a real networked run exits zero and its output is recorded.
+
+**Alternatives rejected.** Using an unpinned `huggingface_hub`; putting the networked check in offline validation; treating the self-referential collection constant as adequate provenance; editing the measurement card to match stale Hub text.

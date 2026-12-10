@@ -1,10 +1,13 @@
 """Hub cards are rendered from the measurement card, and a drifted loss is refused."""
 
 import json
+import re
 
 import pytest
 from hf_cards import (
+    COLLECTION_SLUG,
     DESCRIPTION_LIMIT,
+    ROOT,
     SCORED_LOSS,
     SERIALIZATION_CAVEAT,
     GateFailed,
@@ -147,6 +150,17 @@ def test_live_hub_check_compares_without_writing(monkeypatch) -> None:
     )
     assert len(failures) == 2
     assert "differs" in failures[0]
+
+
+def test_collection_slug_is_independently_bound_to_the_readme_url() -> None:
+    """The collection target cannot be retargeted merely by editing the code constant."""
+    expected = "caiotheodoro/proctor-oracle-priced-agent-actions-6ac7cff4a4cc3304ff39f12c"
+    assert COLLECTION_SLUG == expected
+    readme = (ROOT / "README.md").read_text()
+    slugs = re.findall(
+        r"https://huggingface\.co/collections/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", readme
+    )
+    assert slugs == [expected]
 
 
 def test_live_hub_check_compares_collection_description_without_network(monkeypatch) -> None:

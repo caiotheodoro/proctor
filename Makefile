@@ -1,7 +1,7 @@
 # Targets are the table of contents. validate needs no key and no GPU.
 export PYTHONPATH := $(CURDIR)/cli:$(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/oracle:$(CURDIR)/eval:$(CURDIR)/baselines/schema_check:$(CURDIR)/baselines/judge:$(CURDIR)/model
 .PHONY: help install lint test validate privacy-gate check-no-tbd check-paths leak-probe decisions-index-check costs costs-check \
-        baselines judge card posthoc mutants publish-dry stress stress-check \
+        baselines judge card posthoc mutants publish-dry publish-check stress stress-check \
         stress12 stress12-check stress12-decode stress12-sensitivity \
         stress12-sensitivity-check external13 external13-check external13-fetch \
         external13-frame external13-decode external14 external14-check external14-decode external14-cases \
@@ -152,6 +152,9 @@ mutants: ## Apply one-line mutations in a scratch copy and list the ones the tes
 publish-dry: ## Stage the Hub cards. Uploads nothing.
 	uv run python scripts/publish_hf.py --dry-run --only dataset
 	uv run python scripts/publish_collection.py
+
+publish-check: ## Fetch the live Hub cards and fail if any differs from MEASUREMENT_CARD.json. Uploads nothing.
+	uv run --with huggingface_hub==2.6.0 python scripts/publish_hf.py --check
 
 external15: ## Protocol 1.5. Rewrite EXTERNAL15_CARD.json from evidence/external15. Calls no model.
 	uv run python -m proctor_eval.external15 card
