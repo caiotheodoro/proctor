@@ -159,8 +159,9 @@ These files build no eval row and no outcome. They are integration seams for a l
 | `forge/proctor_forge/shape.py` | the moved 1.0 `skeleton` and enum-masked `shape_key` | `schema` |
 | `forge/proctor_forge/protocol20.py` | the structural grammar, poison-text inventory, split assignment, train/dev generation, eval-before-freeze refusal | `schema`, `oracle`, the 1.0/1.1 forge helpers, and eval-owned seed constants solely for `USED_SEEDS` |
 | `eval/proctor_eval/protocol20.py` | registered floor wiring, cluster bootstrap, Holm, admission fixtures, dev-card shell, compare-only check | `schema`, `forge`, `eval`, `baselines/schema_check`, `eval/proctor_eval/protocol_common.py` |
+| `eval/proctor_eval/protocol20_population.py` | deterministic pre-freeze population/envelope audit, its regression constants, and fast/deep compare-only gates | `schema`, `forge`, `eval`; `model/proctor_model/train.py` only for recipe constants in the compute envelope |
 
-`generate_p20("eval")` raises while `P20_FREEZE_COMMIT` is unset. Training accepts population `2.0` only as plumbing; no wave-1 execution is implied. `docs/PRE-REGISTRATION-2.0-DRAFT.md` is parameterized input, not a frozen protocol. The forge-to-eval seed-constant import is a narrow compatibility seam because the frozen eval modules own those constants; it does not license any forge import of scoring logic.
+`generate_p20("eval")` raises while `P20_FREEZE_COMMIT` is unset. Training accepts population `2.0` only as plumbing; no wave-1 execution is implied. `docs/PRE-REGISTRATION-2.0-DRAFT.md` is parameterized input, not a frozen protocol. The forge-to-eval seed-constant import is a narrow compatibility seam because the frozen eval modules own those constants; it does not license any forge import of scoring logic. The population audit's model import is narrower still: it reads registered recipe values and does not enter training, CUDA, network or model-weight code.
 
 ### Scoring another arm on the 1.4 rows
 

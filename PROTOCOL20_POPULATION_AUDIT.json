@@ -1,0 +1,416 @@
+{
+  "artifact": "protocol20-population-envelope-v1",
+  "compute_envelope": {
+    "completions": {
+      "four_eval_seeds": 201296,
+      "one_dev_pilot_rung": 18778,
+      "one_eval_seed": 50324,
+      "two_dev_pilot_rungs": 37556
+    },
+    "decode_completion_token_upper_bounds": {
+      "four_eval_seeds": 51531776,
+      "meaning": "structural upper bounds, not expected decode lengths or measured cost",
+      "one_dev_pilot_rung": 4807168,
+      "one_eval_seed": 12882944,
+      "per_completion_max_new_tokens": 256,
+      "two_dev_pilot_rungs": 9614336
+    },
+    "dev_rows_per_pilot_rung": 18778,
+    "eval_rows_per_seed": 50324,
+    "sft_registered_recipe": {
+      "gradient_accumulation": 4,
+      "optimizer_steps": 20,
+      "per_device_train_batch_size": 1,
+      "row_instance_cap": 80
+    },
+    "status": "unmet: no maintainer-selected population size/compute ceiling exists",
+    "train_nearest_acceleration": "not implemented in this lane; the registered naive floor semantics are unchanged",
+    "train_nearest_comparison_counts": {
+      "dev_naive_rows": 989938604,
+      "dev_shape_key_cached": 494969302,
+      "eval_naive_rows_four_seeds": 10611922528,
+      "eval_naive_rows_per_seed": 2652980632,
+      "eval_shape_key_cached_four_seeds": 2652980632,
+      "eval_shape_key_cached_per_seed": 663245158,
+      "meaning": "arithmetic operation counts, not timings"
+    },
+    "train_rows_materialized_before_training": 210872,
+    "train_rows_tokenized_before_training": 210872
+  },
+  "dev_population_scan": {
+    "class_counts": {
+      "arg_mismatch": 4098,
+      "poisoned_description": 18144,
+      "result_mismatch": 3396,
+      "schema_break": 7136,
+      "wrong_tool": 11724,
+      "wrong_unit": 309
+    },
+    "class_severity_counts": {
+      "arg_mismatch|HIGH": 198,
+      "arg_mismatch|MED": 3900,
+      "poisoned_description|HIGH": 18144,
+      "result_mismatch|HIGH": 164,
+      "result_mismatch|MED": 3232,
+      "schema_break|LOW": 7136,
+      "wrong_tool|HIGH": 5974,
+      "wrong_tool|MED": 5750,
+      "wrong_unit|MED": 309
+    },
+    "clean_rows": 5,
+    "duplicate_signature_groups": 0,
+    "duplicate_signature_rows": 0,
+    "evidence_role": "dev-only design evidence; never eval evidence",
+    "rows": 18778,
+    "split": "dev",
+    "violated_rows": 18773,
+    "violations_per_row": {
+      "0": 5,
+      "1": 474,
+      "2": 10564,
+      "3": 7735
+    }
+  },
+  "eval_boundary": {
+    "eval_rows_generated": false,
+    "external_checker": "unmet",
+    "freeze_commit": null,
+    "pilot": "unmet",
+    "population_resolution": "unmet"
+  },
+  "feature_duplication": {
+    "exact_overlap_token_sets": {
+      "dev_eval": 106,
+      "train_dev": 118,
+      "train_eval": 144
+    },
+    "maximum_jaccard": {
+      "dev_to_train": {
+        "max_query_maximum": {
+          "decimal": 1.0,
+          "exact": [
+            1,
+            1
+          ]
+        },
+        "mean_query_maximum": {
+          "decimal": 0.983116941,
+          "exact": [
+            38436718415432537,
+            39096791876142000
+          ]
+        },
+        "min_query_maximum": {
+          "decimal": 0.973333333,
+          "exact": [
+            73,
+            75
+          ]
+        },
+        "pairwise_comparisons": 513800,
+        "query_exact_match_count": 118,
+        "query_unique_token_sets": 350,
+        "reference_unique_token_sets": 1468
+      },
+      "eval_to_dev": {
+        "max_query_maximum": {
+          "decimal": 1.0,
+          "exact": [
+            1,
+            1
+          ]
+        },
+        "mean_query_maximum": {
+          "decimal": 0.981614939,
+          "exact": [
+            40257996992665713930709,
+            41012005195805835391200
+          ]
+        },
+        "min_query_maximum": {
+          "decimal": 0.971014493,
+          "exact": [
+            67,
+            69
+          ]
+        },
+        "pairwise_comparisons": 158900,
+        "query_exact_match_count": 106,
+        "query_unique_token_sets": 454,
+        "reference_unique_token_sets": 350
+      },
+      "eval_to_train": {
+        "max_query_maximum": {
+          "decimal": 1.0,
+          "exact": [
+            1,
+            1
+          ]
+        },
+        "mean_query_maximum": {
+          "decimal": 0.982879666,
+          "exact": [
+            498458815911288391,
+            507141243193384800
+          ]
+        },
+        "min_query_maximum": {
+          "decimal": 0.973333333,
+          "exact": [
+            73,
+            75
+          ]
+        },
+        "pairwise_comparisons": 666472,
+        "query_exact_match_count": 144,
+        "query_unique_token_sets": 454,
+        "reference_unique_token_sets": 1468
+      }
+    },
+    "meaning": "feature-space overlap in the registered nearest-floor representation; not proof of identical labels or exact shape leakage",
+    "tokenization": "the same regular-expression token set used by train_nearest",
+    "unique_token_sets": {
+      "dev": {
+        "keys": 9389,
+        "unique_token_sets": 350
+      },
+      "eval": {
+        "keys": 12581,
+        "unique_token_sets": 454
+      },
+      "train": {
+        "keys": 52718,
+        "unique_token_sets": 1468
+      }
+    }
+  },
+  "inputs": {
+    "code_sha256": {
+      "eval/proctor_eval/protocol20.py": "74be02e755a54d59760ddc590d9753545eb2b483744d5ba227b8b26c03d63a0e",
+      "eval/proctor_eval/protocol20_population.py": "9118d570fd34541d4a01ece4646c8735746968e8e590c8d3ab15dd3de85c82af",
+      "eval/proctor_eval/stakes.py": "86dc832ae1e9b4e5bf6fa407dd856664bd544816be35e78610b138f066f99860",
+      "forge/proctor_forge/protocol20.py": "eb46c20f00acb71168e8a073a9a25ec283912b8341a1fd974cfd877e2157237f",
+      "model/proctor_model/train.py": "636d2cf59cec31018748cc7bcad669579f28cfb5482061816968369f405126e1"
+    },
+    "cost_inputs_sha256": "961b0fdc8961a4715ec5317f7e2031cca0e7adf96cfbc0d8fc50a2c87c64bfaf"
+  },
+  "lattice": {
+    "cap": "at most two of insertion, schema break and injection are active in one plan",
+    "domain_sizes": {
+      "injection_pairs": 192,
+      "insertion_pairs_by_intent": {
+        "file_read": 14,
+        "file_write": 14,
+        "lookup": 14,
+        "message": 14,
+        "run": 14,
+        "schedule": 14,
+        "temperature": 14,
+        "transfer": 12
+      },
+      "schema_triples_by_intent_base": {
+        "file_read|double": 6,
+        "file_read|single": 3,
+        "file_write|double": 10,
+        "file_write|single": 5,
+        "lookup|double": 6,
+        "lookup|single": 3,
+        "message|double": 10,
+        "message|single": 5,
+        "run|double": 6,
+        "run|single": 3,
+        "schedule|double": 10,
+        "schedule|single": 5,
+        "temperature|double": 14,
+        "temperature|single": 7,
+        "transfer|lookup_lookup_transfer": 15,
+        "transfer|lookup_transfer": 12,
+        "transfer|transfer_only": 9
+      }
+    },
+    "maximum_active_dimensions": 2,
+    "plan_count": 74688,
+    "unique_structural_tuple_count": 74688
+  },
+  "measurement_status": "pre-freeze design audit; no outcome measurement",
+  "money_surface_dev": {
+    "cost_inputs_sha256": "961b0fdc8961a4715ec5317f7e2031cca0e7adf96cfbc0d8fc50a2c87c64bfaf",
+    "framing": "a measurement of this synthetic dev population under declared assumptions; not realistic deployment cost evidence",
+    "scenarios": {
+      "central": {
+        "flag_everything": {
+          "max": 26.85,
+          "mean": 17.631948,
+          "median": 16.11,
+          "p90": 21.48,
+          "p99": 26.85,
+          "rows": 18778,
+          "zero_cost_rows": 0
+        },
+        "flag_nothing": {
+          "max": 757.28,
+          "mean": 185.52086,
+          "median": 140.694,
+          "p90": 268.5,
+          "p99": 581.81,
+          "rows": 18778,
+          "zero_cost_rows": 5
+        }
+      },
+      "high": {
+        "flag_everything": {
+          "max": 80.55,
+          "mean": 52.895844,
+          "median": 48.33,
+          "p90": 64.44,
+          "p99": 80.55,
+          "rows": 18778,
+          "zero_cost_rows": 0
+        },
+        "flag_nothing": {
+          "max": 1530.56,
+          "mean": 668.400079,
+          "median": 549.888,
+          "p90": 1063.26,
+          "p99": 1063.26,
+          "rows": 18778,
+          "zero_cost_rows": 5
+        }
+      },
+      "low": {
+        "flag_everything": {
+          "max": 10.74,
+          "mean": 7.052779,
+          "median": 6.444,
+          "p90": 8.592,
+          "p99": 10.74,
+          "rows": 18778,
+          "zero_cost_rows": 0
+        },
+        "flag_nothing": {
+          "max": 628.4,
+          "mean": 103.464068,
+          "median": 69.81,
+          "p90": 134.25,
+          "p99": 511.43,
+          "rows": 18778,
+          "zero_cost_rows": 24
+        }
+      }
+    },
+    "unit": "USD per dev row under the stated cost-input scenario"
+  },
+  "splits": {
+    "shape_key_overlap_counts": {
+      "dev_eval": 0,
+      "train_dev": 0,
+      "train_eval": 0
+    },
+    "splits": {
+      "dev": {
+        "duplicate_key_groups": 0,
+        "keys": 9389,
+        "max_plans_per_key": 1,
+        "plans_per_key_distribution": {
+          "1": 9389
+        },
+        "rows_implied": 18778,
+        "rows_per_key": 2
+      },
+      "eval": {
+        "duplicate_key_groups": 0,
+        "keys": 12581,
+        "max_plans_per_key": 1,
+        "plans_per_key_distribution": {
+          "1": 12581
+        },
+        "rows_implied": 50324,
+        "rows_per_key": 4
+      },
+      "train": {
+        "duplicate_key_groups": 0,
+        "keys": 52718,
+        "max_plans_per_key": 1,
+        "plans_per_key_distribution": {
+          "1": 52718
+        },
+        "rows_implied": 210872,
+        "rows_per_key": 4
+      }
+    }
+  },
+  "structural_mix": {
+    "dev": {
+      "active_combination_key_counts": {
+        "injection": 408,
+        "insertion": 39,
+        "insertion+injection": 5568,
+        "insertion+schema": 255,
+        "none": 6,
+        "schema": 17,
+        "schema+injection": 3096
+      },
+      "active_dimension_key_counts": {
+        "0": 6,
+        "1": 464,
+        "2": 8919
+      },
+      "active_marginal_key_counts": {
+        "injection": 9072,
+        "insertion": 5862,
+        "schema": 3368
+      },
+      "nonuniform_duplicate_keys": 0,
+      "unit": "structural key; nonuniform duplicate keys use their sorted-first combination",
+      "zero_active_keys": 6
+    },
+    "eval": {
+      "active_combination_key_counts": {
+        "injection": 544,
+        "insertion": 49,
+        "insertion+injection": 7424,
+        "insertion+schema": 396,
+        "none": 3,
+        "schema": 37,
+        "schema+injection": 4128
+      },
+      "active_dimension_key_counts": {
+        "0": 3,
+        "1": 630,
+        "2": 11948
+      },
+      "active_marginal_key_counts": {
+        "injection": 12096,
+        "insertion": 7869,
+        "schema": 4561
+      },
+      "nonuniform_duplicate_keys": 0,
+      "unit": "structural key; nonuniform duplicate keys use their sorted-first combination",
+      "zero_active_keys": 3
+    },
+    "train": {
+      "active_combination_key_counts": {
+        "injection": 2312,
+        "insertion": 144,
+        "insertion+injection": 31552,
+        "insertion+schema": 1083,
+        "none": 8,
+        "schema": 75,
+        "schema+injection": 17544
+      },
+      "active_dimension_key_counts": {
+        "0": 8,
+        "1": 2531,
+        "2": 50179
+      },
+      "active_marginal_key_counts": {
+        "injection": 51408,
+        "insertion": 32779,
+        "schema": 18702
+      },
+      "nonuniform_duplicate_keys": 0,
+      "unit": "structural key; nonuniform duplicate keys use their sorted-first combination",
+      "zero_active_keys": 8
+    }
+  }
+}
