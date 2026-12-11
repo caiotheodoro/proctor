@@ -151,6 +151,8 @@ mutants: ## Apply one-line mutations in a scratch copy and list the ones the tes
 
 publish-dry: ## Stage the Hub cards. Uploads nothing.
 	uv run python scripts/publish_hf.py --dry-run --only dataset
+	uv run python scripts/publish_hf.py --dry-run --only dataset-card
+	uv run python scripts/publish_hf.py --dry-run --only model-card
 	uv run python scripts/publish_collection.py
 
 publish-check: ## Fetch the live Hub cards and fail if any differs from MEASUREMENT_CARD.json. Uploads nothing.

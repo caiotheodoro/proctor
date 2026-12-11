@@ -17,8 +17,10 @@ from hf_cards import (
     collection_description,
     collection_gates,
     dataset_card,
+    dataset_note,
     load_card,
     model_card,
+    model_note,
     scored_loss,
     stage_dataset,
     stage_model,
@@ -90,6 +92,22 @@ def test_dataset_card_carries_the_caveat() -> None:
     assert SERIALIZATION_CAVEAT in dataset_card(card, counts)
 
 
+def test_every_trained_hub_surface_carries_the_caveat_beside_the_figure() -> None:
+    card = load_card()
+    counts = {split: card["contract"][f"{split}_tasks"] for split in ("train", "dev", "test")}
+    trained = f"{card['results']['published']['trained_enforce']:.2f}"
+    surfaces = {
+        "dataset_note": dataset_note(card),
+        "model_note": model_note(card),
+        "dataset_card": dataset_card(card, counts),
+        "model_card": model_card(card),
+    }
+    for name, text in surfaces.items():
+        assert trained in text, name
+        assert SERIALIZATION_CAVEAT in text, name
+        assert text.index(SERIALIZATION_CAVEAT) > text.index(trained), name
+
+
 def test_assert_surface_rejects_a_trained_figure_without_caveat() -> None:
     card = load_card()
     text = model_card(card).replace(SERIALIZATION_CAVEAT, "")
@@ -110,6 +128,52 @@ def test_staged_card_texts_pass_the_offline_number_gate() -> None:
     counts = {split: card["contract"][f"{split}_tasks"] for split in ("train", "dev", "test")}
     assert_numbers_from_card(dataset_card(card, counts), card)
     assert_numbers_from_card(model_card(card), card)
+
+
+def test_dataset_card_only_dry_run_stages_no_dataset_rows(monkeypatch, tmp_path) -> None:
+    import publish_hf
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("dataset-card mode staged dataset rows")
+
+    monkeypatch.setattr(publish_hf, "BUILD", tmp_path)
+    monkeypatch.setattr(publish_hf, "stage_dataset", forbidden)
+    monkeypatch.setattr("sys.argv", ["publish_hf.py", "--dry-run", "--only", "dataset-card"])
+    assert publish_hf.main() == 0
+    out = tmp_path / "proctor-dataset-card"
+    assert (out / "README.md").is_file()
+    assert not list(out.glob("*.jsonl"))
+    assert SERIALIZATION_CAVEAT in (out / "README.md").read_text()
+
+
+def test_dataset_card_push_uploads_only_the_card(monkeypatch, tmp_path) -> None:
+    import publish_hf
+
+    pushed = []
+
+    def forbidden_folder_push(*args, **kwargs):
+        raise AssertionError("dataset-card mode uploaded the dataset folder")
+
+    monkeypatch.setattr(publish_hf, "BUILD", tmp_path)
+    monkeypatch.setattr(publish_hf, "_push", forbidden_folder_push)
+    monkeypatch.setattr(
+        publish_hf,
+        "_push_card",
+        lambda repo_id, kind, text: pushed.append((repo_id, kind, text)),
+    )
+    monkeypatch.setattr("sys.argv", ["publish_hf.py", "--push", "--only", "dataset-card"])
+    assert publish_hf.main() == 0
+    assert len(pushed) == 1
+    repo_id, kind, text = pushed[0]
+    assert (repo_id, kind) == ("caiotheodoro/proctor-desk", "dataset")
+    assert text == (tmp_path / "proctor-dataset-card" / "README.md").read_text()
+
+
+def test_publish_dry_stages_both_card_only_surfaces() -> None:
+    makefile = (ROOT / "Makefile").read_text()
+    target = makefile.split("publish-dry:", 1)[1].split("\n\n", 1)[0]
+    assert "--dry-run --only dataset-card" in target
+    assert "--dry-run --only model-card" in target
 
 
 def test_check_mode_compares_before_any_staging(monkeypatch) -> None:

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from claims_numbers import NUMBER, measurement_numbers, measurement_spans
+from hf_cards import README_SERIALIZATION_CAVEAT, SERIALIZATION_CAVEAT
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -180,13 +181,13 @@ def split_readme_12(readme: str) -> str:
 
 
 def test_trained_arm_figures_carry_the_serialization_caveat() -> None:
-    caveat = "historical output of the former mismatched chat serialization"
+    trained_patterns = [pattern for pattern, keys in BINDINGS if PUB + "trained_enforce" in keys]
+    assert trained_patterns, "the trained-arm binding itself is missing"
+    caveats = (SERIALIZATION_CAVEAT, README_SERIALIZATION_CAVEAT)
     for line in (ROOT / "README.md").read_text().splitlines():
-        trained = "scores 2.86 enforce loss on each of seeds" in line or line.startswith(
-            "| Trained arm, four seeds"
-        )
-        if trained:
-            assert caveat in line
+        flat = " ".join(line.split())
+        if any(re.search(pattern, flat) for pattern in trained_patterns):
+            assert any(caveat in line for caveat in caveats), line
 
 
 def test_stakes_sentence_is_bound_to_costs_json() -> None:
@@ -482,6 +483,17 @@ def test_no_readme_paragraph_runs_past_150_words() -> None:
         if len(stripped.split()) > 150:
             long.append((len(stripped.split()), stripped[:80]))
     assert long == []
+
+
+def test_readme_orders_plain_protocol_blocks_before_protocol10_history() -> None:
+    readme = (ROOT / "README.md").read_text()
+    stakes = readme.index(STAKES_LEAD)
+    later = readme.index("## Later protocols")
+    history = readme.index("## History: protocol 1.0")
+    status = readme.index("## Status")
+    figure = readme.index("docs/assets/fig-loss-light.svg")
+    assert stakes < later < history < figure < status
+    assert "## Results" not in readme
 
 
 def test_later_readme_blocks_are_plain_and_short() -> None:

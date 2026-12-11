@@ -59,4 +59,6 @@ planned: `artifacts/`, `docs/PRE-REGISTRATION-1.7.md`, `evidence/external14/audi
 
 planned: `evidence/protocol20/`
 
+**Open:** live Hub serialization-caveat correction and readback. Trigger: the owner pushes `--only model-card` and `--only dataset-card`, then runs `make publish-check` with the proper token and records the real exit status. The repository renders caveated card text offline; no unattended lane may upload it.
+
 **Open:** protocol 2.0 population resolution, the maintainer-selected population-size/compute ceiling, pilot values, external dev predictions, cost-input integration, the freeze commit, four admitted model seeds and the two-reader audit are unmet. The trigger is the ordered owner/GPU/external/human sequence named in `docs/PRE-REGISTRATION-2.0-DRAFT.md`, read with the measured current envelope in `PROTOCOL20_POPULATION_AUDIT.json`; none may be fabricated or filled before its evidence exists. For protocols already scored, **Open:** nothing in the protocol. H4 and the judge loss are in `MEASUREMENT_CARD.json`. The frozen pre-registration still names the triggers; it is not edited.
