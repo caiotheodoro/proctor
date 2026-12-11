@@ -27,6 +27,9 @@ DISCLAIMERS = ("synthetic", "not production-validated")
 SERIALIZATION_CAVEAT = (
     "historical output of the former mismatched chat serialization (docs/DECISIONS.md, 2026-12-09)"
 )
+README_SERIALIZATION_CAVEAT = SERIALIZATION_CAVEAT.replace(
+    "docs/DECISIONS.md", "`docs/DECISIONS.md`"
+)
 try:
     from claims_numbers import measurement_numbers, measurement_spans
 except ImportError:  # direct package-style import in editor tooling

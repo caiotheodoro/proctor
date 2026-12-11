@@ -3,7 +3,9 @@
 
   uv run python scripts/publish_hf.py --dry-run
   uv run python scripts/publish_hf.py --push --only dataset
+  uv run python scripts/publish_hf.py --push --only dataset-card
   uv run python scripts/publish_hf.py --push --only model
+  uv run python scripts/publish_hf.py --push --only model-card
   uv run python scripts/publish_hf.py --check   # owner network readback; never in validate
 
 The model upload refuses an adapter whose test enforce loss is not the scored
@@ -29,6 +31,7 @@ from hf_cards import (  # noqa: E402
     assert_numbers_from_card,
     assert_surface,
     collection_gates,
+    dataset_card,
     load_card,
     model_card,
     render_all,
@@ -137,7 +140,7 @@ def main() -> int:
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="stage only")
     mode.add_argument("--push", action="store_true", help="upload after the gates pass")
-    ap.add_argument("--only", choices=["dataset", "model", "model-card"])
+    ap.add_argument("--only", choices=["dataset", "dataset-card", "model", "model-card"])
     ap.add_argument(
         "--check",
         action="store_true",
@@ -157,6 +160,7 @@ def main() -> int:
         return 1
 
     want_dataset = args.only in (None, "dataset")
+    want_dataset_card = args.only == "dataset-card"
     want_model = args.only in (None, "model")
     want_model_card = args.only == "model-card"
 
@@ -167,6 +171,19 @@ def main() -> int:
             return 1
         print("live Hub cards and collection description match the rendered text")
         return 0
+
+    if want_dataset_card:
+        counts = {split: card["contract"][f"{split}_tasks"] for split in ("train", "dev", "test")}
+        text = dataset_card(card, counts)
+        assert_surface(text, card)
+        assert_numbers_from_card(text, card)
+        dest = BUILD / "proctor-dataset-card"
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / "README.md").write_text(text)
+        print(f"dataset card staged -> {dest}")
+        if args.dry_run:
+            print("dry run: nothing uploaded")
+            return 0
 
     if want_model_card:
         text = model_card(card)
@@ -206,6 +223,10 @@ def main() -> int:
 
     if want_dataset:
         _push(DATASET_REPO, "dataset", BUILD / "proctor-desk")
+    if want_dataset_card:
+        _push_card(
+            DATASET_REPO, "dataset", (BUILD / "proctor-dataset-card" / "README.md").read_text()
+        )
     if want_model and (BUILD / "proctor-qlora-grpo").is_dir():
         _push(MODEL_REPO, "model", BUILD / "proctor-qlora-grpo")
     if want_model_card:

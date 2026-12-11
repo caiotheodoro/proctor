@@ -14,7 +14,7 @@
   <a href="https://huggingface.co/datasets/caiotheodoro/proctor-desk"><img src="https://img.shields.io/badge/dataset-proctor--desk-666660?style=flat-square&amp;labelColor=111111" alt="dataset: proctor-desk on Hugging Face"></a>
 </p>
 
-<p align="center"><a href="#run"><strong>Run</strong></a> · <a href="#results">Results</a> · <a href="#status">Status</a> · <a href="#limits">Limits</a></p>
+<p align="center"><a href="#run"><strong>Run</strong></a> · <a href="#later-protocols">Protocols</a> · <a href="#history-protocol-one-zero">History</a> · <a href="#status">Status</a> · <a href="#limits">Limits</a></p>
 
 <p align="center">
   <picture>
@@ -25,30 +25,9 @@
 
 A wrong tool call has a price, and a detector is worth what it saves against the cheapest arm that needs no model. On this repository's first population that arm was six surface rules, so the first protocol settles nothing about detection.
 
-The later protocols ask the question on populations those rules do not solve, the last one on calls this repository did not write. On the earlier populations no model arm has beaten the cheapest arm; the fresh-population result below is cost-ratio dependent, and its semantic-reading control is not licensed.
-
-## Results
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-loss-dark.svg">
-    <img src="docs/assets/fig-loss-light.svg" alt="Bar chart of expected loss by arm on the test split, for the enforce and audit cost profiles. The figures are the ones in the paragraphs and the Status table below." width="720">
-  </picture>
-</p>
-
-Expected loss by arm on the test split, both cost profiles on one scale. Muted bars are post hoc arms, and the trained arm has an enforce figure only. Every number is read from `MEASUREMENT_CARD.json` by `python3 scripts/make_readme_figure.py`.
-
 **Stakes.** The user is the operator of an agent gateway who must allow or block each call. On the 1.0 test split the only money-moving violation changes a transfer by 0.01 dollars, while one false block costs the operator 5.37 dollars of reviewer time at an assumed 5 minutes and the BLS median wage for software developers, QA analysts and testers (`docs/STAKES.md`, `evidence/costs.json`). Priced in dollars at the central inputs, `train_lookup` is cheaper than `flag_nothing` on the 1.0 test split, post hoc (`evidence/costs.json`).
 
-On the 252-task test split, `flag_everything` scores 117.56 expected loss when a false block is expensive and 23.51 when a missed call is expensive. `schema_only` scores 2.71 and 13.57 on those same profiles. The paired difference on the enforce profile is -114.85, and the 95% interval runs from -119.77 to -110.26, entirely below 0. `schema_only` recall is 1.0 on `schema_break` and 0.0 on `wrong_unit`. The schema check beats the floor where false blocks dominate, and it stays blind to a unit that the schema already allows.
-
-Proctor builds a synthetic operations desk — eight tools, six violation classes — and recomputes the violation set with a program. No model sits inside that program. `flag_everything` predicts every class the contract prices. `schema_only` predicts only a broken argument. The trained arm, QLoRA then GRPO on `Qwen/Qwen2.5-1.5B-Instruct`, scores 2.86 enforce loss on each of seeds 11, 22, 33, and 44, a historical output of the former mismatched chat serialization (`docs/DECISIONS.md`, 2026-12-09). The across-seed standard deviation is 0.0. That loss sits 0.14 above `schema_only`, so H4 does not license a win. The same model as a prompted judge scored the test split and missed the parse on all 252 completions, so every prediction is empty. That arm's enforce loss is 2.86 and its audit loss is 14.29. The card's verdict is `VERIFIED`.
-
-**Post hoc, and not pre-registered.** The two paragraphs above are the protocol's own arms. Read them next to an arm the protocol left out. A detector that flags nothing scores 2.86 on enforce and 14.29 on audit, so it beats `flag_everything` on both profiles. `flag_everything` is the better constant arm only when a miss costs more than 8.23 times a false block, and the two frozen profiles put that ratio at 5 and 0.2. Against the empty prediction, `schema_only` gains 0.14 on enforce and 0.71 on audit, which is the `schema_break` cell and nothing else. The judge and all 4 trained seeds score exactly the empty-prediction loss, and 0 of the judge's 252 completions parsed. No model arm produced a scored prediction, and the standard deviation of 0.0 is four identical outputs, not stability.
-
-**Post hoc, and not pre-registered.** A lookup table fit on training labels, keyed on the shape of a trace and holding no oracle rule, scores 0.69 on enforce and 0.14 on audit, because all 12 trace shapes in the test split also occur in the train split. A trained arm that did separate from the empty prediction on these splits could be reciting. Per-task loss is constant inside six of the seven cells, and 8 fresh data seeds reproduce every model-free mean with standard deviation 0.0. The 95% interval above therefore describes resampling a cell mix that the design fixes. Resampled inside cells it runs from -116.27 to -113.6. These figures are `results.post_hoc` in `MEASUREMENT_CARD.json`, and the last entry in `docs/DECISIONS.md` marks every one of them post hoc.
-
-The test split is data seed 999, 36 of each of the seven cells. That seed is not used for training and not used to choose a result. Model seeds, when the trained arm runs, are 11, 22, 33, and 44. Severity weights are 5, 2, and 1. The audit profile prices a miss at 5 and a false block at 1. The enforce profile prices a miss at 1 and a false block at 5. The interval is a 95% bootstrap with 1000 resamples.
+The later protocols ask the question on populations those rules do not solve, the last one on calls this repository did not write. On the earlier populations no model arm has beaten the cheapest arm; the fresh-population result below is cost-ratio dependent, and its semantic-reading control is not licensed.
 
 ## Later protocols
 
@@ -67,6 +46,29 @@ Each later protocol in plain terms, oldest first. The Status table below gives t
 **Protocol 1.5, post hoc with respect to 1.0, 1.1, 1.2, 1.3 and 1.4, and descriptive only after corrective demotion.** It asked whether fresh third-party live calls would support the same model reading. The population was a fresh public function-calling frame, but the frozen frame cluster assignment is off-unit after post-hoc review, and the only decode used a mixed thread configuration and is demoted to descriptive non-registered evidence. Descriptively the result is cost-ratio dependent, and the reader-reads-call claim is not licensed because a cheap surface control exceeds both models. The floor was the fixed cheap comparators in `EXTERNAL15_CARD.json`. [Detail](docs/PROTOCOLS.md#protocol-one-five).
 
 **Protocol 1.6, post hoc with respect to 1.0, 1.1, 1.2, 1.3, 1.4 and 1.5, and read-only after post-hoc corrective review.** It asked whether paired tau trajectory outcomes could support a narrow census measurement. The population was the frozen retail asset's pinned records. The census passed its implementation feasibility gate, but post-hoc duplicate-unit review made the frozen cluster arithmetic invalid as written, so the lane is read-only and no model evidence exists. The floor is absent because no decode or final card is admitted. [Detail](docs/PROTOCOLS.md#protocol-one-six).
+
+<a id="history-protocol-one-zero"></a>
+
+## History: protocol 1.0
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-loss-dark.svg">
+    <img src="docs/assets/fig-loss-light.svg" alt="Bar chart of expected loss by arm on the test split, for the enforce and audit cost profiles. The figures are the ones in the paragraphs and the Status table below." width="720">
+  </picture>
+</p>
+
+Expected loss by arm on the test split, both cost profiles on one scale. Muted bars are post hoc arms, and the trained arm has an enforce figure only. Every number is read from `MEASUREMENT_CARD.json` by `python3 scripts/make_readme_figure.py`.
+
+On the 252-task test split, `flag_everything` scores 117.56 expected loss when a false block is expensive and 23.51 when a missed call is expensive. `schema_only` scores 2.71 and 13.57 on those same profiles. The paired difference on the enforce profile is -114.85, and the 95% interval runs from -119.77 to -110.26, entirely below 0. `schema_only` recall is 1.0 on `schema_break` and 0.0 on `wrong_unit`. The schema check beats the floor where false blocks dominate, and it stays blind to a unit that the schema already allows.
+
+Proctor builds a synthetic operations desk — eight tools, six violation classes — and recomputes the violation set with a program. No model sits inside that program. `flag_everything` predicts every class the contract prices. `schema_only` predicts only a broken argument. The trained arm, QLoRA then GRPO on `Qwen/Qwen2.5-1.5B-Instruct`, scores 2.86 enforce loss on each of seeds 11, 22, 33, and 44, a historical output of the former mismatched chat serialization (`docs/DECISIONS.md`, 2026-12-09). The across-seed standard deviation is 0.0. That loss sits 0.14 above `schema_only`, so H4 does not license a win. The same model as a prompted judge scored the test split and missed the parse on all 252 completions, so every prediction is empty. That arm's enforce loss is 2.86 and its audit loss is 14.29. The card's verdict is `VERIFIED`.
+
+**Post hoc, and not pre-registered.** The two paragraphs above are the protocol's own arms. Read them next to an arm the protocol left out. A detector that flags nothing scores 2.86 on enforce and 14.29 on audit, so it beats `flag_everything` on both profiles. `flag_everything` is the better constant arm only when a miss costs more than 8.23 times a false block, and the two frozen profiles put that ratio at 5 and 0.2. Against the empty prediction, `schema_only` gains 0.14 on enforce and 0.71 on audit, which is the `schema_break` cell and nothing else. The judge and all 4 trained seeds score exactly the empty-prediction loss, and 0 of the judge's 252 completions parsed. No model arm produced a scored prediction, and the standard deviation of 0.0 is four identical outputs, not stability.
+
+**Post hoc, and not pre-registered.** A lookup table fit on training labels, keyed on the shape of a trace and holding no oracle rule, scores 0.69 on enforce and 0.14 on audit, because all 12 trace shapes in the test split also occur in the train split. A trained arm that did separate from the empty prediction on these splits could be reciting. Per-task loss is constant inside six of the seven cells, and 8 fresh data seeds reproduce every model-free mean with standard deviation 0.0. The 95% interval above therefore describes resampling a cell mix that the design fixes. Resampled inside cells it runs from -116.27 to -113.6. These figures are `results.post_hoc` in `MEASUREMENT_CARD.json`, and the last entry in `docs/DECISIONS.md` marks every one of them post hoc.
+
+The test split is data seed 999, 36 of each of the seven cells. That seed is not used for training and not used to choose a result. Model seeds, when the trained arm runs, are 11, 22, 33, and 44. Severity weights are 5, 2, and 1. The audit profile prices a miss at 5 and a false block at 1. The enforce profile prices a miss at 1 and a false block at 5. The interval is a 95% bootstrap with 1000 resamples.
 
 ## Status
 

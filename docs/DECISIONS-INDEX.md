@@ -2,6 +2,8 @@
 
 Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 
+Read the rows oldest first. `corrective` in the final column means the row amends an earlier decision but its text does not name that decision in a machine-readable `Supersedes` line; open the dated entry before relying on it.
+
 | # | Date | Protocol | Decision | Supersedes |
 |---|---|---|---|---|
 | 1 | 2026-10-06 | 1.0 | Spine before source |  |
@@ -47,7 +49,7 @@ Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 | 41 | 2026-12-06 | 1.5 | Protocol 1.5 pre-inference strictness correction: foreign artifacts, order resolution, decode-id wording and H16 meaning |  |
 | 42 | 2026-12-06 | 1.5 | Protocol 1.5 pre-inference evidence-boundary correction: shared strict admission, canonical timestamps, unambiguous JSON and filesystem types |  |
 | 43 | 2026-12-07 | 1.5 | Protocol 1.5 output publication, later demoted; H15 is numerically cost-ratio dependent and H16 is not licensed |  |
-| 44 | 2026-12-07 | 1.5 | Corrective, post hoc: protocol 1.5 model outputs are demoted for the batch-thread violation | the immediately preceding protocol-1.5 result-publication entry wherever it call |
+| 44 | 2026-12-07 | 1.5 | Corrective, post hoc: protocol 1.5 model outputs are demoted for the batch-thread violation | the immediately preceding protocol-1.5 result-publication entry wherever it… |
 | 45 | 2026-12-08 | 1.6 | Protocol 1.6 freeze and stage-0 census status recorded |  |
 | 46 | 2026-12-08 | 1.6 | Corrective, post hoc: protocol 1.6 is read-only and no inference proceeds under it | corrective |
 | 47 | 2026-12-09 | 1.0 | Corrective, post hoc: the training harness uses the pinned chat template fail-closed | corrective |
@@ -59,7 +61,7 @@ Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 | 53 | 2026-12-09 | 1.0 | Tau successor remains open; audit readiness is scaffolding only |  |
 | 54 | 2026-12-09 | 1.0 | Corrective, post hoc: external-checker runner execution seam | corrective |
 | 55 | 2026-12-09 | 2.0 | Protocol 2.0 pre-freeze spine is an unfrozen implementation seam |  |
-| 56 | 2026-12-09 | 2.0 | Corrective, pre-freeze: protocol 2.0 uses the full finite Cartesian structural lattice | the population-boundary paragraph of the immediately preceding protocol-2.0 spin |
+| 56 | 2026-12-09 | 2.0 | Corrective, pre-freeze: protocol 2.0 uses the full finite Cartesian structural lattice | the population-boundary paragraph of the immediately preceding protocol-2.0… |
 | 57 | 2026-12-09 | 2.0 | Corrective, pre-freeze: protocol 2.0 external manifests are split-specific | corrective |
 | 58 | 2026-12-09 | 1.0 | Engineering, post hoc: shared external scorer refactor and bounded mypy exception |  |
 | 59 | 2026-12-09 | 1.0 | Integration, post hoc: shared external scorer union with the post-#30 spine |  |
@@ -70,3 +72,4 @@ Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 | 64 | 2026-12-10 | 1.0 | Engineering, pre-live-check: pinned Hub readback client |  |
 | 65 | 2026-12-10 | 2.0 | Pre-freeze: fixture-only protocol 2.0 external-arm ingestion and H21 harness |  |
 | 66 | 2026-12-10 | 1.4 | Protocol 1.4 human audit timing deviation |  |
+| 67 | 2026-12-11 | 1.0 | Documentation integration: history ordering, dataset card-only publishing, stranger-readable index |  |
