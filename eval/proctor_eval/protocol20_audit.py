@@ -365,6 +365,25 @@ def validate_two_reader_analysis(block: object) -> None:
     if total != cases or diagonal != agree or total - diagonal != disagreement_cases:
         raise ValueError("two-reader confusion counts are inconsistent with agreement counts")
 
+    left_marginals = {
+        label: sum(row.values()) for label, row in confusion.items() if isinstance(row, dict)
+    }
+    right_marginals: dict[str, int] = {}
+    for row in confusion.values():
+        assert isinstance(row, dict)
+        for label, count in row.items():
+            right_marginals[label] = right_marginals.get(label, 0) + count
+    confusion_labels = sorted(set(left_marginals) | set(right_marginals))
+    observed = diagonal / cases
+    expected = (
+        sum(
+            left_marginals.get(label, 0) * right_marginals.get(label, 0)
+            for label in confusion_labels
+        )
+        / cases**2
+    )
+    confusion_kappa = None if expected == 1.0 else (observed - expected) / (1.0 - expected)
+
     kappa = block["kappa"]
     if not _exact_key_set(kappa, {"bootstrap95", "value"}):
         raise ValueError("two-reader audit kappa does not carry exactly the registered keys")
@@ -372,6 +391,8 @@ def validate_two_reader_analysis(block: object) -> None:
     kappa_value = kappa["value"]
     if kappa_value is not None and not _exact_finite_float(kappa_value):
         raise ValueError("two-reader audit kappa is neither null nor an exact finite float")
+    if kappa_value != confusion_kappa:
+        raise ValueError("two-reader audit kappa is inconsistent with its confusion matrix")
     kappa_bootstrap = kappa["bootstrap95"]
     if not _exact_key_set(
         kappa_bootstrap, {"degenerate_resamples", "hi", "lo", "resamples", "seed"}

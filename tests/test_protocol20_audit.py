@@ -248,6 +248,11 @@ def test_two_reader_analysis_admission_rejects_shallow_or_inconsistent_blocks() 
     with pytest.raises(ValueError, match="confusion counts"):
         validate_two_reader_analysis(bad_confusion)
 
+    bad_kappa_value = copy.deepcopy(valid)
+    bad_kappa_value["kappa"]["value"] = 1.0
+    with pytest.raises(ValueError, match="inconsistent with its confusion matrix"):
+        validate_two_reader_analysis(bad_kappa_value)
+
     bad_bootstrap = copy.deepcopy(valid)
     bad_bootstrap["kappa"]["bootstrap95"]["seed"] = 2
     with pytest.raises(ValueError, match="bootstrap metadata"):
