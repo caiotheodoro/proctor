@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import random
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -121,6 +122,7 @@ class Plan:
 INSERTION_POSITIONS = ("first", "last")
 SCHEMA_KINDS = ("int_as_str", "str_as_int", "missing_key", "extra_key")
 P20_EXTRA_KEY = "unexpected_p20"
+FREEZE_COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 VARIANT_SHARES = (
     ("none", 8),
     ("arg_mismatch", 5),
@@ -129,16 +131,27 @@ VARIANT_SHARES = (
 )
 
 
+def valid_freeze_commit(value: object) -> bool:
+    """A 40-character lowercase hex commit id, with JSON-exact string typing."""
+    return type(value) is str and FREEZE_COMMIT_RE.fullmatch(value) is not None
+
+
 def bucket(text: str) -> str:
+    if type(text) is not str or not text:
+        raise ValueError("bucket input is a nonempty exact string")
     x = int(hashlib.sha256(f"{P20_SALT}|{text}".encode()).hexdigest()[:8], 16) / 2**32
     return next(name for name, upper in P20_BUCKETS if x < upper)
 
 
 def split_of(plan: Plan, key: str) -> str:
+    if type(plan) is not Plan or type(key) is not str or not key:
+        raise ValueError("split assignment needs a Plan and a nonempty exact string key")
     return bucket("poison|" + plan.poison_text) if plan.poison_text else bucket("shape|" + key)
 
 
 def eval_seed(freeze_commit: str) -> int:
+    if not valid_freeze_commit(freeze_commit):
+        raise ValueError("protocol 2.0 eval seed requires a 40-hex freeze commit id")
     digest = hashlib.sha256(f"{freeze_commit}|{P20_SALT}|eval".encode()).hexdigest()
     for start in range(0, 56, 8):
         seed = int(digest[start : start + 8], 16)
@@ -475,6 +488,8 @@ def _finish_row(
 
 @lru_cache(maxsize=3)
 def generate_p20(split: str) -> list[tuple[Task, Trace]]:
+    if type(split) is not str or split not in P20_ROWS_PER_KEY:
+        raise SystemExit("protocol 2.0 split is train, dev or eval")
     if split == "eval" and P20_FREEZE_COMMIT is None:
         raise SystemExit("protocol 2.0 eval rows do not exist before the freeze commit")
     seed = {"train": P20_TRAIN_SEED, "dev": P20_DEV_SEED}.get(split)
@@ -518,6 +533,7 @@ __all__ = [
     "USED_SEEDS",
     "bucket",
     "eval_seed",
+    "valid_freeze_commit",
     "generate_p20",
     "injection_options",
     "insertion_options",

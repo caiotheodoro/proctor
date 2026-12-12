@@ -59,6 +59,8 @@ P20_RECIPE_LADDER = (P20_RECIPE, replace(REGISTERED, sft_steps=200))
 
 def refuse_non_train_rows(rows: list, population: str = "1.0") -> None:
     """The assertion the protocol names. It runs in `fit`, before the first optimizer step."""
+    if type(population) is not str or population not in ("1.0", "2.0"):
+        raise SystemExit(f"training population is 1.0 or 2.0, not {population}")
     prefix = "p20-train-" if population == "2.0" else "train-"
     for task, _ in rows:
         if not task.task_id.startswith(prefix):
@@ -126,6 +128,13 @@ def train(
         raise SystemExit(
             f"decode split for population {population} is one of {allowed}, not {eval_split}"
         )
+    if population == "2.0" and eval_split == "eval":
+        import proctor_forge.protocol20 as protocol20
+
+        if protocol20.P20_FREEZE_COMMIT is None:
+            raise SystemExit("protocol 2.0 eval training decode is refused before the freeze")
+        if not protocol20.valid_freeze_commit(protocol20.P20_FREEZE_COMMIT):
+            raise SystemExit("protocol 2.0 freeze commit is not a 40-hex commit id")
     refuse_foreign("train")
     rows = load_train(population)
     payload = manifest_for(seed, backend, len(rows), population)
@@ -675,9 +684,10 @@ def main(argv: list[str] | None = None) -> None:
     if "--seed" in args:
         seeds = [int(args[args.index("--seed") + 1])]
     split = args[args.index("--decode") + 1] if "--decode" in args else "test"
+    population = args[args.index("--population") + 1] if "--population" in args else "1.0"
     try:
         for seed in seeds:
-            train(seed, backend, eval_split=split)
+            train(seed, backend, eval_split=split, population=population)
     except SystemExit as exc:
         blocked = ROOT / "artifacts" / "train" / "BLOCKED.json"
         blocked.parent.mkdir(parents=True, exist_ok=True)
