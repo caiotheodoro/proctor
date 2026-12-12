@@ -186,11 +186,13 @@
   },
   "inputs": {
     "code_sha256": {
-      "eval/proctor_eval/protocol20.py": "74be02e755a54d59760ddc590d9753545eb2b483744d5ba227b8b26c03d63a0e",
-      "eval/proctor_eval/protocol20_population.py": "9118d570fd34541d4a01ece4646c8735746968e8e590c8d3ab15dd3de85c82af",
+      "eval/proctor_eval/protocol20.py": "3d6808a25f219c5b267fbbc3cb5c17402f278a091f3dda361293428c41717f86",
+      "eval/proctor_eval/protocol20_exact.py": "a53fe8c44bc1ec9e4d9dc7d44645342e2f17dcefdc073ee88c932feef1c800d6",
+      "eval/proctor_eval/protocol20_population.py": "1205b072ef42544417d474b9079d9028aabefb7f26974b31986079b6017d8e67",
+      "eval/proctor_eval/protocol20_power.py": "2af7d2b88997b866f1bf703138dc4ead4ecd17a0fc85904c251105110e6849e1",
       "eval/proctor_eval/stakes.py": "86dc832ae1e9b4e5bf6fa407dd856664bd544816be35e78610b138f066f99860",
-      "forge/proctor_forge/protocol20.py": "eb46c20f00acb71168e8a073a9a25ec283912b8341a1fd974cfd877e2157237f",
-      "model/proctor_model/train.py": "636d2cf59cec31018748cc7bcad669579f28cfb5482061816968369f405126e1"
+      "forge/proctor_forge/protocol20.py": "e72e6a95703895f0698c4918da2f77785d9c1aa118c3b8c716974b583fc0c0da",
+      "model/proctor_model/train.py": "bf23320769703d6e95a3f05ab92b6d7548bc90db8872e9401ad60887dda39684"
     },
     "cost_inputs_sha256": "961b0fdc8961a4715ec5317f7e2031cca0e7adf96cfbc0d8fc50a2c87c64bfaf"
   },

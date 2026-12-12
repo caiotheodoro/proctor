@@ -38,6 +38,8 @@ ROOT = Path(__file__).resolve().parents[2]
 AUDIT = ROOT / "PROTOCOL20_POPULATION_AUDIT.json"
 FORGE_SOURCE = ROOT / "forge" / "proctor_forge" / "protocol20.py"
 SCORER_SOURCE = ROOT / "eval" / "proctor_eval" / "protocol20.py"
+EXACT_SOURCE = ROOT / "eval" / "proctor_eval" / "protocol20_exact.py"
+POWER_SOURCE = ROOT / "eval" / "proctor_eval" / "protocol20_power.py"
 STAKES_SOURCE = ROOT / "eval" / "proctor_eval" / "stakes.py"
 TRAIN_SOURCE = ROOT / "model" / "proctor_model" / "train.py"
 AUDIT_SOURCE = ROOT / "eval" / "proctor_eval" / "protocol20_population.py"
@@ -422,6 +424,8 @@ def input_hashes() -> dict[str, Any]:
         "code_sha256": {
             "forge/proctor_forge/protocol20.py": sha256_file(FORGE_SOURCE),
             "eval/proctor_eval/protocol20.py": sha256_file(SCORER_SOURCE),
+            "eval/proctor_eval/protocol20_exact.py": sha256_file(EXACT_SOURCE),
+            "eval/proctor_eval/protocol20_power.py": sha256_file(POWER_SOURCE),
             "eval/proctor_eval/stakes.py": sha256_file(STAKES_SOURCE),
             "eval/proctor_eval/protocol20_population.py": sha256_file(AUDIT_SOURCE),
             "model/proctor_model/train.py": sha256_file(TRAIN_SOURCE),

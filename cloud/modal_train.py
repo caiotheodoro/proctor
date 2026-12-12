@@ -97,7 +97,14 @@ def main(mode: str = "probe", seed: int = 0, split: str = "test", population: st
         return
     if mode != "train":
         raise SystemExit("mode is probe or train")
+    if type(population) is not str or population not in ("1.0", "2.0"):
+        raise SystemExit("training population is exactly 1.0 or 2.0")
     for item in (seed,) if seed else (11, 22, 33, 44):
+        if population == "2.0":
+            if split == "dev" and item != 11:
+                raise SystemExit("protocol 2.0 dev pilot is seed 11 only")
+            if split not in ("dev", "eval"):
+                raise SystemExit("protocol 2.0 decode split is dev or eval")
         out = train_seed.remote(item, split, population)
         if population == "2.0":
             stage = "pilot" if split == "dev" else "train"

@@ -235,3 +235,76 @@ def test_population_specific_training_check_accepts_only_p20_train_rows() -> Non
     refuse_non_train_rows(train_row, population="2.0")
     with pytest.raises(SystemExit, match="not a train row"):
         refuse_non_train_rows(train_row, population="1.0")
+    with pytest.raises(SystemExit, match="population"):
+        refuse_non_train_rows(train_row, population="2")  # type: ignore[arg-type]
+
+
+def test_post_hoc_shared_output_bytes_are_unchanged_after_the_skeleton_move() -> None:
+    from pathlib import Path
+
+    card = json.loads((Path(__file__).resolve().parents[1] / "MEASUREMENT_CARD.json").read_text())
+    committed = card["results"]["post_hoc"]
+    fresh = score_post_hoc()
+    assert set(committed) - set(fresh) == {"model_arms_vs_flag_nothing"}
+    for key in fresh:
+        assert (
+            json.dumps(fresh[key], sort_keys=True).encode()
+            == json.dumps(committed[key], sort_keys=True).encode()
+        )
+
+
+def test_shape_key_really_masks_an_enum_while_skeleton_preserves_it() -> None:
+    from proctor_schema import SCHEMAS, Trace
+
+    for task, trace in generate_p20("dev")[:30]:
+        for index, call in enumerate(trace.calls):
+            properties = SCHEMAS.get(call.tool, {}).get("properties", {})
+            for argument, value in call.args.items():
+                choices = properties.get(argument, {}).get("enum")
+                if not choices or not isinstance(value, str):
+                    continue
+                replacement = next(item for item in choices if item != value)
+                args = dict(call.args, **{argument: replacement})
+                changed_call = call.model_copy(update={"args": args})
+                calls = [*trace.calls]
+                calls[index] = changed_call
+                changed = Trace(calls=calls)
+                assert shape_key(task, changed) == shape_key(task, trace)
+                assert skeleton(task, changed) != skeleton(task, trace)
+                return
+    raise AssertionError("no dev row carries an enum-valued argument")
+
+
+def test_poisoned_plan_split_depends_on_injected_text_not_the_shape_key() -> None:
+    keys = keys_by_split()
+    plan = next(
+        plan for groups in keys["dev"].values() for plan in groups if plan.poison_text is not None
+    )
+    assert split_of(plan, "one shape") == split_of(plan, "another shape") == "dev"
+
+
+def test_freeze_commit_shape_and_split_names_fail_closed() -> None:
+    from proctor_forge.protocol20 import valid_freeze_commit
+
+    assert valid_freeze_commit("0" * 40)
+    for bad in ("0" * 39, "0" * 41, "A" * 40, 0, None, True):
+        assert not valid_freeze_commit(bad)
+        with pytest.raises(ValueError):
+            eval_seed(bad)  # type: ignore[arg-type]
+    with pytest.raises(SystemExit, match="split"):
+        generate_p20("training")
+
+
+def test_generation_uses_hashlib_not_process_hash() -> None:
+    from pathlib import Path
+
+    source = (
+        Path(__file__).resolve().parents[1] / "forge" / "proctor_forge" / "protocol20.py"
+    ).read_text()
+    assert "hashlib" in source
+    assert "hash(" not in source
+
+
+def test_registered_rows_per_key_counts() -> None:
+    keys = keys_by_split()
+    assert len(generate_p20("dev")) == 2 * len(keys["dev"])
