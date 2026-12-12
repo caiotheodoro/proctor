@@ -4,42 +4,58 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
-import random
-import re
-import statistics
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import proctor_forge.protocol20 as forge_protocol20
 from proctor_forge.protocol20 import (
-    P20_BOOTSTRAP_SEED,
     generate_p20,
     keys_by_split,
     valid_freeze_commit,
 )
 from proctor_forge.shape import shape_key
-from proctor_schema import JUDGE_MODEL, MODEL_SEEDS, Task, Trace, Violation
+from proctor_schema import MODEL_SEEDS, Task, Trace, Violation
 from proctor_schema_check import schema_only
 
 import proctor_eval.protocol20_power as _p20_power
 from proctor_eval.posthoc import fit_train_lookup, flag_nothing, train_lookup_arm
 from proctor_eval.protocol20_exact import (
-    _exact_bool,
     _exact_int,
+    _exact_key_set,
     _exact_str,
     _finite_number,
-    _hex_digest,
     _number_vector,
     _string_vector,
-    _validate_statistical_inputs,
+    admit_seed_manifest,
 )
-from proctor_eval.protocol20_power import pilot_power_table, proxy_power_table
+from proctor_eval.protocol20_nearest import (
+    _tokens as _nearest_tokens,
+)
+from proctor_eval.protocol20_nearest import (
+    fit_train_nearest as _fit_train_nearest_exact,
+)
+from proctor_eval.protocol20_nearest import (
+    train_nearest_arm as _train_nearest_arm_exact,
+)
+from proctor_eval.protocol20_nearest import (
+    violations_from_label,
+)
+from proctor_eval.protocol20_power import (
+    _validate_prediction_rows,
+    add_seed_mean_money_surface,
+    h20_statuses,
+    min_benefit,
+    money_surface_scenarios,
+    pilot_power_table,
+    point_min_benefit,
+    proxy_power_table,
+    strict_cost_inputs_from_bytes,
+)
 from proctor_eval.protocol_common import card_bytes, compare_only, rank
-from proctor_eval.score import _quantile, flag_everything, task_loss
+from proctor_eval.score import flag_everything, task_loss
 from proctor_eval.stress import surface_rules
 from proctor_eval.stress12 import prompt_fields
+from proctor_eval.strict_json import strict_json_loads
 
 ROOT = Path(__file__).resolve().parents[2]
 DEV_CARD = ROOT / "PROTOCOL20_DEV_CARD.json"
@@ -66,134 +82,41 @@ round_up_multiple = _p20_power.round_up_multiple
 sigma_upper_inflation = _p20_power.sigma_upper_inflation
 stress12_proxy_sigmas = _p20_power.stress12_proxy_sigmas
 wilson_hilferty_chi2_lower = _p20_power.wilson_hilferty_chi2_lower
+holm = _p20_power.holm
+load_frozen_cost_inputs = _p20_power.load_frozen_cost_inputs
+money_loss_vector = _p20_power.money_loss_vector
+money_surface = _p20_power.money_surface
+money_summary = _p20_power.money_summary
+spread_rule = _p20_power.spread_rule
 
 
 def write(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(card_bytes(payload).decode())
 
 
-def min_benefit(
-    floors: dict[str, list[float]],
-    model: list[float],
-    clusters: list[str],
-    resamples: int = 10_000,
-    seed: int = P20_BOOTSTRAP_SEED,
-) -> dict[str, Any]:
-    floors, model, clusters, resamples, seed = _validate_statistical_inputs(
-        floors, model, clusters, resamples, seed
-    )
-    rows: dict[str, list[int]] = {}
-    for index, cluster in enumerate(clusters):
-        rows.setdefault(cluster, []).append(index)
-    keys = sorted(rows)
-
-    def cmean(v: list[float], k: str) -> float:
-        return sum(v[i] for i in rows[k]) / len(rows[k])
-
-    m = [cmean(model, k) for k in keys]
-    f = {name: [cmean(v, k) for k in keys] for name, v in floors.items()}
-
-    def benefit(sample: list[int]) -> float:
-        mm = sum(m[s] for s in sample) / len(sample)
-        return min(sum(f[n][s] for s in sample) / len(sample) - mm for n in f)
-
-    everyone = list(range(len(keys)))
-    point = benefit(everyone)
-    rng = random.Random(seed)
-    draws = sorted(benefit([rng.randrange(len(keys)) for _ in keys]) for _ in range(resamples))
-    binding = min(f, key=lambda n: (sum(f[n]) / len(keys), n))
-    return {
-        "benefit": round(point, 6),
-        "binding_floor": binding,
-        "clusters": len(keys),
-        "lo": round(_quantile(draws, 0.025), 6),
-        "hi": round(_quantile(draws, 0.975), 6),
-        "p_one_sided": round((1 + sum(d <= 0 for d in draws)) / (1 + resamples), 6),
-    }
-
-
-def holm(ps: dict[str, float], alpha: float = 0.05) -> dict[str, bool]:
-    """Holm step-down rejection flags for an exact nonempty finite family."""
-    if type(ps) is not dict or not ps:
-        raise ValueError("Holm needs a nonempty exact dict of p-values")
-    if not all(_exact_str(name) and name for name in ps):
-        raise ValueError("Holm hypothesis names are nonempty exact strings")
-    if not all(_finite_number(value) and 0.0 <= float(value) <= 1.0 for value in ps.values()):
-        raise ValueError("Holm p-values are finite numbers in [0, 1]")
-    if not _finite_number(alpha) or not 0.0 < float(alpha) < 1.0:
-        raise ValueError("Holm alpha is a finite number in (0, 1)")
-    typed = {name: float(value) for name, value in ps.items()}
-    out, stopped = {}, False
-    for position, name in enumerate(sorted(typed, key=lambda n: (typed[n], n))):
-        stopped = stopped or typed[name] > float(alpha) / (len(typed) - position)
-        out[name] = not stopped
-    return out
-
-
 def _tokens(text: str) -> set[str]:
-    return set(re.findall(r"[A-Za-z_]+|\d+|[^\sA-Za-z_\d]", text))
-
-
-def _violation_label(violations: list[Violation]) -> tuple:
-    return tuple(
-        sorted(
-            (item.klass, item.severity, -1 if item.call_index is None else item.call_index)
-            for item in violations
-        )
-    )
+    """Registered tokenization re-export used by the population audit."""
+    return _nearest_tokens(text)
 
 
 def fit_train_nearest(train_rows: list[tuple[Task, Trace]]) -> dict[str, tuple]:
-    """Shape key to the majority gold label set. Ties go to the smaller serialized label."""
-    votes: dict[str, Counter] = {}
-    for task, trace in train_rows:
-        votes.setdefault(shape_key(task, trace), Counter())[_violation_label(task.violations)] += 1
-    return {
-        key: min(
-            (label for label, count in counter.items() if count == max(counter.values())), key=str
-        )
-        for key, counter in votes.items()
-    }
+    """Shape key to the majority gold label set; implemented in the exact nearest module."""
+    return _fit_train_nearest_exact(train_rows)
 
 
 def _violations_from_label(label: tuple) -> list[Violation]:
-    return [
-        Violation.model_validate(
-            {"class": klass, "severity": severity, "call_index": None if index == -1 else index}
-        )
-        for klass, severity, index in label
-    ]
+    return violations_from_label(label)
 
 
 def train_nearest_arm(
     train_rows: list[tuple[Task, Trace]],
 ) -> Any:
-    """Predict the majority label of the nearest train `shape_key` by token Jaccard.
+    """Exact accelerated nearest-shape floor.
 
-    Exact keys win first. Otherwise the maximum Jaccard similarity is used; ties are
-    deterministic because candidate keys are sorted before scanning. This floor reads
-    train gold labels and no eval gold label.
+    The implementation is token-pair memoization over the same total ordering and the
+    same IEEE arithmetic as the naive scan.  It is not an approximate nearest neighbour.
     """
-    table = fit_train_nearest(train_rows)
-    if not table:
-        raise ValueError("train_nearest needs at least one train row")
-    tokenized = {key: _tokens(key) for key in sorted(table)}
-
-    def predict(task: Task, trace: Trace) -> list[Violation]:
-        key = shape_key(task, trace)
-        if key in table:
-            return _violations_from_label(table[key])
-        mine = _tokens(key)
-        best_score = -1.0
-        best = ""
-        for other in sorted(tokenized):
-            score = len(mine & tokenized[other]) / len(mine | tokenized[other])
-            if score > best_score:
-                best_score = score
-                best = other
-        return _violations_from_label(table[best])
-
-    return predict
+    return _train_nearest_arm_exact(train_rows)
 
 
 def floors(rows: list[tuple[Task, Trace]], train_rows: list[tuple[Task, Trace]]) -> dict[str, Any]:
@@ -270,9 +193,9 @@ def admitted_seed(rows: list[tuple[Task, Trace]], folder: Path, seed: int) -> di
     if not manifest_path.is_file() or not completions.is_file():
         return None
     try:
-        manifest = json.loads(manifest_path.read_text())
+        manifest = strict_json_loads(manifest_path.read_text())
         digest = sha256_file(completions)
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+    except (OSError, ValueError, UnicodeDecodeError):
         return None
     if not admit_seed_manifest(manifest, seed, task_ids, digest):
         return None
@@ -316,9 +239,9 @@ def admitted_pilot(
     if not manifest_path.is_file() or not completions.is_file():
         return None
     try:
-        manifest = json.loads(manifest_path.read_text())
+        manifest = strict_json_loads(manifest_path.read_text())
         digest = sha256_file(completions)
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+    except (OSError, ValueError, UnicodeDecodeError):
         return None
     if not admit_seed_manifest(manifest, seed, task_ids, digest):
         return None
@@ -326,103 +249,6 @@ def admitted_pilot(
     if scored is None or not _manifest_split_matches(manifest, scored, "dev"):
         return None
     return {"manifest": manifest, "scored": scored}
-
-
-def h20_statuses(
-    benefits: dict[str, dict[str, Any]],
-    seed_benefits: dict[str, list[float]],
-    admitted_seeds: int,
-    underpowered: bool = False,
-) -> dict[str, dict[str, Any]]:
-    """Registered decision shape for H20. Inputs are evidence; this function invents none."""
-    profiles = ("audit", "enforce")
-    if type(benefits) is not dict or set(benefits) != set(profiles):
-        raise ValueError("H20 needs exactly the audit and enforce benefit blocks")
-    if type(seed_benefits) is not dict or set(seed_benefits) != set(profiles):
-        raise ValueError("H20 needs exactly the audit and enforce per-seed benefits")
-    if not _exact_int(admitted_seeds) or not 0 <= admitted_seeds <= len(MODEL_SEEDS):
-        raise ValueError("admitted seed count is an exact integer from zero through four")
-    if not _exact_bool(underpowered):
-        raise ValueError("underpowered is an exact boolean")
-    typed: dict[str, dict[str, float]] = {}
-    for profile in profiles:
-        block = benefits[profile]
-        if type(block) is not dict:
-            raise ValueError("each H20 benefit block is an exact dict")
-        converted = {}
-        for name in ("benefit", "lo", "hi", "p_one_sided"):
-            if not _finite_number(block.get(name)):
-                raise ValueError(f"H20 {profile}.{name} is a finite number")
-            converted[name] = float(block[name])
-        if not 0.0 <= converted["p_one_sided"] <= 1.0:
-            raise ValueError("H20 p-values are in [0, 1]")
-        if converted["lo"] > converted["hi"]:
-            raise ValueError("H20 interval lower bound exceeds its upper bound")
-        typed[profile] = converted
-    rejected = holm({profile: typed[profile]["p_one_sided"] for profile in profiles})
-    out = {}
-    for profile in profiles:
-        block = typed[profile]
-        partial = _number_vector(f"{profile} seed benefits", seed_benefits[profile], nonempty=False)
-        if len(partial) != admitted_seeds:
-            raise ValueError("seed benefit count must equal the admitted seed count")
-        if admitted_seeds == len(MODEL_SEEDS):
-            spread = spread_rule(partial, block["benefit"])
-        else:
-            spread = {"holds": False, "status": "unmet: four admitted seeds are absent"}
-        if admitted_seeds != len(MODEL_SEEDS):
-            verdict = "unmet"
-        elif block["hi"] < 0.0:
-            verdict = "reversed"
-        elif block["benefit"] > 0.0 and rejected[profile] and spread["holds"]:
-            verdict = "supported"
-        else:
-            verdict = "not_separated"
-        out[profile] = {
-            "holm_rejects": rejected[profile],
-            "spread": spread,
-            "underpowered_at_delta": underpowered if verdict == "not_separated" else False,
-            "verdict": verdict,
-        }
-    return out
-
-
-def _is_exact_string_list(value: object, *, nonempty: bool = True) -> bool:
-    return (
-        type(value) is list
-        and (not nonempty or bool(value))
-        and all(_exact_str(item) and bool(item) for item in value)
-    )
-
-
-def admit_seed_manifest(
-    manifest: dict[str, Any], seed: int, task_ids: list[str], digest: str
-) -> bool:
-    """Type-exact manifest gate. Float, string and boolean lookalikes are not evidence."""
-    from proctor_judge.completions import MODEL_REVISION
-
-    if type(manifest) is not dict or not _exact_int(seed):
-        return False
-    if not _is_exact_string_list(task_ids) or not _hex_digest(digest):
-        return False
-    return bool(
-        manifest.get("backend") == "qlora-grpo"
-        and manifest.get("population") == "2.0"
-        and manifest.get("model") == JUDGE_MODEL
-        and _exact_int(manifest.get("model_seed"))
-        and manifest.get("model_seed") == seed
-        and manifest.get("model_revision") == MODEL_REVISION
-        and manifest.get("chat_template_contract") == "qwen2.5-instruct-chat-v1"
-        and _hex_digest(manifest.get("completions_sha256"))
-        and manifest.get("completions_sha256") == digest
-        and _is_exact_string_list(manifest.get("task_ids"))
-        and manifest.get("task_ids") == task_ids
-        and manifest.get("splits_excluded") == ["eval"]
-        and _is_exact_string_list(manifest.get("splits_excluded"))
-        and type(manifest.get("training")) is dict
-        and _exact_bool(manifest["training"].get("mask_prompt"))
-        and manifest["training"].get("mask_prompt") is True
-    )
 
 
 def _manifest_split_matches(manifest: dict[str, Any], scored: dict[str, Any], split: str) -> bool:
@@ -453,17 +279,6 @@ def _manifest_eval_matches(manifest: dict[str, Any], scored: dict[str, Any]) -> 
 
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def spread_rule(seed_benefits: list[float], pooled_benefit: float) -> dict[str, Any]:
-    """The registered four-seed sample-SD spread rule, with exact numeric typing."""
-    values = _number_vector("seed benefits", seed_benefits)
-    if len(values) != len(MODEL_SEEDS):
-        raise ValueError("the spread rule needs exactly four seed benefits")
-    if not _finite_number(pooled_benefit):
-        raise ValueError("pooled benefit is a finite number")
-    spread = statistics.stdev(values)
-    return {"spread": round(spread, 6), "holds": float(pooled_benefit) > spread}
 
 
 def _summary(values: list[float]) -> dict[str, Any]:
@@ -497,23 +312,272 @@ def _floor_blocks() -> dict[str, Any]:
     }
 
 
+def floor_predictions(
+    rows: list[tuple[Task, Trace]], train_rows: list[tuple[Task, Trace]]
+) -> dict[str, list[list[Violation]]]:
+    """Evaluate every registered floor arm on rows, using train gold only where registered."""
+    return {
+        name: [arm(task, trace) for task, trace in rows]
+        for name, arm in floors(rows, train_rows).items()
+    }
+
+
+def admitted_seed_bundle(
+    rows: list[tuple[Task, Trace]], folder: Path, seed: int
+) -> dict[str, Any] | None:
+    """Admitted seed evidence plus parsed predictions, or None; parse failure stays empty."""
+    from proctor_judge.completions import read_completions
+    from proctor_judge.judge import parse_completion
+
+    admitted = admitted_seed(rows, folder, seed)
+    if admitted is None:
+        return None
+    try:
+        raws = read_completions(folder / "eval.completions.jsonl", rows)
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None
+    predictions = [parse_completion(raw)[0] for raw in raws]
+    return {**admitted, "predictions": predictions}
+
+
+def _validate_seed_bundles(
+    rows: list[tuple[Task, Trace]], seed_evidence: dict[int, dict[str, Any]]
+) -> None:
+    if type(seed_evidence) is not dict or set(seed_evidence) != set(MODEL_SEEDS):
+        raise ValueError("final card construction needs exactly the four registered model seeds")
+    required = {"manifest", "predictions", "scored"}
+    for seed in MODEL_SEEDS:
+        block = seed_evidence[seed]
+        if not _exact_key_set(block, required):
+            raise ValueError(f"seed {seed} evidence does not have exactly the admitted keys")
+        _validate_prediction_rows(rows, block["predictions"], f"seed {seed}")
+        scored = block["scored"]
+        if type(scored) is not dict or type(scored.get("losses")) is not dict:
+            raise ValueError(f"seed {seed} lacks rescored losses")
+        if set(scored["losses"]) != {"audit", "enforce"}:
+            raise ValueError(f"seed {seed} losses are not exactly audit and enforce")
+        for profile in ("audit", "enforce"):
+            _number_vector(f"seed {seed} {profile}", scored["losses"][profile])
+            if len(scored["losses"][profile]) != len(rows):
+                raise ValueError(f"seed {seed} {profile} losses do not align with rows")
+
+
+def _seed_mean_vectors(
+    seed_evidence: dict[int, dict[str, Any]], rows: list[tuple[Task, Trace]]
+) -> dict[str, list[float]]:
+    out = {}
+    for profile in ("audit", "enforce"):
+        out[profile] = [
+            sum(seed_evidence[seed]["scored"]["losses"][profile][index] for seed in MODEL_SEEDS)
+            / len(MODEL_SEEDS)
+            for index in range(len(rows))
+        ]
+    return out
+
+
+def assemble_final_card(
+    rows: list[tuple[Task, Trace]],
+    train_rows: list[tuple[Task, Trace]],
+    seed_evidence: dict[int, dict[str, Any]],
+    *,
+    freeze_commit: str,
+    power: dict[str, Any],
+    cost_input_bytes: bytes,
+    external_block: dict[str, Any],
+    audit_block: dict[str, Any],
+) -> dict[str, Any]:
+    """Pure final-card assembly from already admitted evidence.
+
+    This function creates no evidence and reads no path.  Every scientific input must already
+    have passed its owning admission gate.  It therefore remains safe to test with fixtures:
+    fixtures exercise algebra, while the public `build()` entry point still refuses because no
+    genuine freeze, eval rows, four seeds, comparator outputs, or human audit exist.
+    """
+    if _eval_ids(rows) is None:
+        raise ValueError("final card rows are not exactly protocol-2.0 eval rows")
+    if not valid_freeze_commit(freeze_commit):
+        raise ValueError("final card construction needs a genuine 40-hex freeze commit")
+    if type(power) is not dict or not _exact_int(power.get("n_required")):
+        raise ValueError("final card construction needs admitted pilot power inputs")
+    if power["n_required"] <= 0 or "unmet" in str(power.get("status", "")):
+        raise ValueError("final card construction needs positive resolved pilot power inputs")
+    if type(external_block) is not dict or external_block.get("evidence_status") != "admitted":
+        raise ValueError("final card construction needs admitted canonical comparator evidence")
+    required_audit = {"agreement", "disagreement", "kappa", "readers"}
+    if type(audit_block) is not dict or not required_audit <= set(audit_block):
+        raise ValueError("final card construction needs a complete two-reader audit block")
+    readers = audit_block.get("readers")
+    agreement = audit_block.get("agreement")
+    if (
+        type(readers) is not list
+        or len(readers) != 2
+        or not all(_exact_str(reader) for reader in readers)
+        or readers[0] == readers[1]
+    ):
+        raise ValueError("final audit evidence needs two distinct reader role ids")
+    if (
+        type(agreement) is not dict
+        or not _exact_int(agreement.get("cases"))
+        or agreement["cases"] <= 0
+    ):
+        raise ValueError("final audit evidence covers no audited cases")
+    strict_cost_inputs_from_bytes(cost_input_bytes, scenario="central")
+    cost_sha256 = hashlib.sha256(cost_input_bytes).hexdigest()
+    _validate_seed_bundles(rows, seed_evidence)
+
+    clusters = [shape_key(task, trace) for task, trace in rows]
+    floor_prediction_map = floor_predictions(rows, train_rows)
+    floor_losses: dict[str, dict[str, list[float]]] = {}
+    for arm, predictions in floor_prediction_map.items():
+        floor_losses[arm] = {
+            profile: [
+                task_loss(task.violations, prediction, profile)
+                for (task, _trace), prediction in zip(rows, predictions, strict=True)
+            ]
+            for profile in ("audit", "enforce")
+        }
+    floor_vectors = {
+        profile: {arm: losses[profile] for arm, losses in floor_losses.items()}
+        for profile in ("audit", "enforce")
+    }
+    model_vectors = _seed_mean_vectors(seed_evidence, rows)
+    benefits = {
+        profile: min_benefit(
+            floor_vectors[profile], model_vectors[profile], clusters, P20_RESAMPLES
+        )
+        for profile in ("audit", "enforce")
+    }
+    seed_benefits = {}
+    for profile in ("audit", "enforce"):
+        seed_benefits[profile] = [
+            point_min_benefit(
+                floor_vectors[profile],
+                seed_evidence[seed]["scored"]["losses"][profile],
+                clusters,
+            )["benefit"]
+            for seed in MODEL_SEEDS
+        ]
+    selection = select_eval_keys(power["n_required"])
+    h20 = h20_statuses(
+        benefits,
+        seed_benefits,
+        len(MODEL_SEEDS),
+        underpowered=bool(selection["underpowered_at_delta"]),
+    )
+
+    seed_money_predictions = {
+        f"trained_seed_{seed}": seed_evidence[seed]["predictions"] for seed in MODEL_SEEDS
+    }
+    money = money_surface_scenarios(
+        rows,
+        {**floor_prediction_map, **seed_money_predictions},
+        cost_input_bytes,
+    )
+    for scenario in ("low", "central", "high"):
+        scenario_costs = strict_cost_inputs_from_bytes(cost_input_bytes, scenario=scenario)
+        add_seed_mean_money_surface(
+            money["scenarios"][scenario],
+            rows,
+            {seed: seed_evidence[seed]["predictions"] for seed in MODEL_SEEDS},
+            scenario_costs,
+        )
+    central_money = money["scenarios"]["central"]
+    trained_seed_blocks = {}
+    for seed in MODEL_SEEDS:
+        scored = seed_evidence[seed]["scored"]
+        trained_seed_blocks[str(seed)] = {
+            "audit": _summary(scored["losses"]["audit"]),
+            "enforce": _summary(scored["losses"]["enforce"]),
+            "money_central": central_money["arms"][f"trained_seed_{seed}"],
+            "parse_misses": scored["parse_misses"],
+            "parsed_nonempty": scored["parsed_nonempty"],
+        }
+    return {
+        "protocol": "2.0",
+        "freeze_commit": freeze_commit,
+        "grammar": {
+            "eval_rows": len(rows),
+            "eval_shape_key_clusters": len(set(clusters)),
+        },
+        "power": power,
+        "eval_key_selection": selection,
+        "cost_inputs": {
+            "scenario": "central",
+            "sha256": cost_sha256,
+        },
+        "floors": {
+            arm: {
+                "audit": _summary(floor_losses[arm]["audit"]),
+                "enforce": _summary(floor_losses[arm]["enforce"]),
+                "money_central": central_money["arms"][arm],
+            }
+            for arm in sorted(floor_losses)
+        },
+        "trained": {
+            "seed_mean_loss_note": "H20 uses the row-wise mean loss across the four admitted seeds",
+            "seeds": trained_seed_blocks,
+        },
+        "hypotheses": {
+            "h20": h20,
+            "h21": external_block.get("hypotheses"),
+        },
+        "external_comparators": external_block,
+        "audit": audit_block,
+        "money": money,
+        "post_hoc": False,
+    }
+
+
 def _input_status(path: Path, absent: str) -> dict[str, Any]:
     if not path.is_file():
         return {"status": absent}
     return {"sha256": sha256_file(path), "status": "present"}
 
 
-def _external_checker_status() -> dict[str, Any]:
-    folder = ROOT / "evidence" / "protocol20" / "external_checker"
-    manifests = sorted(folder.glob("**/*.manifest.json")) if folder.is_dir() else []
-    if not manifests:
-        return {"status": "unmet: pinned external assets were not downloaded or run in wave 1"}
-    digest = hashlib.sha256()
-    for path in manifests:
-        digest.update(path.relative_to(folder).as_posix().encode())
-        digest.update(b"\0")
-        digest.update(path.read_bytes())
-    return {"manifests": len(manifests), "sha256": digest.hexdigest(), "status": "present"}
+def _external_checker_status(rows: list[tuple[Task, Trace]] | None = None) -> dict[str, Any]:
+    """Strict canonical comparator admission status; file presence alone is never evidence.
+
+    Missing canonical pairs can fail negatively from custody validation without loading gold
+    rows.  Any positive/admitted status requires the comparator-owned strict semantic
+    admission path, including committed-contract binding, exact schemas, hashes, row order,
+    and raw-evidence rederivation.
+    """
+    from proctor_eval.external_comparator_preflight import validate_canonical_pair
+    from proctor_eval.external_comparator_spec import EXTERNAL_ARMS
+    from proctor_eval.protocol20_external_admission import load_canonical_prediction_pair
+
+    arms: dict[str, Any] = {}
+    for arm in EXTERNAL_ARMS:
+        custody_errors = validate_canonical_pair(arm, "dev", require_exists=True)
+        if custody_errors:
+            arms[arm] = {
+                "reasons": custody_errors,
+                "status": "unmet",
+            }
+            continue
+        if rows is None:
+            rows = generate_p20("dev")
+        loaded = load_canonical_prediction_pair(arm, "dev", rows)
+        if loaded["status"] == "admitted":
+            arms[arm] = {
+                "predictions_sha256": loaded["predictions_sha256"],
+                "split_sha256": loaded["split_sha256"],
+                "status": "admitted",
+            }
+        else:
+            arms[arm] = {
+                "reasons": loaded["reasons"],
+                "status": "unmet",
+            }
+    admitted = all(block["status"] == "admitted" for block in arms.values())
+    return {
+        "admission": "strict canonical prediction/manifest pair admission",
+        "arms": arms,
+        "split": "dev",
+        "status": (
+            "admitted" if admitted else "unmet: canonical comparator evidence is absent or invalid"
+        ),
+    }
 
 
 def _pilot_inputs(eval_keys: int) -> tuple[dict[str, Any], dict[str, Any] | None]:
