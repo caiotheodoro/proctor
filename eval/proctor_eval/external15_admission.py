@@ -7,9 +7,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from proctor_judge.judge import parse_completion
 from proctor_schema import Violation
 
+from proctor_eval.evidence import parse_registered_completion
 from proctor_eval.external13 import Row, arm_block
 from proctor_eval.external15_core import (
     aligned_subset,
@@ -23,6 +23,7 @@ from proctor_eval.external15_core import (
 from proctor_eval.external15_spec import (
     COMPARATORS,
     MODEL_ARMS,
+    PROMPTS,
     RATIOS,
     ROUND26_EVIDENCE_STATUS,
 )
@@ -122,6 +123,11 @@ def round26_effort_scope(manifest: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def parse_completion_15(name: str, text: str) -> tuple[list[Violation], bool]:
+    """Parse one protocol-1.5 completion under the exact schema of its prompt arm."""
+    return parse_registered_completion(text, PROMPTS[MODEL_ARMS[name]]["schema"])
+
+
 def model_block(
     name: str,
     manifest: dict,
@@ -130,7 +136,7 @@ def model_block(
     comparator_preds: dict[str, list[list[Violation]]],
     frame: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Any], list[list[Violation]]]:
-    parsed = [parse_completion(raw) for raw in raws]
+    parsed = [parse_completion_15(name, raw) for raw in raws]
     preds = [pred for pred, _ in parsed]
     clusters = clusters_of(rows)
     weighted = {}

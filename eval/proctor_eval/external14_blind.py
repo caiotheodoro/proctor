@@ -10,6 +10,7 @@ from typing import Any
 from proctor_schema import Violation
 
 from proctor_eval import external13 as x
+from proctor_eval.evidence import strict_json_file, strict_violation_rows
 from proctor_eval.external13 import (
     PROFILES,
     Row,
@@ -25,6 +26,7 @@ from proctor_eval.external14_spec import (
 )
 from proctor_eval.protocol_common import weighted_mean
 from proctor_eval.score import ROOT
+from proctor_eval.strict_json import strict_json_value_equal
 
 
 def blinded_rows(rows: list[Row]) -> list[tuple[str, Row]]:
@@ -60,11 +62,11 @@ def write_blind_mapping(path: Path, rows: list[Row]) -> None:
 
 def load_blind_mapping(path: Path, rows: list[Row]) -> dict[str, str]:
     try:
-        data = json.loads(path.read_text())
+        data = strict_json_file(path, "blind mapping")
     except (OSError, ValueError) as exc:
         raise SystemExit(f"blind mapping is not readable JSON: {exc}") from exc
     expected = blind_mapping(rows)
-    if data != expected:
+    if not strict_json_value_equal(data, expected):
         raise SystemExit("blind mapping does not reproduce the registered blind task mapping")
     return {row["task_id"]: row["registered_task_id"] for row in data["tasks"]}
 
@@ -96,7 +98,7 @@ def score_predictions(
     """
     sample_rows = sample(evidence13)
     registered = {trace["trace_id"]: (item, trace) for item, trace in sample_rows}
-    given = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    given = strict_violation_rows(path, str(path))
     if blind_map is not None:
         mapping = load_blind_mapping(blind_map, sample_rows)
         given = [{**row, "task_id": mapping.get(row["task_id"], row["task_id"])} for row in given]

@@ -525,19 +525,80 @@ def _write_arm(
         )
     )
     schema_sha = hashlib.sha256(json.dumps(RESPONSE_SCHEMA_13, sort_keys=True).encode())
+    host = {
+        "cpu": "a test",
+        "logical_cpus": 1,
+        "machine": "test-machine",
+        "node_sha256_12": "test-node",
+        "python": "test-python",
+        "system": "test-system",
+    }
+    frame_sha256 = {"items": "0" * 64, "traces": "0" * 64}
+    manifest_session = {
+        "ended_utc": "2026-01-01T00:00:01Z",
+        "git_head": "0" * 40,
+        "git_tree_dirty": False,
+        "host": host,
+        "started_utc": "2026-01-01T00:00:00Z",
+        "tasks": len(sample),
+        "threads": 1,
+    }
+    session_log = {
+        **manifest_session,
+        "completion_tokens": 1,
+        "cpu_seconds": 1.0,
+        "frame_sha256": frame_sha256,
+        "peak_rss_mb": 1.0,
+        "prompt_tokens": 1,
+        "wall_seconds": 1.0,
+    }
     manifest = {
         "arm": name,
         "completions_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        "decoding": {"response_schema_sha256": schema_sha.hexdigest()},
-        "model": {k: v for k, v in x.MODEL_PINS[name].items() if k != "file"},
+        "decoding": {
+            "max_tokens": 1,
+            "n_ctx": 1,
+            "prefix_cache": "test",
+            "response_schema_sha256": schema_sha.hexdigest(),
+            "sampler_seed": 0,
+            "temperature": 0.0,
+        },
+        "effort": {
+            "completion_tokens": 1,
+            "cpu_seconds": 1.0,
+            "gpu": None,
+            "peak_rss_mb": 1.0,
+            "prompt_tokens": 1,
+            "sessions": 1,
+            "usd": 0,
+            "wall_seconds": 1.0,
+        },
+        "frame_sha256": frame_sha256,
+        "model": x.MODEL_PINS[name],
+        "n": len(sample),
         "prompt": {
             "system_sha256": hashlib.sha256(SYSTEM_13.encode()).hexdigest(),
             "version": "1.3.0",
         },
-        "sessions": [{"host": {"cpu": "a test"}}],
+        "protocol": "1.3",
+        "run": {
+            "github_repository": None,
+            "github_run_attempt": None,
+            "github_run_id": None,
+            "github_sha": None,
+            "github_workflow": None,
+            "imageos": None,
+            "imageversion": None,
+            "runner_arch": None,
+            "runner_os": None,
+        },
+        "runtime": {"llama_cpp_python": "test-runtime"},
+        "sessions": [manifest_session],
+        "split": "eval",
         "task_list_sha256": x.task_list_sha256(sample),
     }
     (folder / "manifest.json").write_text(json.dumps(manifest))
+    (folder / "sessions.jsonl").write_text(json.dumps(session_log) + "\n")
     return folder
 
 

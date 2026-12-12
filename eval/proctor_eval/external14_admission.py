@@ -3,14 +3,24 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 from typing import Any
 
-from proctor_judge.judge import parse_completion
 from proctor_schema import Violation
 
 from proctor_eval import external13 as x
+from proctor_eval.evidence import (
+    EvidenceShapeError,
+    parse_registered_completion,
+    strict_completion_rows,
+    strict_json_file,
+    strict_jsonl_file,
+)
+from proctor_eval.evidence_manifests import (
+    EXTERNAL14_MANIFEST_SCHEMA,
+    exact_schema_errors,
+    validate_external14_sessions,
+)
 from proctor_eval.external13 import (
     ALPHA,
     PROFILES,
@@ -45,6 +55,7 @@ from proctor_eval.provenance import (
     reconciliation_is_explicit,
 )
 from proctor_eval.score import task_loss
+from proctor_eval.strict_json import StrictJSONError
 
 
 def _load_bound_arm(
@@ -56,10 +67,16 @@ def _load_bound_arm(
     if not manifest_path.is_file() or not completions.is_file():
         return None
     try:
-        manifest = json.loads(manifest_path.read_text())
+        manifest = strict_json_file(manifest_path, str(manifest_path))
         raw = completions.read_bytes()
-        lines = [json.loads(line) for line in raw.decode().splitlines()]
+        lines = strict_completion_rows(completions, str(completions))
+    except (StrictJSONError, EvidenceShapeError):
+        raise
     except (ValueError, UnicodeDecodeError):
+        return None
+    if exact_schema_errors(manifest, EXTERNAL14_MANIFEST_SCHEMA, "protocol-1.4 manifest"):
+        return None
+    if validate_external14_sessions(folder, manifest, "protocol-1.4 evidence"):
         return None
     prompt_id = MODEL_ARMS[name]
     prompt = PROMPTS[prompt_id]
@@ -98,10 +115,7 @@ def _load_bound_arm(
     )
     if not all(checks):
         return None
-    raws = [line.get("completion") for line in lines]
-    if not all(isinstance(raw, str) for raw in raws):
-        return None
-    return manifest, raws
+    return manifest, [line["completion"] for line in lines]
 
 
 def load_arm(folder: Path, name: str, rows: list[Row]) -> tuple[dict, list[str]] | None:
@@ -171,6 +185,11 @@ def audit_subset_block(
     return out
 
 
+def parse_completion_14(name: str, text: str) -> tuple[list[Violation], bool]:
+    """Parse one protocol-1.4 completion under the exact schema of its prompt arm."""
+    return parse_registered_completion(text, PROMPTS[MODEL_ARMS[name]]["schema"])
+
+
 def model_block(
     name: str,
     manifest: dict,
@@ -179,7 +198,7 @@ def model_block(
     comparator_preds: dict[str, list[list[Violation]]],
     frame: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Any], list[list[Violation]]]:
-    parsed = [parse_completion(raw) for raw in raws]
+    parsed = [parse_completion_14(name, raw) for raw in raws]
     preds = [pred for pred, _ in parsed]
     clusters = clusters_of(rows)
     weighted = {}
@@ -219,7 +238,7 @@ def checkpoint_block(folder: Path, rows: list[Row], arm: str) -> dict[str, Any] 
         return None
     try:
         raw = completions.read_bytes()
-        lines = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
+        lines = strict_completion_rows(completions, str(completions))
     except (ValueError, UnicodeDecodeError):
         return {"status": "invalid checkpoint: malformed JSONL; not a result and not scored"}
     ids = [line.get("task_id") for line in lines]
@@ -227,9 +246,7 @@ def checkpoint_block(folder: Path, rows: list[Row], arm: str) -> dict[str, Any] 
     sessions_path = folder / "sessions.jsonl"
     sessions = []
     if sessions_path.is_file():
-        sessions = [
-            json.loads(line) for line in sessions_path.read_text().splitlines() if line.strip()
-        ]
+        sessions = strict_jsonl_file(sessions_path, "sessions.jsonl")
     reconciliation = reconcile_sessions(ids, sessions, arm)
     exact = ids == want[: len(ids)]
     return {

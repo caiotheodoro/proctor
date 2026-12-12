@@ -75,3 +75,5 @@ Read the rows oldest first. `corrective` in the final column means the row amend
 | 67 | 2026-12-11 | 1.0 | Documentation integration: history ordering, dataset card-only publishing, stranger-readable index |  |
 | 68 | 2026-12-11 | 2.0 | Protocol 2.0 pre-freeze governance reset: comparator evidence admission is a type-exact algebra |  |
 | 69 | 2026-12-12 | 2.0 | Corrective, pre-freeze: protocol 2.0 machinery is type-exact and leaves pilot power unresolved | corrective |
+| 70 | 2026-12-12 | 1.0 | Corrective, pre-implementation: strict evidence admission is one canonical algebra | the unimplemented evidence-admission boundary for protocol 1.1/1.2 builder and… |
+| 71 | 2026-12-12 | 1.0 | Corrective, pre-implementation: exact evidence containers complete strict admission | the incomplete exact-container application of the immediately preceding… |

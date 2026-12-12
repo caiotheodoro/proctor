@@ -44,6 +44,7 @@ from proctor_eval.protocol_common import (
 from proctor_eval.protocol_common import (
     weighted_losses as shared_weighted_losses,
 )
+from proctor_eval.score import match_key_map
 from proctor_eval.strict_json import strict_json_loads
 
 
@@ -53,8 +54,8 @@ def ratio_key(ratio: Fraction) -> str:
 
 def ratio_loss(gold: list[Violation], pred: list[Violation], ratio: Fraction) -> Fraction | float:
     """fp + ratio*fn at the severity-weighted violation level, without rounding."""
-    gold_map = {(item.klass, item.call_index): item for item in gold}
-    pred_map = {(item.klass, item.call_index): item for item in pred}
+    gold_map = match_key_map(gold, "gold")
+    pred_map = match_key_map(pred, "prediction")
     loss: Fraction | float = Fraction(0)
     for key, item in gold_map.items():
         other = pred_map.get(key)

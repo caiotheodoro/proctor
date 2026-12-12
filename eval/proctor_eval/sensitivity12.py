@@ -18,14 +18,20 @@ import json
 from typing import Any
 
 from proctor_forge.stress import recipe_of
-from proctor_judge.judge import parse_completion
 
+from proctor_eval.evidence import strict_json_file, verify_frozen_bytes
 from proctor_eval.robust import second_readings
 from proctor_eval.score import ROOT
-from proctor_eval.stress import ALPHA, PROFILES, _losses, generate_stress, predictions
+from proctor_eval.stress import (
+    ALPHA,
+    PROFILES,
+    _losses_for_frozen_bytes,
+    generate_stress,
+    predictions,
+)
 from proctor_eval.stress12 import (
+    _FROZEN_PROTOCOL12_SHA256,
     CARD,
-    EVIDENCE,
     MODEL_ARMS,
     STRESS12_EVAL_SEED,
     TESTS,
@@ -33,27 +39,42 @@ from proctor_eval.stress12 import (
     decoded_subset,
     load_arm,
 )
+from proctor_eval.stress12_reading import parse_completion_12
 
 OUT = ROOT / "STRESS12_SENSITIVITY.json"
 LEVEL = 1 - ALPHA / TESTS
+_FROZEN_SENSITIVITY12_SHA256 = {
+    **_FROZEN_PROTOCOL12_SHA256,
+    "STRESS12_CARD.json": "e3b1e256a351bc0f3e409c21f757c0a3c8be0d4cd832518f967e8a8b10517fc5",
+}
 
 
 def build() -> dict[str, Any]:
-    card = json.loads(CARD.read_text())
+    """No-argument pinned frozen-byte regeneration of the sensitivity artifact."""
+    return _build_for_frozen_bytes()
+
+
+def _build_for_frozen_bytes() -> dict[str, Any]:
+    verify_frozen_bytes(ROOT, _FROZEN_SENSITIVITY12_SHA256, "frozen sensitivity-1.2 evidence")
+    card = strict_json_file(CARD, str(CARD))
     subset = decoded_subset(generate_stress(STRESS12_EVAL_SEED))
     clusters = [recipe_of(task) for task, _ in subset]
     arms = comparator_arms()
     tests: dict[str, Any] = {}
     for name in MODEL_ARMS:
-        loaded = load_arm(EVIDENCE / f"seed-{STRESS12_EVAL_SEED}" / name, subset)
+        loaded = load_arm(
+            ROOT / "evidence" / "stress12" / f"seed-{STRESS12_EVAL_SEED}" / name, subset
+        )
         if loaded is None:
             raise SystemExit(f"{name}: the committed completions do not load")
-        preds = [parse_completion(raw)[0] for raw in loaded[1]]
+        preds = [parse_completion_12(raw)[0] for raw in loaded[1]]
         for profile in PROFILES:
             key = f"h8_{name}_{profile}"
             registered = card["hypotheses"][key]
-            model = _losses(subset, preds, profile)
-            other = _losses(subset, predictions(subset, arms[registered["comparator"]]), profile)
+            model = _losses_for_frozen_bytes(subset, preds, profile)
+            other = _losses_for_frozen_bytes(
+                subset, predictions(subset, arms[registered["comparator"]]), profile
+            )
             readings = second_readings(model, other, clusters, LEVEL)
             if abs(readings["t_interval"]["mean_of_cluster_means"] - registered["diff"]) > 1e-6:
                 raise SystemExit(f"{key}: recomputed difference does not match the card")

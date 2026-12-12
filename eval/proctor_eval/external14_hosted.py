@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 from typing import Any
 
-from proctor_judge.judge import parse_completion
 from proctor_schema import Violation
 
 from proctor_eval import audit14
@@ -17,7 +15,7 @@ from proctor_eval.external13 import (
     Row,
     clusters_of,
 )
-from proctor_eval.external14_admission import load_hosted_reproduction_arm
+from proctor_eval.external14_admission import load_hosted_reproduction_arm, parse_completion_14
 from proctor_eval.external14_core import weighted_losses
 from proctor_eval.external14_spec import (
     HOSTED_ARCHIVE_NAME,
@@ -29,6 +27,7 @@ from proctor_eval.external14_spec import (
 )
 from proctor_eval.stress import cluster_interval
 from proctor_eval.stress12 import recipe_means, sign_flip
+from proctor_eval.strict_json import strict_json_loads
 
 
 def hosted_reproduction(
@@ -51,7 +50,7 @@ def hosted_reproduction(
         "same_prediction": sum(
             1
             for left, right in zip(raws, again, strict=True)
-            if parse_completion(left) == parse_completion(right)
+            if parse_completion_14(name, left) == parse_completion_14(name, right)
         ),
         "status": "descriptive hosted reproduction; not the registered VM evidence",
         "tasks": len(rows),
@@ -160,7 +159,7 @@ def hosted_archive_accounting(evidence: Path) -> dict[str, Any] | None:
             continue
         raw = {name: path.read_bytes() for name, path in paths.items()}
         try:
-            parsed_manifest = json.loads(raw["manifest"].decode())
+            parsed_manifest = strict_json_loads(raw["manifest"].decode())
             manifest = parsed_manifest if isinstance(parsed_manifest, dict) else {}
             completion_rows = len(raw["completions"].decode().splitlines())
         except (UnicodeDecodeError, ValueError):

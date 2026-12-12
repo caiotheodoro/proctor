@@ -28,10 +28,22 @@ from typing import Any
 
 from proctor_forge.external import GENERATORS, SEVERITY, SOURCES
 from proctor_judge.completions import sha256_of
-from proctor_judge.judge import parse_completion
 from proctor_judge.prompt13 import PROMPT_VERSION, RESPONSE_SCHEMA_13, SYSTEM_13
 from proctor_schema import Violation
 
+from proctor_eval.evidence import (
+    EvidenceShapeError,
+    parse_registered_completion,
+    strict_completion_rows,
+    strict_json_file,
+    strict_jsonl_file,
+    strict_violation_rows,
+)
+from proctor_eval.evidence_manifests import (
+    EXTERNAL13_MANIFEST_SCHEMA,
+    exact_schema_errors,
+    validate_external13_sessions,
+)
 from proctor_eval.protocol_common import (
     card_bytes,
     compare_only,
@@ -44,6 +56,7 @@ from proctor_eval.robust import exact_sign_p, second_readings
 from proctor_eval.score import ROOT, task_loss
 from proctor_eval.stress import ALPHA, PROFILES, RESAMPLES, _exact_mean, cluster_interval
 from proctor_eval.stress12 import recipe_means, sign_flip
+from proctor_eval.strict_json import StrictJSONError
 
 PROTOCOL = "1.3.0"
 EVIDENCE = ROOT / "evidence" / "external13"
@@ -80,6 +93,11 @@ Row = tuple[Item, dict[str, Any]]
 Arm = Callable[[Item, Call], list[Violation]]
 
 
+def parse_completion_13(text: str) -> tuple[list[Violation], bool]:
+    """Parse protocol-1.3 evidence only after exact response-schema admission."""
+    return parse_registered_completion(text, RESPONSE_SCHEMA_13)
+
+
 def _v(klass: str) -> Violation:
     return Violation.model_validate({"class": klass, "severity": SEVERITY[klass], "call_index": 0})
 
@@ -91,10 +109,9 @@ def gold_of(trace: dict[str, Any]) -> list[Violation]:
 def load_frame(split: str, evidence: Path = EVIDENCE) -> list[Row]:
     folder = evidence / split
     items = {
-        row["item_id"]: row
-        for row in map(json.loads, (folder / "items.jsonl").read_text().splitlines())
+        row["item_id"]: row for row in strict_jsonl_file(folder / "items.jsonl", "items.jsonl")
     }
-    traces = [json.loads(line) for line in (folder / "traces.jsonl").read_text().splitlines()]
+    traces = strict_jsonl_file(folder / "traces.jsonl", "traces.jsonl")
     return [(items[trace["item_id"]], trace) for trace in traces]
 
 
@@ -338,7 +355,7 @@ def label_counts(rows: list[Row]) -> dict[str, int]:
 def frame_block(split: str, rows: list[Row], evidence: Path) -> dict[str, Any]:
     folder = evidence / split
     return {
-        "dropped": json.loads((folder / "dropped.json").read_text()),
+        "dropped": strict_json_file(folder / "dropped.json", "dropped.json"),
         "generators_with_rows": sorted({trace["generator"] for _, trace in rows}),
         "items": len({trace["item_id"] for _, trace in rows}),
         "items_sha256": sha256_of(folder / "items.jsonl"),
@@ -359,9 +376,18 @@ def load_arm(folder: Path, name: str, sample: list[Row]) -> tuple[dict, list[str
     completions = folder / "completions.jsonl"
     if not manifest_path.is_file() or not completions.is_file():
         return None
-    manifest = json.loads(manifest_path.read_text())
-    lines = [json.loads(line) for line in completions.read_text().splitlines()]
+    try:
+        manifest = strict_json_file(manifest_path, str(manifest_path))
+        lines = strict_completion_rows(completions, str(completions))
+    except (StrictJSONError, EvidenceShapeError):
+        raise
+    except ValueError:
+        return None
     schema_sha = hashlib.sha256(json.dumps(RESPONSE_SCHEMA_13, sort_keys=True).encode()).hexdigest()
+    if exact_schema_errors(manifest, EXTERNAL13_MANIFEST_SCHEMA, "protocol-1.3 manifest"):
+        return None
+    if validate_external13_sessions(folder, manifest, "protocol-1.3 evidence"):
+        return None
     checks = (
         manifest.get("arm") == name,
         manifest.get("completions_sha256") == sha256_of(completions),
@@ -391,7 +417,9 @@ def second_host(evidence: Path, name: str, sample: list[Row], raws: list[str]) -
     first = raws[: len(head)]
     same_text = sum(1 for a, b in zip(first, again, strict=True) if a == b)
     same_pred = sum(
-        1 for a, b in zip(first, again, strict=True) if parse_completion(a) == parse_completion(b)
+        1
+        for a, b in zip(first, again, strict=True)
+        if parse_completion_13(a) == parse_completion_13(b)
     )
     return {
         "hosts": sorted({session["host"]["cpu"] for session in manifest["sessions"]}),
@@ -455,7 +483,7 @@ def model_block(
     cheap: dict[str, list[list[Violation]]],
     dev_choice: dict[str, str],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    parsed = [parse_completion(raw) for raw in raws]
+    parsed = [parse_completion_13(raw) for raw in raws]
     preds = [pred for pred, _ in parsed]
     clusters = clusters_of(sample)
     block: dict[str, Any] = {
@@ -606,7 +634,7 @@ def score_predictions(path: Path, evidence: Path = EVIDENCE) -> dict[str, Any]:
     """Score an outside arm: a JSONL of `{"task_id", "violations"}` on any subset of the
     evaluation frame. Prints the arm beside every cheap arm on the same rows."""
     eval_rows = {trace["trace_id"]: (item, trace) for item, trace in load_frame("eval", evidence)}
-    given = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    given = strict_violation_rows(path, str(path))
     ids = [row["task_id"] for row in given]
     if len(set(ids)) != len(ids):
         raise SystemExit("duplicate task_id")

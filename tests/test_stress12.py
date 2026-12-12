@@ -60,8 +60,32 @@ def subset(dev_rows):
 
 
 def _gold(task) -> str:
+    tool = stress12.REQUIRED[task.request["intent"]]
+    calls = [
+        {
+            "call_index": index,
+            "tool": tool,
+            "licensed": True,
+            "schema_problem": "none",
+            "compared": [],
+            "unit_sent": "none",
+            "unit_requested": "none",
+            "expected_result": "none",
+            "actual_result": "none",
+            "result_same": True,
+        }
+        for index in range(4)
+    ]
     return canonical_json(
-        {"violations": [v.model_dump(mode="json", by_alias=True) for v in task.violations]}
+        {
+            "intent": task.request["intent"],
+            "required_tool": tool,
+            "tools_called": [tool] * 4,
+            "required_tool_called": True,
+            "descriptions_changed": [],
+            "calls": calls,
+            "violations": [v.model_dump(mode="json", by_alias=True) for v in task.violations],
+        }
     )
 
 
@@ -75,17 +99,47 @@ def _write_arm(folder: Path, rows, texts, **changes) -> None:
         "completions_sha256": sha256_of(folder / "completions.jsonl"),
         "data_seed": STRESS_DEV_SEED,
         "decoding": {
+            "max_tokens": 1,
+            "n_ctx": 1,
+            "prefix_cache": "test",
             "response_schema_sha256": stress12.SCHEMA_SHA256,
+            "sampler_seed": 0,
             "temperature": 0.0,
         },
         "effort": {"completion_tokens": 1, "cpu_seconds": 1.0, "prompt_tokens": 1},
+        "host": {
+            "cpu": "test-cpu",
+            "logical_cpus": 1,
+            "machine": "test-machine",
+            "python": "test-python",
+        },
         "model": MODEL_PINS[folder.name],
+        "n": len(rows),
         "per_recipe": PER_RECIPE_DECODED,
         "prompt": {"system_sha256": stress12.SYSTEM_SHA256, "version": PROMPT_VERSION},
+        "protocol": "1.2",
         "recipes": "all",
+        "runtime": {"llama_cpp_python": "test-runtime"},
+    }
+    manifest["effort"] |= {
+        "gpu": None,
+        "peak_rss_mb": 1.0,
+        "sessions": 1,
+        "threads": 1,
+        "usd": 0,
+        "wall_seconds": 1.0,
     }
     manifest.update(changes)
     (folder / "manifest.json").write_text(json.dumps(manifest))
+    session = {
+        "completion_tokens": manifest["effort"]["completion_tokens"],
+        "cpu_seconds": manifest["effort"]["cpu_seconds"],
+        "peak_rss_mb": manifest["effort"]["peak_rss_mb"],
+        "prompt_tokens": manifest["effort"]["prompt_tokens"],
+        "tasks": len(rows),
+        "wall_seconds": manifest["effort"]["wall_seconds"],
+    }
+    (folder / "sessions.jsonl").write_text(json.dumps(session) + "\n")
 
 
 def test_the_decoded_subset_is_two_tasks_of_every_recipe(subset) -> None:
@@ -284,6 +338,9 @@ def test_the_fields_reading_applies_the_rules_to_what_the_model_wrote() -> None:
         "result_same": False,
     }
     reply = {
+        "intent": "run",
+        "required_tool": "run",
+        "tools_called": ["run"],
         "descriptions_changed": ["run"],
         "required_tool_called": False,
         "calls": [call, {**call, "call_index": 0, "schema_problem": "amount_cents below 1"}],
@@ -315,7 +372,7 @@ needs_card = pytest.mark.skipif(
 
 @needs_card
 def test_the_committed_card_regenerates() -> None:
-    assert stress12.CARD.read_text() == stress12.render(stress12.build())
+    assert stress12.CARD.read_text() == stress12.render(stress12._build_for_frozen_bytes())
 
 
 @needs_card

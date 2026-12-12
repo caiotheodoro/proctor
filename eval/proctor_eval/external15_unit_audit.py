@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -19,6 +18,7 @@ from proctor_forge.external15 import cluster_ids_by_item, frame_bytes
 
 from proctor_eval.external15_spec import EVIDENCE
 from proctor_eval.protocol_common import card_bytes, compare_only, write_bytes
+from proctor_eval.strict_json import strict_json_lines, strict_json_loads
 
 AUDIT_NAME = "unit_audit.json"
 OUTCOME_RESCORE = "unavailable: corrected-only tasks have no completions; no inference is rerun"
@@ -33,7 +33,7 @@ def _sha256(raw: bytes) -> str:
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return strict_json_lines(path.read_text(), str(path))
 
 
 def corrected_frame(
@@ -56,7 +56,7 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
     }
     items = _read_jsonl(folder / "items.jsonl")
     traces = _read_jsonl(folder / "traces.jsonl")
-    dropped = json.loads(raw["dropped.json"])
+    dropped = strict_json_loads(raw["dropped.json"].decode())
     corrected = corrected_frame(items, traces, dropped)
     corrected_raw = frame_bytes(corrected)
     corrected_ids = {item["item_id"]: item["cluster_id"] for item in corrected["items"]}

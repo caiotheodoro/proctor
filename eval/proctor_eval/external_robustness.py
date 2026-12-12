@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import math
 import statistics
 import sys
@@ -13,13 +12,15 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
-from proctor_judge.judge import parse_completion
 from proctor_schema import Violation
 
 from proctor_eval import external13 as x13
 from proctor_eval import external14 as x14
 from proctor_eval import external15 as x15
+from proctor_eval.evidence import strict_json_file
 from proctor_eval.external13 import Row
+from proctor_eval.external14_admission import parse_completion_14
+from proctor_eval.external15_admission import parse_completion_15
 from proctor_eval.external15_spec import RATIO_KEYS
 from proctor_eval.protocol_common import card_bytes, compare_only, write_bytes
 from proctor_eval.robust import t_interval
@@ -65,7 +66,7 @@ def rounded(value: float, places: int = 9) -> float:
 
 
 def read_card(name: str) -> dict[str, Any]:
-    return json.loads((ROOT / name).read_text())
+    return strict_json_file(ROOT / name, name)
 
 
 def gold_of_label(label: str) -> list[Violation]:
@@ -341,7 +342,7 @@ def load_model_preds13(rows: list[Row]) -> dict[str, list[list[Violation]]]:
         loaded = x13.load_arm(x13.EVIDENCE / "eval" / name, name, rows)
         if loaded is None:
             raise ValueError(f"frozen protocol 1.3 arm is not admitted: {name}")
-        out[name] = [pred for pred, _ in (parse_completion(raw) for raw in loaded[1])]
+        out[name] = [pred for pred, _ in (x13.parse_completion_13(raw) for raw in loaded[1])]
     return out
 
 
@@ -351,7 +352,7 @@ def load_model_preds14(rows: list[Row]) -> dict[str, list[list[Violation]]]:
         loaded = x14.load_arm(x14.EVIDENCE / "eval" / name, name, rows)
         if loaded is None:
             raise ValueError(f"frozen protocol 1.4 arm is not admitted: {name}")
-        out[name] = [pred for pred, _ in (parse_completion(raw) for raw in loaded[1])]
+        out[name] = [pred for pred, _ in (parse_completion_14(name, raw) for raw in loaded[1])]
     return out
 
 
@@ -361,7 +362,7 @@ def load_model_preds15(rows: list[Row]) -> dict[str, list[list[Violation]]]:
         loaded, reasons = x15.load_round26_descriptive_arm(x15.EVIDENCE / "eval" / name, name, rows)
         if loaded is None:
             raise ValueError(f"frozen protocol 1.5 descriptive arm is not admitted: {reasons}")
-        out[name] = [pred for pred, _ in (parse_completion(raw) for raw in loaded[1])]
+        out[name] = [pred for pred, _ in (parse_completion_15(name, raw) for raw in loaded[1])]
     return out
 
 

@@ -50,7 +50,12 @@ proctor score LANE --workspace WORKSPACE --predictions PREDICTIONS.jsonl --outpu
 JSON envelope with format `proctor.score-result.v1`, the lane, protocol label, prediction-file
 SHA-256, a self-report status string, and the unchanged lane-specific scorer result. The row
 schema and scorer semantics are the protocol modules' existing semantics; this command shape
-does not normalize away their differences.
+does not normalize away their differences. Prediction bytes nevertheless enter through the
+shared strict evidence-admission layer: duplicate JSON object members at any depth, blank or
+foreign rows, missing/extra row keys, symlinked prediction files, wrong exact JSON scalar types,
+and repeated violation-array entries fail closed rather than being repaired or order-dependently
+folded. An unparseable completion in the historical no-repair sense remains an empty prediction;
+canonical strict corruption is not converted into one.
 
 `proctor lanes` prints the supported lanes and row keys as JSON:
 

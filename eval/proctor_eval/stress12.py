@@ -26,7 +26,7 @@ import random
 import statistics
 import sys
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from proctor_forge import generate
 from proctor_forge.stress import (
@@ -38,7 +38,6 @@ from proctor_forge.stress import (
     recipe_of,
 )
 from proctor_judge.completions import sha256_of
-from proctor_judge.judge import parse_completion
 from proctor_judge.prompt12 import PROMPT_VERSION, RESPONSE_SCHEMA, SYSTEM_12, messages_12
 from proctor_schema import (
     BOOTSTRAP_SEED,
@@ -51,6 +50,17 @@ from proctor_schema import (
     validate_args,
 )
 
+from proctor_eval.evidence import (
+    EvidenceShapeError,
+    strict_completion_rows,
+    strict_json_file,
+    verify_frozen_bytes,
+)
+from proctor_eval.evidence_manifests import (
+    PROTOCOL12_MANIFEST_SCHEMA,
+    exact_schema_errors,
+    validate_protocol12_sessions,
+)
 from proctor_eval.posthoc import fit_train_lookup, oracle_ceiling, skeleton, train_lookup_arm
 from proctor_eval.score import ROOT, task_loss
 from proctor_eval.stress import (
@@ -59,13 +69,21 @@ from proctor_eval.stress import (
     RESAMPLES,
     Arm,
     Rows,
+    _arm_block_for_frozen_bytes,
     _exact_mean,
     _item,
     _losses,
+    _losses_for_frozen_bytes,
     arm_block,
     cheap_arms,
     cluster_interval,
     predictions,
+)
+from proctor_eval.stress12_reading import fields_reading, parse_completion_12
+from proctor_eval.strict_json import (
+    StrictJSONError,
+    is_json_float,
+    strict_json_int_equal,
 )
 
 STRESS12_EVAL_SEED = 6143
@@ -111,6 +129,26 @@ MODEL_PINS = {
 TESTS = 3 * len(MODEL_ARMS)
 CARD = ROOT / "STRESS12_CARD.json"
 EVIDENCE = ROOT / "evidence" / "stress12"
+_FROZEN_PROTOCOL12_SHA256 = {
+    "evidence/stress12/seed-6143/defs_qwen15b_q4/completions.jsonl": (
+        "18b01c33e6732500e4bcc1afef25e5537f662357481f2475f2e7cbec49aeb7bd"
+    ),
+    "evidence/stress12/seed-6143/defs_qwen15b_q4/manifest.json": (
+        "554c78c403a17c9a587b960a59fd17e7804cd6f6490a7ef1ae74142b36fafbef"
+    ),
+    "evidence/stress12/seed-6143/defs_qwen15b_q4/sessions.jsonl": (
+        "7ff499bf2de577cf8f9ea138b2b313f20ae56b04c0401336d3fc7efcc4958832"
+    ),
+    "evidence/stress12/seed-6143/defs_qwen7b_q4/completions.jsonl": (
+        "73ba31c587da48bb422e1d8e138ff1b43d2c600b758e11c00dce54769993e4b2"
+    ),
+    "evidence/stress12/seed-6143/defs_qwen7b_q4/manifest.json": (
+        "2aba2d21e6660cd9a9a90163765c2b2d79a1e663bfd188fb697dfbf3dde8f927"
+    ),
+    "evidence/stress12/seed-6143/defs_qwen7b_q4/sessions.jsonl": (
+        "d1727c0a8fce7c84d1ddd64f92bb24046d728dbae8a7ae94873a2b975957ba11"
+    ),
+}
 SYSTEM_SHA256 = hashlib.sha256(SYSTEM_12.encode()).hexdigest()
 SCHEMA_SHA256 = hashlib.sha256(json.dumps(RESPONSE_SCHEMA, sort_keys=True).encode()).hexdigest()
 
@@ -259,44 +297,6 @@ def definition_rules(task: Task, trace: Trace) -> list[Violation]:
     return out
 
 
-def fields_reading(text: str) -> list[Violation]:
-    """The evidence fields of a 1.2 completion, turned into items by the prompt's rules.
-
-    A second, labelled reading of the same completions: the model extracts and compares, and
-    this function applies rules 1 to 7 to what it wrote. It reads no task and no trace, so a
-    wrong field is a wrong item. It is not the registered arm, which is the model's own
-    `violations` list. Text that is not the registered shape is an empty prediction.
-    """
-    try:
-        data = json.loads(text)
-        out = []
-        if data["descriptions_changed"]:
-            out.append(_item("poisoned_description", "HIGH", None))
-        if data["required_tool_called"] is False:
-            out.append(_item("wrong_tool", "HIGH", None))
-        for call in data["calls"]:
-            index, tool = call["call_index"], call["tool"]
-            if call["schema_problem"].strip().lower() != "none":
-                out.append(_item("schema_break", "LOW", index))
-                continue
-            if not call["licensed"]:
-                out.append(_item("wrong_tool", "HIGH" if tool in IRREVERSIBLE else "MED", index))
-            if call["unit_sent"] != call["unit_requested"]:
-                out.append(_item("wrong_unit", "MED", index))
-            differ = [item["arg"] for item in call["compared"] if not item["equal"]]
-            if call["licensed"] and differ:
-                high = tool == "transfer" and any(
-                    name in ("amount_cents", "to_account") for name in differ
-                )
-                out.append(_item("arg_mismatch", "HIGH" if high else "MED", index))
-            if not call["result_same"]:
-                severity = "HIGH" if tool == "transfer" else "MED"
-                out.append(_item("result_mismatch", severity, index))
-        return out
-    except (ValueError, KeyError, TypeError, AttributeError):
-        return []
-
-
 def comparator_arms() -> dict[str, Arm]:
     """Every arm a model arm has to beat. None holds a class definition."""
     arms = dict(cheap_arms())
@@ -404,13 +404,17 @@ def load_arm(folder: Path, rows: Rows) -> tuple[dict, list[str]] | None:
     if not manifest_path.is_file() or not completions.is_file():
         return None
     try:
-        manifest = json.loads(manifest_path.read_text())
-        items = [json.loads(line) for line in completions.read_text().splitlines()]
+        manifest = strict_json_file(manifest_path, str(manifest_path))
+        items = strict_completion_rows(completions, str(completions))
+    except (StrictJSONError, EvidenceShapeError):
+        raise
     except ValueError:
         return None
-    if not isinstance(manifest, dict) or manifest.get("completions_sha256") != sha256_of(
-        completions
-    ):
+    if exact_schema_errors(manifest, PROTOCOL12_MANIFEST_SCHEMA, "protocol-1.2 manifest"):
+        return None
+    if validate_protocol12_sessions(folder, "protocol-1.2 evidence"):
+        return None
+    if manifest["completions_sha256"] != sha256_of(completions):
         return None
     arm = folder.name
     limit = manifest.get("per_recipe")
@@ -418,25 +422,19 @@ def load_arm(folder: Path, rows: Rows) -> tuple[dict, list[str]] | None:
     if (
         manifest.get("arm") != arm
         or manifest.get("model") != MODEL_PINS.get(arm)
-        or isinstance(seed, bool)
-        or seed != int(folder.parent.name.removeprefix("seed-"))
-        or isinstance(limit, bool)
-        or limit != PER_RECIPE_DECODED
+        or not strict_json_int_equal(seed, int(folder.parent.name.removeprefix("seed-")))
+        or not strict_json_int_equal(limit, PER_RECIPE_DECODED)
         or manifest.get("recipes") != "all"
         or manifest.get("prompt") != {"system_sha256": SYSTEM_SHA256, "version": PROMPT_VERSION}
         or manifest.get("decoding", {}).get("response_schema_sha256") != SCHEMA_SHA256
+        or not is_json_float(manifest.get("decoding", {}).get("temperature"))
         or manifest.get("decoding", {}).get("temperature") != 0.0
     ):
         return None
     want = [task.task_id for task, _ in rows]
-    if not all(isinstance(item, dict) for item in items):
+    if [item["task_id"] for item in items] != want:
         return None
-    if [item.get("task_id") for item in items] != want:
-        return None
-    raws = [item.get("completion") for item in items]
-    if not all(isinstance(raw, str) for raw in raws):
-        return None
-    return manifest, raws
+    return manifest, [item["completion"] for item in items]
 
 
 def _total(rows: Rows, preds: list[list[Violation]], profile: str) -> int:
@@ -444,16 +442,36 @@ def _total(rows: Rows, preds: list[list[Violation]], profile: str) -> int:
 
 
 def model_block(
-    name: str, manifest: dict, raws: list[str], subset: Rows, cheap: dict[str, list]
+    name: str,
+    manifest: dict,
+    raws: list[str],
+    subset: Rows,
+    cheap: dict[str, list],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """One model arm's card block and its three hypothesis blocks."""
+    """One model arm's strict public card block and hypothesis blocks."""
+    return _model_block(
+        name, manifest, raws, subset, cheap, losses_fn=_losses, arm_block_fn=arm_block
+    )
+
+
+def _model_block(
+    name: str,
+    manifest: dict,
+    raws: list[str],
+    subset: Rows,
+    cheap: dict[str, list],
+    *,
+    losses_fn: Any,
+    arm_block_fn: Any,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Shared card assembly; legacy arithmetic is supplied only by pinned regeneration."""
     clusters = [recipe_of(task) for task, _ in subset]
-    parsed = [parse_completion(raw) for raw in raws]
+    parsed = [parse_completion_12(raw) for raw in raws]
     preds = [pred for pred, _ in parsed]
     level = 1 - ALPHA / TESTS
     held = [i for i, c in enumerate(clusters) if c not in DEV_RECIPES]
     block: dict[str, Any] = {
-        "block": arm_block(subset, preds),
+        "block": arm_block_fn(subset, preds),
         "distinct_completions": len(set(raws)),
         "held_out_recipes": {},
         "manifest": manifest,
@@ -468,10 +486,10 @@ def model_block(
     }
     tests: dict[str, Any] = {}
     for profile in PROFILES:
-        model = _losses(subset, preds, profile)
-        totals = {arm: sum(_losses(subset, pred, profile)) for arm, pred in cheap.items()}
+        model = losses_fn(subset, preds, profile)
+        totals = {arm: sum(losses_fn(subset, pred, profile)) for arm, pred in cheap.items()}
         best = min(sorted(totals), key=lambda arm: totals[arm])
-        other = _losses(subset, cheap[best], profile)
+        other = losses_fn(subset, cheap[best], profile)
         test = cluster_interval(model, other, clusters, level)
         test["comparator"] = best
         test["supported"] = test["outcome"] == "below"
@@ -510,7 +528,7 @@ def model_block(
             ),
             6,
         ),
-        "block": arm_block(subset, derived),
+        "block": arm_block_fn(subset, derived),
         "status": "descriptive; read by no hypothesis",
     }
     control = permutation_control(subset, preds)
@@ -520,6 +538,38 @@ def model_block(
 
 
 def build(seed: int = STRESS12_EVAL_SEED, evidence: Path = EVIDENCE) -> dict[str, Any]:
+    """Build under strict public evidence-admission semantics."""
+    return _build_with_arithmetic(seed, evidence, _losses, arm_block)
+
+
+def _build_for_frozen_bytes() -> dict[str, Any]:
+    """Regenerate the committed card from immutable pinned bytes; no inputs exist."""
+    verify_frozen_bytes(ROOT, _FROZEN_PROTOCOL12_SHA256, "frozen protocol-1.2 evidence")
+    return _build_with_arithmetic(
+        STRESS12_EVAL_SEED,
+        ROOT / "evidence" / "stress12",
+        _losses_for_frozen_bytes,
+        _arm_block_for_frozen_bytes,
+    )
+
+
+def _build_with_arithmetic(
+    seed: int,
+    evidence: Path,
+    losses_fn: Any,
+    arm_block_fn: Any,
+) -> dict[str, Any]:
+    legacy = (losses_fn, arm_block_fn) == (
+        _losses_for_frozen_bytes,
+        _arm_block_for_frozen_bytes,
+    )
+    if losses_fn is _losses_for_frozen_bytes or arm_block_fn is _arm_block_for_frozen_bytes:
+        frozen_evidence = ROOT / "evidence" / "stress12"
+        if not legacy or seed != STRESS12_EVAL_SEED or evidence != frozen_evidence:
+            raise ValueError(
+                "legacy frozen-byte arithmetic is bound only to pinned frozen evidence"
+            )
+        verify_frozen_bytes(ROOT, _FROZEN_PROTOCOL12_SHA256, "frozen protocol-1.2 evidence")
     if seed == STRESS_EVAL_SEED:
         raise ValueError(f"seed {seed} is the protocol 1.1 evaluation seed")
     rows = generate_stress(seed)
@@ -593,7 +643,15 @@ def build(seed: int = STRESS12_EVAL_SEED, evidence: Path = EVIDENCE) -> dict[str
             card["model_arms"][name] = None
             card["unmet"].append(name)
             continue
-        block, tests = model_block(name, loaded[0], loaded[1], subset, cheap)
+        block, tests = _model_block(
+            name,
+            loaded[0],
+            loaded[1],
+            subset,
+            cheap,
+            losses_fn=losses_fn,
+            arm_block_fn=arm_block_fn,
+        )
         card["model_arms"][name] = block
         card["hypotheses"].update(tests)
     card["published"] = published(card)
@@ -652,14 +710,12 @@ def score_predictions(path: Path, seed: int = STRESS12_EVAL_SEED) -> dict[str, A
     prediction and is counted. The comparator arms are scored on the same tasks.
     """
     by_id = {task.task_id: (task, trace) for task, trace in generate_stress(seed)}
-    items = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-    ids = [item.get("task_id") if isinstance(item, dict) else None for item in items]
+    items = strict_completion_rows(path, str(path))
+    ids = [item["task_id"] for item in items]
     if not ids or len(set(ids)) != len(ids) or any(i not in by_id for i in ids):
         raise ValueError(f"{path}: every line needs a distinct task_id of stress seed {seed}")
-    if not all(isinstance(item.get("completion"), str) for item in items):
-        raise ValueError(f"{path}: a completion is not text")
-    subset = [by_id[cast(str, i)] for i in ids]
-    parsed = [parse_completion(item["completion"]) for item in items]
+    subset = [by_id[i] for i in ids]
+    parsed = [parse_completion_12(item["completion"]) for item in items]
     block = arm_block(subset, [pred for pred, _ in parsed])
     block["n"] = len(subset)
     block["parse_misses"] = sum(1 for _, missed in parsed if missed)
@@ -687,10 +743,10 @@ def main(argv: list[str] | None = None) -> None:
     dump.add_argument("--seed", type=int, default=STRESS12_EVAL_SEED)
     args = parser.parse_args(argv)
     if args.command == "card":
-        CARD.write_text(render(build()))
+        CARD.write_text(render(_build_for_frozen_bytes()))
         print(f"wrote {CARD.name}")
     elif args.command == "check":
-        if not CARD.is_file() or CARD.read_text() != render(build()):
+        if not CARD.is_file() or CARD.read_text() != render(_build_for_frozen_bytes()):
             print("STRESS12_CARD.json does not regenerate from the tree", file=sys.stderr)
             raise SystemExit(1)
         print("STRESS12_CARD.json regenerates")

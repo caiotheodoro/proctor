@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from typing import IO
 
+from proctor_eval.evidence import strict_completion_rows
 from proctor_eval.score import task_loss
 
 from proctor_judge.judge import parse_completion
@@ -52,16 +53,13 @@ def score_completions(rows: list, raws: list[str]) -> dict:
 
 
 def read_completions(path: Path, rows: list) -> list[str]:
-    """Raw texts from `path`. Raises ValueError unless it holds one row per task, in order."""
-    items = [json.loads(line) for line in path.read_text().splitlines() if line]
+    """Raw texts from strict canonical rows, one per task in order."""
+    items = strict_completion_rows(path, str(path))
     want = [task.task_id for task, _trace in rows]
-    have = [item.get("task_id") for item in items if isinstance(item, dict)]
+    have = [item["task_id"] for item in items]
     if have != want:
         raise ValueError(f"{path} does not hold one completion per task, in split order")
-    raws = [item.get("completion") for item in items]
-    if not all(isinstance(raw, str) for raw in raws):
-        raise ValueError(f"{path} holds a completion that is not text")
-    return raws
+    return [item["completion"] for item in items]
 
 
 def rescore(path: Path, rows: list, sha256: object) -> dict | None:
