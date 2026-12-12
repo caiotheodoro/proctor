@@ -73,3 +73,4 @@ Read the rows oldest first. `corrective` in the final column means the row amend
 | 65 | 2026-12-10 | 2.0 | Pre-freeze: fixture-only protocol 2.0 external-arm ingestion and H21 harness |  |
 | 66 | 2026-12-10 | 1.4 | Protocol 1.4 human audit timing deviation |  |
 | 67 | 2026-12-11 | 1.0 | Documentation integration: history ordering, dataset card-only publishing, stranger-readable index |  |
+| 68 | 2026-12-11 | 2.0 | Protocol 2.0 pre-freeze governance reset: comparator evidence admission is a type-exact algebra |  |

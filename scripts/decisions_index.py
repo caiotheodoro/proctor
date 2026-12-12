@@ -14,6 +14,10 @@ SRC = ROOT / "docs" / "DECISIONS.md"
 OUT = ROOT / "docs" / "DECISIONS-INDEX.md"
 HEAD = re.compile(r"^## (\d{4}-\d{2}-\d{2}) — (.+)$", re.MULTILINE)
 PROTO = re.compile(r"[Pp]rotocol (\d\.\d)")
+KNOWN_PROTOCOLS = {"1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.0"}
+# No append-only metadata override is currently registered.  Future corrections must add
+# their exact row here in the same governed commit; foreign metadata fails generation loudly.
+INDEX_CORRECTION_ALLOWLIST: dict[int, str] = {}
 
 
 def _entries() -> list[tuple[str, str, str]]:
@@ -44,7 +48,33 @@ def _supersedes(title: str, body: str) -> str:
     return "corrective" if title.startswith("Corrective") else ""
 
 
+def _protocol_overrides(entries: list[tuple[str, str, str]]) -> dict[int, str]:
+    """Constrained append-only corrections for rows whose headings omitted a protocol."""
+    overrides: dict[int, str] = {}
+    correction = re.compile(
+        r"\*\*Index correction:\*\*\s*row\s+(\d+)\s+protocol\s+(\d\.\d)",
+        re.IGNORECASE,
+    )
+    for date, title, body in entries:
+        for match in correction.finditer(body):
+            row = int(match.group(1))
+            protocol = match.group(2)
+            if protocol not in KNOWN_PROTOCOLS:
+                raise ValueError(
+                    f"foreign index correction protocol {protocol!r} in {date}: {title}"
+                )
+            if INDEX_CORRECTION_ALLOWLIST.get(row) != protocol:
+                raise ValueError(
+                    f"unregistered index correction row {row} protocol {protocol} "
+                    f"in {date}: {title}"
+                )
+            overrides[row] = protocol
+    return overrides
+
+
 def render() -> str:
+    entries = _entries()
+    overrides = _protocol_overrides(entries)
     rows = [
         "# Decision index",
         "",
@@ -57,10 +87,10 @@ def render() -> str:
         "| # | Date | Protocol | Decision | Supersedes |",
         "|---|---|---|---|---|",
     ]
-    for n, (date, title, body) in enumerate(_entries(), start=1):
+    for n, (date, title, body) in enumerate(entries, start=1):
         proto = PROTO.search(title)
         clean = title.replace("|", "\\|")
-        protocol = proto.group(1) if proto else "1.0"
+        protocol = proto.group(1) if proto else overrides.get(n, "1.0")
         rows.append(f"| {n} | {date} | {protocol} | {clean} | {_supersedes(title, body)} |")
     return "\n".join(rows) + "\n"
 

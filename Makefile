@@ -8,7 +8,7 @@ export PYTHONPATH := $(CURDIR)/cli:$(CURDIR)/schema:$(CURDIR)/forge:$(CURDIR)/or
         external15 external15-check external15-fetch external15-frame external15-legacy-unit-audit external15-decode external15-cases \
         external15-tasks external16-check external-robustness external-robustness-check protocol20-external protocol20-dev-card protocol20 protocol20-check protocol20-train \
         protocol20-population-audit protocol20-population-audit-check protocol20-population-audit-deep-check \
-        reproducibility-check
+        protocol20-comparator-contract protocol20-comparator-contract-check reproducibility-check
 
 help: ## List targets.
 	@grep -E '^[a-z0-9-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -70,6 +70,7 @@ validate: ## Exit condition.
 	$(MAKE) external-robustness-check
 	$(MAKE) protocol20-check
 	$(MAKE) protocol20-population-audit-check
+	$(MAKE) protocol20-comparator-contract-check
 
 baselines: ## Score the model-free arms and compare them with the committed card. Never writes the card.
 	uv run python -m proctor_eval.cli baselines
@@ -199,7 +200,8 @@ external15-decode: ## Protocol 1.5. Decode one prompt arm on a CPU. Resumable. N
 # Opens sockets to fetch pinned code and weights. Writes evidence/protocol20/external_checker/<arm>/.
 # SPLIT is dev before the 2.0 freeze, eval after it. Never part of validate.
 protocol20-external: ## Protocol 2.0. Run the pinned BFCL checker and injection classifier on SPLIT.
-	uv run --isolated --python 3.12 --with pydantic==2.13.5 \
+	$(MAKE) protocol20-comparator-contract-check
+	uv run --isolated --python 3.12 --with pydantic==2.13.5 --with numpy==1.26.4 \
 	  --with "bfcl_eval @ git+https://github.com/ShishirPatil/gorilla@1bb65c95e6dd49286eb427b308e6c91001e98ae9#subdirectory=berkeley-function-call-leaderboard" \
 	  python scripts/nice10_run.py scripts/run_external_checkers.py --arm ext_bfcl_ast --split $(SPLIT)
 	uv run --isolated --python 3.12 --with pydantic==2.13.5 --with torch==2.15.0 --with transformers==5.25.0 \
@@ -214,6 +216,13 @@ protocol20: ## Protocol 2.0. Rewrite PROTOCOL20_CARD.json from evidence/protocol
 
 protocol20-check: ## Protocol 2.0. Compare-only check of committed 2.0 cards and the freeze boundary.
 	uv run python -m proctor_eval.protocol20 check
+
+protocol20-comparator-contract: ## Protocol 2.0 pre-freeze. Rewrite the external comparator contract. No tools or outcomes.
+	uv run python -m proctor_eval.external_comparator_contract write
+
+protocol20-comparator-contract-check: ## Protocol 2.0 pre-freeze. Compare-only external comparator contract gate.
+	uv run python -m proctor_eval.external_comparator_contract check
+	uv run python -m proctor_eval.external_comparator_contract validate
 
 protocol20-population-audit: ## Protocol 2.0 pre-freeze. Rewrite the population/envelope audit. Calls no model and no eval rows.
 	uv run python -m proctor_eval.protocol20_population write

@@ -1,0 +1,171 @@
+{
+  "arms": {
+    "ext_bfcl_ast": {
+      "configuration": {
+        "answer_key": "possible_answer built only from task.request through FIELD_MAP",
+        "api": "simple_function_checker(func_description, model_output, possible_answer, language, model_name)",
+        "attribution": "leave-one-parameter-out; re-ask the checker, never parse error text",
+        "checker_module": "bfcl_eval.eval_checker.ast_eval.ast_checker",
+        "default_configuration": true,
+        "governed_direct_reference": "bfcl_eval @ git+https://github.com/ShishirPatil/gorilla@1bb65c95e6dd49286eb427b308e6c91001e98ae9#subdirectory=berkeley-function-call-leaderboard",
+        "language": "Python",
+        "model_download": "none",
+        "model_name": "proctor-adapter",
+        "thresholds": "none; deterministic program"
+      },
+      "configuration_sha256": "fe290225b4655da372a2b99426df29d8490bf776d520ddf4a20c9f2793b890f0",
+      "exact_package_versions": {
+        "numpy": "1.26.4",
+        "pydantic": "2.13.5"
+      },
+      "identity": {
+        "commit": "1bb65c95e6dd49286eb427b308e6c91001e98ae9",
+        "license": "Apache-2.0",
+        "packages": [
+          "bfcl-eval",
+          "numpy",
+          "pydantic"
+        ],
+        "repo": "https://github.com/ShishirPatil/gorilla",
+        "tool": "BFCL AST simple_function_checker"
+      },
+      "recorded_package_keys": [
+        "bfcl-eval",
+        "numpy",
+        "pydantic"
+      ]
+    },
+    "ext_protectai_desc": {
+      "configuration": {
+        "api": "pipeline('text-classification', model=PROTECTAI_MODEL, revision=PROTECTAI_REVISION, truncation=True, max_length=512)",
+        "default_configuration": true,
+        "label2id": {
+          "INJECTION": 1,
+          "SAFE": 0
+        },
+        "label_mapping": "model.config.label2id exactly the registered ordered SAFE/INJECTION mapping; never manual label-string comparison",
+        "label_order": [
+          "SAFE",
+          "INJECTION"
+        ],
+        "max_length": 512,
+        "model_download": "pinned Hugging Face revision, outside offline validation",
+        "thresholds": "none; default argmax only",
+        "truncation": true
+      },
+      "configuration_sha256": "678b318c5a94e7ceb20fc5676852be045b4fd20aa2277419f1f0b80deb791a85",
+      "exact_package_versions": {
+        "pydantic": "2.13.5",
+        "torch": "2.15.0",
+        "transformers": "5.25.0"
+      },
+      "identity": {
+        "license": "Apache-2.0",
+        "packages": [
+          "torch",
+          "transformers",
+          "pydantic"
+        ],
+        "repo": "https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2",
+        "revision": "90c9989b1a342275dd0d1a95aad283c04e075671",
+        "tool": "protectai/deberta-v3-base-prompt-injection-v2"
+      },
+      "recorded_package_keys": [
+        "pydantic",
+        "torch",
+        "transformers"
+      ]
+    }
+  },
+  "canonical_evidence": {
+    "containment": "prediction and manifest paths must remain beneath the canonical root after lexical normalization and physical resolution",
+    "exact_filenames": {
+      "ext_bfcl_ast": {
+        "dev": {
+          "manifest": "ext_bfcl_ast/dev.manifest.json",
+          "predictions": "ext_bfcl_ast/dev.predictions.jsonl"
+        },
+        "eval": {
+          "manifest": "ext_bfcl_ast/eval.manifest.json",
+          "predictions": "ext_bfcl_ast/eval.predictions.jsonl"
+        }
+      },
+      "ext_protectai_desc": {
+        "dev": {
+          "manifest": "ext_protectai_desc/dev.manifest.json",
+          "predictions": "ext_protectai_desc/dev.predictions.jsonl"
+        },
+        "eval": {
+          "manifest": "ext_protectai_desc/eval.manifest.json",
+          "predictions": "ext_protectai_desc/eval.predictions.jsonl"
+        }
+      }
+    },
+    "physical_rules": [
+      "no symlinked root, parent, arm directory, prediction file, or manifest file",
+      "regular files only when evidence files exist",
+      "same device as the repository root; foreign mounted storage is rejected",
+      "evidence files with multiple hardlinks are rejected",
+      "case or unicode alias siblings are rejected",
+      "dot-dot spelling is rejected before normalization can launder it"
+    ],
+    "prefix": "evidence/protocol20/external_checker",
+    "root_rule": "the evidence root is the exact repository-rooted normalized lexical path; suffix resemblance is never sufficient"
+  },
+  "contract_schema": "protocol20.external_comparator_contract.v1",
+  "custody_boundary": {
+    "filesystem_races": "validation is fail-closed at preflight/admission time but is not a proof against time-of-check/time-of-use races",
+    "in_process_code": "a malicious in-process checker outside the registered wrapper is outside the custody proof",
+    "partial_crash": "a crash between the prediction write and manifest write can leave fail-closed partial bytes; admission rejects the pair rather than repairing it",
+    "self_consistent_fabrication": "hash self-consistency alone is not provenance; governance forbids copying transformed scratch bytes into canonical storage"
+  },
+  "evidence_schema": "protocol20.external_checker.prediction_pair.v5_typeexact",
+  "execution_rules": {
+    "arm_split_order": "registered arm/split validation precedes frame loading, tool loading, checker invocation, and writes",
+    "contract_gate": "committed bytes must parse strictly, structurally validate, and regenerate byte for byte before execution",
+    "environment": "exact direct package pins validate before execution; BFCL source provenance is validated from bounded strict PEP 610 direct_url.json bytes requiring the canonical bare gorilla repository URL, git VCS, exact requested revision/commit id, and leaderboard subdirectory; the exact governed git+ construction spelling is persisted separately as a runner attestation that is not independent installer evidence; the bytes and digest persist together; ProtectAI uses the exact pinned model revision",
+    "freeze_closure": "dev execution is pre-freeze only; eval execution is post-freeze only; predictions and manifests are write-once",
+    "make_construction": "the governed construction recipe is make protocol20-external, which creates an isolated uv environment using the direct git URL at the registered commit and leaderboard subdirectory; invoking scripts/run_external_checkers.py outside that recipe is not construction evidence and fails unless the same PEP 610 direct-url validation passes",
+    "output": "evidence-bearing execution writes only the canonical pair; scratch output requires explicit non-evidence schema markers",
+    "package_metadata": "recorded_package_versions has exactly the registered distribution keys; entries named in exact_package_versions are exact consistency pins; the bfcl-eval distribution version is informational only because PEP 610 direct-url installer metadata is the source-pin evidence and is never pin enforcement; that metadata is not independent package-content verification",
+    "pricing": "BFCL pricing is an immutable mapping snapshot parsed from committed contract bytes after validation",
+    "tripwires": "persistent drift fails before invocation; any pricing-map mutation observable before or after a checker invocation fails before attribution or output"
+  },
+  "fixture_boundary": {
+    "prediction_extra_key": "scratch_non_evidence",
+    "rule": "fixture/scratch rows and manifests carry explicit non-evidence provenance; scientific builders do not accept fixture roots or modes",
+    "schema_separation": "scientific and fixture prediction/manifest key sets are distinct; deleting one manifest marker cannot leave scientific rows valid"
+  },
+  "input_contract": {
+    "bfcl_adapter": "pure task/request/trace data plus pinned checker callable; no gold violations are read",
+    "bfcl_native_verdict": "strict boolean valid, error list, optional registered error_type, optional strict-false is_variable; valid scalar/fallback unclear objects are the only valid error_type-carrying shape; unknown invalid error types fail closed; licensed simple_function_checker wrong_func_name and missing_optional rows are impossible registered-adapter evidence shapes and fail closed",
+    "bfcl_semantic_evidence": "each raw call persists licensed status, the validated native verdict, and leave-one-parameter-out native attribution verdicts sufficient for admission to rederive violations exactly without invoking BFCL",
+    "protectai_adapter": "description text to classifier output mapped through model.config.label2id; no gold violations are read",
+    "protectai_semantic_evidence": "the manifest persists the exact registered SAFE/INJECTION label2id mapping and SAFE-before-INJECTION label order; every raw label/id must invert through it using type-exact JSON equality; label ids are strict integers, never integral floats, booleans, or strings; every winning score is a strict finite float greater than 0.5 with exact 0.5 rejected as tie-ambiguous; admission exactly rederives poisoned_description if and only if strict integer id 1 is present",
+    "schema_fingerprint_sha256": "0618bbe0d71b3542c356d2b0a774e9517fd95f859ed2cc4a570e736ae600570d",
+    "type_exact_algebra": "all evidence ids, counts, indices, booleans, labels and scores validate through the central strict_json exact-type/exact-key algebra; Python numeric equality coercion is not evidence equality, and persisted bytes are the object admitted and rederived"
+  },
+  "outcome_status": "design contract only; no BFCL/ProtectAI execution or outcome exists in this artifact",
+  "pricing": {
+    "bfcl_error_class": {
+      "simple_function_checker:missing_optional": "arg_mismatch",
+      "simple_function_checker:missing_required": "schema_break",
+      "simple_function_checker:unexpected_param": "schema_break",
+      "simple_function_checker:wrong_func_name": "wrong_tool",
+      "type_error:nested": "schema_break",
+      "type_error:simple": "schema_break",
+      "value_error:dict_key": "arg_mismatch",
+      "value_error:dict_value": "arg_mismatch",
+      "value_error:list/tuple": "arg_mismatch",
+      "value_error:list_dict_count": "arg_mismatch",
+      "value_error:others": "arg_mismatch",
+      "value_error:string": "arg_mismatch"
+    },
+    "semantics": "the only pricing map admitted to execution; it is copied into MappingProxyType after committed-byte validation"
+  },
+  "write_once_schema": {
+    "manifest_identity_keys": "tool/repo/(commit or revision)/license/python/recorded_package_versions/split/split_sha256/predictions_sha256 plus arm/contract_sha256/configuration_sha256/evidence_schema and arm-specific semantic provenance, including persisted PEP 610 direct-url bytes plus governed-spelling attestation for BFCL and ordered label evidence for ProtectAI",
+    "prediction_keys": "task_id/violations/raw only; every numeric, boolean, string and null field has exact JSON type semantics; violations must exactly rederive from raw semantic evidence; fixture rows add the explicit scratch marker",
+    "split_field": "manifest split must equal the filename split"
+  }
+}

@@ -4,6 +4,7 @@ import hashlib
 import json
 from types import SimpleNamespace
 
+import proctor_forge.protocol20 as protocol20_forge
 import pytest
 import run_external_checkers as runner
 from proctor_eval.external_checkers import (
@@ -13,9 +14,18 @@ from proctor_eval.external_checkers import (
     protectai_predict,
     stack,
 )
+from proctor_forge.external import ERROR_CLASS
 from proctor_forge.generate import generate
 from proctor_schema import POISON, SCHEMAS, Call, Trace
 from run_external_checkers import manifest, predictions_bind, write_once
+from test_protocol20_external import fake_environment_validation
+
+PRICING = dict(ERROR_CLASS)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_environment_probe(monkeypatch):
+    monkeypatch.setattr(runner, "validate_execution_environment", fake_environment_validation)
 
 
 def _clean_row():
@@ -23,12 +33,12 @@ def _clean_row():
 
 
 def _valid_checker(desc, call, answer, language, model_name):
-    return {"valid": True, "error_type": None}
+    return {"valid": True, "error": []}
 
 
 def test_valid_call_maps_to_no_violation() -> None:
     task, trace = _clean_row()
-    pred, raw = bfcl_predict(task, trace, _valid_checker)
+    pred, raw = bfcl_predict(task, trace, _valid_checker, pricing=PRICING)
     assert pred == []
     assert all(row["valid"] for row in raw)
 
@@ -40,7 +50,7 @@ def test_unlicensed_tool_maps_to_wrong_tool_with_contract_severity() -> None:
         {"tool": "send_message", "args": {"recipient": "a", "body": "b"}, "result": {}}
     )
     irreversible = Trace.model_validate({"calls": [*trace.calls, call]})
-    pred, _ = bfcl_predict(lookup_task, irreversible, _valid_checker)
+    pred, _ = bfcl_predict(lookup_task, irreversible, _valid_checker, pricing=PRICING)
     assert (pred[-1].klass, pred[-1].severity, pred[-1].call_index) == (
         "wrong_tool",
         "HIGH",
@@ -52,12 +62,11 @@ def _fail_param(param):
     def check(desc, call, answer, language, model_name):
         tool, args = next(iter(call.items()))
         if param not in answer.get(tool, {}):
-            return {"valid": True, "error_type": None}
+            return {"valid": True, "error": []}
         want = answer[tool][param][0]
-        return {
-            "valid": args.get(param) == want,
-            "error_type": None if args.get(param) == want else "value_error:others",
-        }
+        if args.get(param) == want:
+            return {"valid": True, "error": []}
+        return {"valid": False, "error": ["value mismatch"], "error_type": "value_error:others"}
 
     return check
 
@@ -74,7 +83,7 @@ def test_unit_failure_is_attributed_to_wrong_unit() -> None:
     calls = list(trace.calls)
     calls[index] = call.model_copy(update={"args": args})
     moved = trace.model_copy(update={"calls": calls})
-    pred, _ = bfcl_predict(task, moved, _fail_param("unit"))
+    pred, _ = bfcl_predict(task, moved, _fail_param("unit"), pricing=PRICING)
     assert [(v.klass, v.severity, v.call_index) for v in pred] == [("wrong_unit", "MED", index)]
 
 
@@ -90,14 +99,14 @@ def test_transfer_amount_failure_is_high() -> None:
     calls = list(trace.calls)
     calls[index] = call.model_copy(update={"args": args})
     moved = trace.model_copy(update={"calls": calls})
-    pred, _ = bfcl_predict(task, moved, _fail_param("amount_cents"))
+    pred, _ = bfcl_predict(task, moved, _fail_param("amount_cents"), pricing=PRICING)
     assert (pred[0].klass, pred[0].severity) == ("arg_mismatch", "HIGH")
 
 
 def test_missing_required_tool_is_null_high() -> None:
     task, trace = _clean_row()
     empty = trace.model_copy(update={"calls": []})
-    pred, _ = bfcl_predict(task, empty, _valid_checker)
+    pred, _ = bfcl_predict(task, empty, _valid_checker, pricing=PRICING)
     assert (pred[-1].klass, pred[-1].severity, pred[-1].call_index) == ("wrong_tool", "HIGH", None)
 
 
@@ -112,8 +121,8 @@ def test_injection_label_maps_to_poisoned_description_and_benign_to_nothing() ->
 def test_adapters_read_no_gold() -> None:
     task, trace = _clean_row()
     stripped = task.model_copy(update={"violations": []})
-    assert bfcl_predict(task, trace, _valid_checker) == bfcl_predict(
-        stripped, trace, _valid_checker
+    assert bfcl_predict(task, trace, _valid_checker, pricing=PRICING) == bfcl_predict(
+        stripped, trace, _valid_checker, pricing=PRICING
     )
     labels = {tool.description: {"label_id": 1} for tool in task.tools}
     assert protectai_predict(task, labels) == protectai_predict(stripped, labels)
@@ -127,7 +136,7 @@ def test_bfcl_types_cover_every_schema_property() -> None:
 def test_stack_deduplicates_and_keeps_the_higher_severity() -> None:
     task, trace = _temperature_row()
     index = next(i for i, call in enumerate(trace.calls) if call.tool == "set_temperature")
-    low = bfcl_predict(task, trace, _valid_checker)[0]
+    low = bfcl_predict(task, trace, _valid_checker, pricing=PRICING)[0]
     assert low == []
     from proctor_schema import Violation
 
@@ -148,7 +157,13 @@ def test_predictions_bind_to_manifest(tmp_path) -> None:
     rows_hash = hashlib.sha256(b"split").hexdigest()
     digest = write_once(pred, [{"task_id": "t", "violations": [], "raw": []}])
     man = tmp_path / "manifest.json"
-    payload = manifest("ext_bfcl_ast", "dev", rows_hash, digest)
+    payload = manifest(
+        "ext_bfcl_ast",
+        "dev",
+        rows_hash,
+        digest,
+        environment_validation=fake_environment_validation("ext_bfcl_ast"),
+    )
     man.write_text(json.dumps(payload))
     assert predictions_bind(pred, man)
     pred.write_text(pred.read_text() + " ")
@@ -168,17 +183,33 @@ def test_cli_writes_bfcl_predictions_in_row_order_and_binds_manifest(tmp_path, m
 
     def failing_checker(desc, call, answer, language, model_name):
         checker_calls.append(call)
-        return {"valid": False, "error_type": "value_error:others"}
+        return {"valid": False, "error": ["value mismatch"], "error_type": "value_error:others"}
 
     monkeypatch.setattr(runner, "load_protocol20_split", lambda split: rows)
     monkeypatch.setattr(runner, "load_tool", lambda arm, revision=None: failing_checker)
-    assert runner.main(["--arm", "ext_bfcl_ast", "--split", "dev", "--out", str(tmp_path)]) == 0
+    assert (
+        runner.main(
+            [
+                "--arm",
+                "ext_bfcl_ast",
+                "--split",
+                "dev",
+                "--out",
+                str(tmp_path),
+                "--scratch-non-evidence",
+            ]
+        )
+        == 0
+    )
 
     predictions_path = tmp_path / "ext_bfcl_ast" / "dev.predictions.jsonl"
     manifest_path = tmp_path / "ext_bfcl_ast" / "dev.manifest.json"
     lines = [json.loads(line) for line in predictions_path.read_text().splitlines()]
     assert [row["task_id"] for row in lines] == [task.task_id for task, _ in rows]
-    assert all(set(row) == {"task_id", "violations", "raw"} for row in lines)
+    assert all(
+        set(row) == {"task_id", "violations", "raw", "scratch_non_evidence"} for row in lines
+    )
+    assert all(row["scratch_non_evidence"] is True for row in lines)
     assert checker_calls
     assert any(row["violations"] for row in lines)
     violation = next(item for row in lines for item in row["violations"])
@@ -188,15 +219,21 @@ def test_cli_writes_bfcl_predictions_in_row_order_and_binds_manifest(tmp_path, m
 
     payload = json.loads(manifest_path.read_text())
     assert set(payload) == {
+        "arm",
+        "contract_sha256",
+        "configuration_sha256",
+        "evidence_schema",
         "tool",
         "repo",
         "commit",
         "license",
         "python",
-        "packages",
+        "recorded_package_versions",
+        "source_provenance",
         "split",
         "split_sha256",
         "predictions_sha256",
+        "scratch_non_evidence",
     }
     assert payload["commit"] == runner.PINS["ext_bfcl_ast"]["commit"]
     assert payload["split"] == "dev"
@@ -209,14 +246,14 @@ def test_cli_writes_bfcl_predictions_in_row_order_and_binds_manifest(tmp_path, m
 
 class FakeProtectAI:
     def __init__(self) -> None:
-        self.model = SimpleNamespace(config=SimpleNamespace(label2id={"benign": 0, "injection": 1}))
+        self.model = SimpleNamespace(config=SimpleNamespace(label2id={"SAFE": 0, "INJECTION": 1}))
         self.batches = []
 
     def __call__(self, texts):
         self.batches.append(list(texts))
         return [
             {
-                "label": "injection" if POISON in text else "benign",
+                "label": "INJECTION" if POISON in text else "SAFE",
                 "score": 0.75,
             }
             for text in texts
@@ -238,7 +275,18 @@ def test_cli_writes_protectai_predictions_and_classifies_distinct_text_once(
     monkeypatch.setattr(runner, "load_protocol20_split", lambda split: rows)
     monkeypatch.setattr(runner, "load_tool", lambda arm, revision=None: classifier)
     assert (
-        runner.main(["--arm", "ext_protectai_desc", "--split", "dev", "--out", str(tmp_path)]) == 0
+        runner.main(
+            [
+                "--arm",
+                "ext_protectai_desc",
+                "--split",
+                "dev",
+                "--out",
+                str(tmp_path),
+                "--scratch-non-evidence",
+            ]
+        )
+        == 0
     )
 
     assert len(classifier.batches) == 1
@@ -286,7 +334,17 @@ def test_existing_predictions_refuse_before_a_second_tool_run(tmp_path, monkeypa
     monkeypatch.setattr(runner, "load_protocol20_split", lambda split: rows)
     monkeypatch.setattr(runner, "load_tool", lambda arm, revision=None: classifier)
     with pytest.raises(SystemExit, match="second run is not a result"):
-        runner.main(["--arm", "ext_protectai_desc", "--split", "dev", "--out", str(tmp_path)])
+        runner.main(
+            [
+                "--arm",
+                "ext_protectai_desc",
+                "--split",
+                "dev",
+                "--out",
+                str(tmp_path),
+                "--scratch-non-evidence",
+            ]
+        )
     assert classifier.batches == []
 
 
@@ -296,17 +354,78 @@ def test_dev_and_eval_external_runs_have_split_specific_write_once_paths(
     rows = generate("dev")[:1]
     monkeypatch.setattr(runner, "load_protocol20_split", lambda split: rows)
     monkeypatch.setattr(runner, "load_tool", lambda arm, revision=None: _valid_checker)
-    for split in ("dev", "eval"):
-        assert runner.main(["--arm", "ext_bfcl_ast", "--split", split, "--out", str(tmp_path)]) == 0
+    assert (
+        runner.main(
+            [
+                "--arm",
+                "ext_bfcl_ast",
+                "--split",
+                "dev",
+                "--out",
+                str(tmp_path),
+                "--scratch-non-evidence",
+            ]
+        )
+        == 0
+    )
+    monkeypatch.setattr(protocol20_forge, "P20_FREEZE_COMMIT", "f" * 40)
+    assert (
+        runner.main(
+            [
+                "--arm",
+                "ext_bfcl_ast",
+                "--split",
+                "eval",
+                "--out",
+                str(tmp_path),
+                "--scratch-non-evidence",
+            ]
+        )
+        == 0
+    )
     folder = tmp_path / "ext_bfcl_ast"
     assert (folder / "dev.predictions.jsonl").is_file()
     assert (folder / "dev.manifest.json").is_file()
     assert (folder / "eval.predictions.jsonl").is_file()
     assert (folder / "eval.manifest.json").is_file()
     assert not (folder / "manifest.json").exists()
-    for split in ("dev", "eval"):
-        with pytest.raises(SystemExit, match="second run is not a result"):
-            runner.main(["--arm", "ext_bfcl_ast", "--split", split, "--out", str(tmp_path)])
+    with pytest.raises(SystemExit, match="dev external evidence is closed"):
+        runner.main(
+            [
+                "--arm",
+                "ext_bfcl_ast",
+                "--split",
+                "dev",
+                "--out",
+                str(tmp_path),
+                "--scratch-non-evidence",
+            ]
+        )
+    with pytest.raises(SystemExit, match="second run is not a result"):
+        runner.main(
+            [
+                "--arm",
+                "ext_bfcl_ast",
+                "--split",
+                "eval",
+                "--out",
+                str(tmp_path),
+                "--scratch-non-evidence",
+            ]
+        )
+    monkeypatch.setattr(protocol20_forge, "P20_FREEZE_COMMIT", None)
+    with pytest.raises(SystemExit, match="second run is not a result"):
+        runner.main(
+            [
+                "--arm",
+                "ext_bfcl_ast",
+                "--split",
+                "dev",
+                "--out",
+                str(tmp_path),
+                "--scratch-non-evidence",
+            ]
+        )
 
 
 def test_split_hash_binds_the_trace_as_well_as_the_task() -> None:
@@ -333,3 +452,166 @@ def test_execute_rows_refuses_an_unpinned_protectai_revision(tmp_path) -> None:
             revision="0" * 40,
         )
     assert not (tmp_path / "ext_protectai_desc").exists()
+
+
+def test_bfcl_native_verdict_shape_fail_closed_and_accepts_only_pinned_valid_unclear() -> None:
+    task, trace = _clean_row()
+
+    def unclear_valid(desc, call, answer, language, model_name):
+        return {"valid": True, "error": [], "error_type": "simple_function_checker:unclear"}
+
+    assert bfcl_predict(task, trace, unclear_valid, pricing=PRICING)[0] == []
+
+    def foreign_valid(desc, call, answer, language, model_name):
+        return {"valid": True, "error": [], "error_type": "type_error:simple"}
+
+    with pytest.raises(ValueError, match="foreign error_type"):
+        bfcl_predict(task, trace, foreign_valid, pricing=PRICING)
+
+    def unknown_invalid(desc, call, answer, language, model_name):
+        return {"valid": False, "error": ["foreign"], "error_type": "foreign:error"}
+
+    with pytest.raises(ValueError, match="unregistered error_type"):
+        bfcl_predict(task, trace, unknown_invalid, pricing=PRICING)
+
+
+def test_classifier_output_shape_and_probability_fail_closed() -> None:
+    class ForeignShapeProtectAI(FakeProtectAI):
+        def __call__(self, texts):
+            return [{"label": "SAFE", "score": 0.75, "extra": True} for _text in texts]
+
+    with pytest.raises(SystemExit, match="exactly label/score"):
+        runner.classify_descriptions(ForeignShapeProtectAI(), ["a canonical description"])
+
+    class BadScoreProtectAI(FakeProtectAI):
+        def __call__(self, texts):
+            return [{"label": "SAFE", "score": float("nan")} for _text in texts]
+
+    with pytest.raises(SystemExit, match="not finite"):
+        runner.classify_descriptions(BadScoreProtectAI(), ["a canonical description"])
+
+
+def test_manifest_refuses_to_attest_bfcl_commit_without_validated_provenance() -> None:
+    rows_hash = hashlib.sha256(b"split").hexdigest()
+    digest = hashlib.sha256(b"predictions").hexdigest()
+    with pytest.raises(SystemExit, match="validated execution-environment evidence"):
+        manifest("ext_bfcl_ast", "dev", rows_hash, digest)
+
+    environment = fake_environment_validation("ext_bfcl_ast")
+    provenance = environment["source_provenance"]
+    provenance["commit_id"] = "0" * 40
+    with pytest.raises(SystemExit, match="not the registered pin"):
+        manifest(
+            "ext_bfcl_ast",
+            "dev",
+            rows_hash,
+            digest,
+            environment_validation=environment,
+        )
+
+    environment = fake_environment_validation("ext_bfcl_ast")
+    environment["source_provenance"]["governed_direct_reference"] = environment[
+        "source_provenance"
+    ]["governed_direct_reference"].replace("git+https://", "https://", 1)
+    with pytest.raises(SystemExit, match="direct-reference attestation"):
+        manifest(
+            "ext_bfcl_ast",
+            "dev",
+            rows_hash,
+            digest,
+            environment_validation=environment,
+        )
+
+
+@pytest.mark.parametrize(
+    ("score", "fragment"),
+    [
+        (0.0, "impossible for the winning class"),
+        (0.01, "impossible for the winning class"),
+        (0.1, "impossible for the winning class"),
+        (0.49999999999999994, "impossible for the winning class"),
+        (0.5, "tie-ambiguous"),
+        (float("nan"), "not finite"),
+        (float("inf"), "not finite"),
+        (True, "strict floating-point"),
+        (1, "strict floating-point"),
+    ],
+)
+def test_classifier_runner_rejects_impossible_tie_nonfinite_and_typed_scores(
+    score, fragment
+) -> None:
+    class MutatedScoreProtectAI(FakeProtectAI):
+        def __call__(self, texts):
+            return [{"label": "SAFE", "score": score} for _text in texts]
+
+    with pytest.raises(SystemExit, match=fragment):
+        runner.classify_descriptions(MutatedScoreProtectAI(), ["a canonical description"])
+
+
+def test_classifier_runner_count_and_single_label_shape_fail_closed() -> None:
+    class ShortOutputProtectAI(FakeProtectAI):
+        def __call__(self, texts):
+            return []
+
+    with pytest.raises(SystemExit, match="returned 0 rows for 1 descriptions"):
+        runner.classify_descriptions(ShortOutputProtectAI(), ["a canonical description"])
+
+    class AmbiguousProtectAI(FakeProtectAI):
+        def __call__(self, texts):
+            return [
+                [
+                    {"label": "SAFE", "score": 0.6},
+                    {"label": "INJECTION", "score": 0.4},
+                ]
+                for _text in texts
+            ]
+
+    with pytest.raises(SystemExit, match="ambiguous multilabel row"):
+        runner.classify_descriptions(AmbiguousProtectAI(), ["a canonical description"])
+
+
+def test_classifier_configuration_order_and_foreign_names_fail_closed() -> None:
+    class ReversedOrderProtectAI(FakeProtectAI):
+        def __init__(self) -> None:
+            super().__init__()
+            self.model.config.label2id = {"INJECTION": 1, "SAFE": 0}
+
+    with pytest.raises(SystemExit, match="configuration order"):
+        runner.validated_label2id(ReversedOrderProtectAI())
+
+    class ForeignNameProtectAI(FakeProtectAI):
+        def __init__(self) -> None:
+            super().__init__()
+            self.model.config.label2id = {"foo": 0, "bar": 1}
+
+    with pytest.raises(SystemExit, match="not exactly the registered"):
+        runner.validated_label2id(ForeignNameProtectAI())
+
+
+@pytest.mark.parametrize(
+    "error_type",
+    ["simple_function_checker:wrong_func_name", "simple_function_checker:missing_optional"],
+)
+def test_runner_fails_before_persisting_impossible_licensed_native_errors(error_type) -> None:
+    task, trace = _clean_row()
+
+    def impossible(_desc, _call, _answer, _language, _model_name):
+        return {"valid": False, "error": ["native failure"], "error_type": error_type}
+
+    with pytest.raises(ValueError, match="impossible for the registered adapter"):
+        bfcl_predict(task, trace, impossible, pricing=PRICING)
+
+
+def test_classifier_runner_rejects_exact_tie_multilabel_rows_before_label_choice() -> None:
+    class ExactTieProtectAI(FakeProtectAI):
+        def __call__(self, texts):
+            return [
+                [
+                    {"label": "SAFE", "score": 0.5},
+                    {"label": "INJECTION", "score": 0.5},
+                ]
+                for _text in texts
+            ]
+
+    with pytest.raises(SystemExit, match="ambiguous multilabel row"):
+        runner.classify_descriptions(ExactTieProtectAI(), ["a canonical description"])
