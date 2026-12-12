@@ -40,6 +40,22 @@ validation. A JSON integer therefore cannot arrive through a float, Boolean, or 
 coerced into an integer by the model layer. The reader never drops an extra key or repairs a
 missing key.
 
+`proctor_eval.evidence_manifests` owns the exact evidence-container inventory for the public
+model-evidence builders. Protocol 1.1/1.2 manifests admit only their registered top-level keys
+and exact nested `model`, `decoding`, `effort`, `prompt`, host and runtime shapes; protocol-1.2
+session rows have exactly their registered six fields. Protocol 1.3, 1.4 and 1.5 admission uses
+the same exact-key/exact-type algebra for manifests, session provenance, reconciliation objects,
+run metadata and frame hashes, including the explicitly versioned legacy protocol-1.4 session
+variants and the byte-pinned non-registered protocol-1.5 artifact shape. A foreign key, a missing
+registered key, or JSON type confusion (`1`, `1.0`, `true`, and strings are distinct) fails
+admission before the manifest can propagate into a card. Protocol-1.2 completions are admitted
+against the frozen response schema before either the registered violation reading or
+`fields_reading`; sensitivity regeneration uses the same admission. Protocol 1.3, 1.4 and 1.5
+completion evidence is likewise admitted against the exact frozen response schema of its prompt
+arm before violation reading, hosted comparison or robustness rescoring. In each lane,
+wrong-shape non-corrupt JSON is the frozen no-repair empty prediction, while duplicate object
+members remain strict-canonical corruption.
+
 `proctor_eval.score.task_loss` is the strict public scoring algebra. Duplicate violation match
 keys in either gold or prediction evidence fail closed; they are not deduplicated, first-key or
 last-key folded, or otherwise laundered. `_legacy_task_loss` retains the historical last-key-wins

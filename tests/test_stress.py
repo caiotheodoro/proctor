@@ -130,8 +130,34 @@ def _write_arm(folder: Path, rows, texts, **changes) -> None:
         "arm": folder.name,
         "completions_sha256": stress.sha256_of(path),
         "data_seed": STRESS_DEV_SEED,
+        "decoding": {
+            "json_object": True,
+            "max_tokens": 1,
+            "n_ctx": 1,
+            "sampler_seed": 0,
+            "temperature": 0.0,
+        },
+        "effort": {
+            "completion_tokens": 1,
+            "cpu_seconds": 1.0,
+            "gpu": None,
+            "peak_rss_mb": 1.0,
+            "prompt_tokens": 1,
+            "threads": 1,
+            "usd": 0,
+            "wall_seconds": 1.0,
+        },
+        "host": {
+            "cpu": "test-cpu",
+            "logical_cpus": 1,
+            "machine": "test-machine",
+            "python": "test-python",
+        },
         "model": stress.MODEL_PINS[stress.MODEL_ARM],
+        "n": len(rows),
         "per_recipe": 1,
+        "protocol": "1.1",
+        "runtime": {"llama_cpp_python": "test-runtime"},
     }
     manifest.update(changes)
     (folder / "manifest.json").write_text(json.dumps(manifest))

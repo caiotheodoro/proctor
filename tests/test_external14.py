@@ -222,23 +222,44 @@ def _write_arm(
     ids = [trace["trace_id"] for _, trace in rows]
     decoding = dict(z.REGISTERED_DECODING)
     decoding["threads"] = threads
+    decoding["prefix_cache"] = "llama.cpp reuses the longest common prompt prefix, in task order"
     decoding["response_schema_sha256"] = z.schema_sha(prompt["schema"])
+    session_decoding = {
+        key: decoding[key]
+        for key in ("max_tokens", "n_ctx", "sampler_seed", "temperature", "threads")
+    }
+    frame_sha256 = {"items": "0" * 64, "traces": "0" * 64}
+    host = {
+        "cpu": "test-cpu",
+        "logical_cpus": 1,
+        "machine": "test-machine",
+        "node_sha256_12": "test-node",
+        "python": "test-python",
+        "system": "test-system",
+    }
     sessions = [
         {
             "completion_tokens": 7,
             "cpu_seconds": 11.5,
-            "decoding": decoding,
+            "decoding": session_decoding,
             "end_task_index_exclusive": len(rows),
+            "ended_utc": "2026-01-01T00:00:01Z",
             "first_task_id": ids[0],
+            "frame_sha256": frame_sha256,
+            "git_head": "0" * 40,
             "git_head_end": "0" * 40,
             "git_head_start": "0" * 40,
+            "git_tree_dirty": False,
             "git_tree_dirty_end": False,
             "git_tree_dirty_start": False,
+            "host": host,
             "last_task_id": ids[-1],
             "model_file_sha256": z.MODEL_FILE["file_sha256"],
+            "niceness": 0,
             "peak_rss_mb": 100.0,
             "prompt_tokens": 70,
             "start_task_index": 0,
+            "started_utc": "2026-01-01T00:00:00Z",
             "tasks": len(rows),
             "threads": threads,
             "wall_seconds": 3.0,
@@ -253,13 +274,16 @@ def _write_arm(
         "effort": {
             "completion_tokens": 7,
             "cpu_seconds": 11.5,
+            "gpu": None,
             "peak_rss_mb": 100.0,
             "prompt_tokens": 70,
             "sessions": 1,
             "unlogged_rows": reconciliation["unlogged_rows"],
+            "usd": 0,
             "wall_seconds": 3.0,
         },
         "evidence_role": role,
+        "frame_sha256": frame_sha256,
         "model": z.MODEL_FILE,
         "model_file_sha256": z.MODEL_FILE["file_sha256"],
         "prompt": {
@@ -267,10 +291,28 @@ def _write_arm(
             "system_sha256": z.system_sha(prompt["system"]),
             "version": prompt["version"],
         },
+        "n": len(rows),
+        "protocol": "1.4",
+        "run": {
+            "github_repository": None,
+            "github_run_attempt": None,
+            "github_run_id": None,
+            "github_sha": None,
+            "github_workflow": None,
+            "imageos": None,
+            "imageversion": None,
+            "runner_arch": None,
+            "runner_os": None,
+        },
+        "runtime": {"llama_cpp_python": "test-runtime"},
         "sessions": sessions,
+        "split": "eval",
         "task_list_sha256": z.task_list_sha256(rows),
     }
     (folder / "manifest.json").write_text(json.dumps(manifest))
+    (folder / "sessions.jsonl").write_text(
+        "".join(json.dumps(session) + "\n" for session in sessions)
+    )
     return folder
 
 
@@ -380,6 +422,9 @@ def test_hosted_reproduction_counts_text_and_prediction_agreement(tmp_path, monk
     manifest["sessions"][0]["threads"] = z.HOSTED_REPRODUCTION_THREADS
     manifest["sessions"][0]["decoding"]["threads"] = z.HOSTED_REPRODUCTION_THREADS
     (target / "manifest.json").write_text(json.dumps(manifest))
+    (target / "sessions.jsonl").write_text(
+        "".join(json.dumps(session) + "\n" for session in manifest["sessions"])
+    )
     assert z.load_arm(target, name, rows) is None
     assert z.load_hosted_reproduction_arm(target, name, rows) is not None
     card = z.build(tmp_path)
@@ -496,6 +541,9 @@ def test_the_p13_legacy_session_waiver_never_applies_to_hosted_evidence(tmp_path
         ):
             session.pop(key, None)
         path.write_text(json.dumps(manifest))
+        (folder / "sessions.jsonl").write_text(
+            "".join(json.dumps(item) + "\n" for item in manifest["sessions"])
+        )
         return folder
 
     registered = stripped(z.REGISTERED_EVIDENCE_ROLE, z.REGISTERED_DECODING["threads"])
@@ -670,6 +718,9 @@ def test_registered_loader_requires_explicit_unlogged_rows(tmp_path) -> None:
     assert manifest["effort_reconciliation"]["unlogged_rows"] == 1
     assert manifest["effort_reconciliation"]["unlogged_task_ids"] == [ids[-1]]
     manifest_path.write_text(json.dumps(manifest))
+    (folder / "sessions.jsonl").write_text(
+        "".join(json.dumps(item) + "\n" for item in manifest["sessions"])
+    )
     assert z.load_arm(folder, name, rows) is not None
     broken = json.loads(json.dumps(manifest))
     broken["effort_reconciliation"]["unlogged_task_ids"] = []

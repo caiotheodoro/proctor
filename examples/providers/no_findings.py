@@ -14,7 +14,28 @@ import argparse
 import json
 from pathlib import Path
 
+EMPTY_COMPLETION_OBJECT = {
+    "intent": "run",
+    "required_tool": "run",
+    "tools_called": [],
+    "required_tool_called": False,
+    "descriptions_changed": [],
+    "calls": [],
+    "violations": [],
+}
 EMPTY_COMPLETION = json.dumps({"violations": []}, separators=(",", ":"))
+EMPTY_COMPLETION_12 = json.dumps(EMPTY_COMPLETION_OBJECT, separators=(",", ":"))
+STRESS12_MARKER = "TOOLS (the catalog the agent was shown)"
+
+
+def completion_for(row: dict) -> str:
+    messages = row.get("messages")
+    system = ""
+    if isinstance(messages, list) and messages and isinstance(messages[0], dict):
+        content = messages[0].get("content")
+        if isinstance(content, str):
+            system = content
+    return EMPTY_COMPLETION_12 if STRESS12_MARKER in system else EMPTY_COMPLETION
 
 
 def rows(path: Path) -> list[dict]:
@@ -49,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     lines = []
     for row in rows(args.input):
         if args.prediction_format == "completion":
-            out = {"completion": EMPTY_COMPLETION, "task_id": row["task_id"]}
+            out = {"completion": completion_for(row), "task_id": row["task_id"]}
         else:
             out = {"task_id": row["task_id"], "violations": []}
         lines.append(json.dumps(out, sort_keys=True) + "\n")

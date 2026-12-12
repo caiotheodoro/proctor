@@ -40,6 +40,10 @@ from proctor_eval.evidence import (
     strict_json_file,
     verify_frozen_bytes,
 )
+from proctor_eval.evidence_manifests import (
+    PROTOCOL11_MANIFEST_SCHEMA,
+    exact_schema_errors,
+)
 from proctor_eval.posthoc import (
     fit_train_lookup,
     flag_nothing,
@@ -269,9 +273,9 @@ def load_model_arm(folder: Path, rows: Rows) -> tuple[dict, Rows, list[str]] | N
     if not manifest_path.is_file() or not completions.is_file():
         return None
     manifest = strict_json_file(manifest_path, str(manifest_path))
-    if not isinstance(manifest, dict) or manifest.get("completions_sha256") != sha256_of(
-        completions
-    ):
+    if exact_schema_errors(manifest, PROTOCOL11_MANIFEST_SCHEMA, "protocol-1.1 manifest"):
+        return None
+    if manifest["completions_sha256"] != sha256_of(completions):
         return None
     arm = folder.name
     if manifest.get("arm") != arm or manifest.get("model") != MODEL_PINS.get(arm):

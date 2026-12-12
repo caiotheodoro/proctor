@@ -6,7 +6,6 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-from proctor_judge.judge import parse_completion
 from proctor_schema import Violation
 
 from proctor_eval import audit14
@@ -16,7 +15,7 @@ from proctor_eval.external13 import (
     Row,
     clusters_of,
 )
-from proctor_eval.external14_admission import load_hosted_reproduction_arm
+from proctor_eval.external14_admission import load_hosted_reproduction_arm, parse_completion_14
 from proctor_eval.external14_core import weighted_losses
 from proctor_eval.external14_spec import (
     HOSTED_ARCHIVE_NAME,
@@ -51,7 +50,7 @@ def hosted_reproduction(
         "same_prediction": sum(
             1
             for left, right in zip(raws, again, strict=True)
-            if parse_completion(left) == parse_completion(right)
+            if parse_completion_14(name, left) == parse_completion_14(name, right)
         ),
         "status": "descriptive hosted reproduction; not the registered VM evidence",
         "tasks": len(rows),

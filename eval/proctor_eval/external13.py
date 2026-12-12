@@ -28,16 +28,21 @@ from typing import Any
 
 from proctor_forge.external import GENERATORS, SEVERITY, SOURCES
 from proctor_judge.completions import sha256_of
-from proctor_judge.judge import parse_completion
 from proctor_judge.prompt13 import PROMPT_VERSION, RESPONSE_SCHEMA_13, SYSTEM_13
 from proctor_schema import Violation
 
 from proctor_eval.evidence import (
     EvidenceShapeError,
+    parse_registered_completion,
     strict_completion_rows,
     strict_json_file,
     strict_jsonl_file,
     strict_violation_rows,
+)
+from proctor_eval.evidence_manifests import (
+    EXTERNAL13_MANIFEST_SCHEMA,
+    exact_schema_errors,
+    validate_external13_sessions,
 )
 from proctor_eval.protocol_common import (
     card_bytes,
@@ -86,6 +91,11 @@ Item = dict[str, Any]
 Call = dict[str, Any]
 Row = tuple[Item, dict[str, Any]]
 Arm = Callable[[Item, Call], list[Violation]]
+
+
+def parse_completion_13(text: str) -> tuple[list[Violation], bool]:
+    """Parse protocol-1.3 evidence only after exact response-schema admission."""
+    return parse_registered_completion(text, RESPONSE_SCHEMA_13)
 
 
 def _v(klass: str) -> Violation:
@@ -374,6 +384,10 @@ def load_arm(folder: Path, name: str, sample: list[Row]) -> tuple[dict, list[str
     except ValueError:
         return None
     schema_sha = hashlib.sha256(json.dumps(RESPONSE_SCHEMA_13, sort_keys=True).encode()).hexdigest()
+    if exact_schema_errors(manifest, EXTERNAL13_MANIFEST_SCHEMA, "protocol-1.3 manifest"):
+        return None
+    if validate_external13_sessions(folder, manifest, "protocol-1.3 evidence"):
+        return None
     checks = (
         manifest.get("arm") == name,
         manifest.get("completions_sha256") == sha256_of(completions),
@@ -403,7 +417,9 @@ def second_host(evidence: Path, name: str, sample: list[Row], raws: list[str]) -
     first = raws[: len(head)]
     same_text = sum(1 for a, b in zip(first, again, strict=True) if a == b)
     same_pred = sum(
-        1 for a, b in zip(first, again, strict=True) if parse_completion(a) == parse_completion(b)
+        1
+        for a, b in zip(first, again, strict=True)
+        if parse_completion_13(a) == parse_completion_13(b)
     )
     return {
         "hosts": sorted({session["host"]["cpu"] for session in manifest["sessions"]}),
@@ -467,7 +483,7 @@ def model_block(
     cheap: dict[str, list[list[Violation]]],
     dev_choice: dict[str, str],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    parsed = [parse_completion(raw) for raw in raws]
+    parsed = [parse_completion_13(raw) for raw in raws]
     preds = [pred for pred, _ in parsed]
     clusters = clusters_of(sample)
     block: dict[str, Any] = {

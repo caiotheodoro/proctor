@@ -6,15 +6,20 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-from proctor_judge.judge import parse_completion
 from proctor_schema import Violation
 
 from proctor_eval import external13 as x
 from proctor_eval.evidence import (
     EvidenceShapeError,
+    parse_registered_completion,
     strict_completion_rows,
     strict_json_file,
     strict_jsonl_file,
+)
+from proctor_eval.evidence_manifests import (
+    EXTERNAL14_MANIFEST_SCHEMA,
+    exact_schema_errors,
+    validate_external14_sessions,
 )
 from proctor_eval.external13 import (
     ALPHA,
@@ -68,6 +73,10 @@ def _load_bound_arm(
     except (StrictJSONError, EvidenceShapeError):
         raise
     except (ValueError, UnicodeDecodeError):
+        return None
+    if exact_schema_errors(manifest, EXTERNAL14_MANIFEST_SCHEMA, "protocol-1.4 manifest"):
+        return None
+    if validate_external14_sessions(folder, manifest, "protocol-1.4 evidence"):
         return None
     prompt_id = MODEL_ARMS[name]
     prompt = PROMPTS[prompt_id]
@@ -176,6 +185,11 @@ def audit_subset_block(
     return out
 
 
+def parse_completion_14(name: str, text: str) -> tuple[list[Violation], bool]:
+    """Parse one protocol-1.4 completion under the exact schema of its prompt arm."""
+    return parse_registered_completion(text, PROMPTS[MODEL_ARMS[name]]["schema"])
+
+
 def model_block(
     name: str,
     manifest: dict,
@@ -184,7 +198,7 @@ def model_block(
     comparator_preds: dict[str, list[list[Violation]]],
     frame: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Any], list[list[Violation]]]:
-    parsed = [parse_completion(raw) for raw in raws]
+    parsed = [parse_completion_14(name, raw) for raw in raws]
     preds = [pred for pred, _ in parsed]
     clusters = clusters_of(rows)
     weighted = {}

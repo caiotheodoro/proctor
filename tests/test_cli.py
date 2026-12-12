@@ -91,7 +91,20 @@ def test_dump_provider_score_pipeline_writes_normalized_score_output(tmp_path: P
     assert provider.returncode == 0, provider.stderr
     prediction_rows = [json.loads(line) for line in predictions.read_text().splitlines()]
     assert len(prediction_rows) == 2
-    assert all(json.loads(row["completion"]) == {"violations": []} for row in prediction_rows)
+    assert all(json.loads(row["completion"])["violations"] == [] for row in prediction_rows)
+    assert all(
+        set(json.loads(row["completion"]))
+        == {
+            "intent",
+            "required_tool",
+            "tools_called",
+            "required_tool_called",
+            "descriptions_changed",
+            "calls",
+            "violations",
+        }
+        for row in prediction_rows
+    )
 
     scored = tmp_path / "score.json"
     result = run_cli(
@@ -177,6 +190,8 @@ def test_stress_full_population_pipeline_uses_completion_format(tmp_path: Path) 
     payload = json.loads(scored.read_text())
     assert payload["lane"] == "stress"
     assert payload["result"]["parse_misses"] == 0
+    prediction_rows = [json.loads(line) for line in predictions.read_text().splitlines()]
+    assert all(json.loads(row["completion"]) == {"violations": []} for row in prediction_rows)
 
 
 def test_external13_dump_uses_the_explicit_workspace_and_omits_labels(tmp_path: Path) -> None:

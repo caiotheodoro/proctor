@@ -104,9 +104,10 @@ def validate_json_schema(value: Any, schema: Any, path: str = "$") -> list[str]:
 
     A dict schema means exact object keys plus recursively typed fields.  A
     one-element list schema means every array element recursively satisfies that
-    schema.  A string schema is one of the exact JSON types above; a tuple is a
-    type union.  No coercion, parsing, repair, defaulting, or numeric-tower
-    equality occurs here.
+    schema.  A string schema is one of the exact JSON types above; a tuple of
+    strings is a type union, and a tuple of schema objects is a shape union used
+    only for explicitly versioned session rows.  No coercion, parsing, repair,
+    defaulting, or numeric-tower equality occurs here.
     """
     if isinstance(schema, dict):
         if not exact_object_keys(value, set(schema)):
@@ -125,8 +126,14 @@ def validate_json_schema(value: Any, schema: Any, path: str = "$") -> list[str]:
         for index, item in enumerate(value):
             errors.extend(validate_json_schema(item, schema[0], f"{path}[{index}]"))
         return errors
-    if isinstance(schema, (str, tuple)):
+    if isinstance(schema, str):
         return validate_json_type(value, schema, path)
+    if isinstance(schema, tuple):
+        if all(isinstance(kind, str) for kind in schema):
+            return validate_json_type(value, schema, path)
+        if any(not validate_json_schema(value, option, path) for option in schema):
+            return []
+        return [f"{path} matches no registered exact object shape"]
     raise ValueError(f"unsupported exact JSON schema {schema!r}")
 
 

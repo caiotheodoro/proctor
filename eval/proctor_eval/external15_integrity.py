@@ -10,6 +10,14 @@ from typing import Any
 
 from proctor_judge.completions import sha256_of
 
+from proctor_eval.evidence_manifests import (
+    EXTERNAL15_MANIFEST_REGISTERED_SCHEMA,
+    EXTERNAL15_MANIFEST_SCHEMA,
+    EXTERNAL15_SESSION_REGISTERED_SCHEMA,
+    EXTERNAL15_SESSION_SCHEMA,
+    exact_schema_errors,
+    validate_external15_sessions,
+)
 from proctor_eval.external13 import (
     Row,
     task_list_sha256,
@@ -173,13 +181,26 @@ def bound_arm_artifact(
         return None, [*reasons, f"arm artifact is not strict parseable JSON/JSONL: {exc}"]
     if not isinstance(manifest, dict):
         return None, [*reasons, "arm artifact manifest is not a JSON object"]
+    manifest_schema = (
+        EXTERNAL15_MANIFEST_SCHEMA if legacy_round26 else EXTERNAL15_MANIFEST_REGISTERED_SCHEMA
+    )
+    session_schema = (
+        EXTERNAL15_SESSION_SCHEMA if legacy_round26 else EXTERNAL15_SESSION_REGISTERED_SCHEMA
+    )
+    manifest_shape_errors = exact_schema_errors(manifest, manifest_schema, "protocol-1.5 manifest")
+    session_shape_errors = validate_external15_sessions(
+        folder, manifest, "protocol-1.5 evidence", session_schema
+    )
 
     prompt_id = MODEL_ARMS[name]
     prompt = PROMPTS[prompt_id]
     ids = [line.get("task_id") if isinstance(line, dict) else None for line in lines]
     sessions = manifest.get("sessions")
     recon = manifest.get("effort_reconciliation")
-    expected_recon = reconcile_sessions(ids, sessions if isinstance(sessions, list) else [], name)
+    reconciliation_sessions = (
+        [item for item in sessions if isinstance(item, dict)] if isinstance(sessions, list) else []
+    )
+    expected_recon = reconcile_sessions(ids, reconciliation_sessions, name)
     prompt_block = manifest.get("prompt")
     if not isinstance(prompt_block, dict):
         prompt_block = {}
@@ -188,6 +209,8 @@ def bound_arm_artifact(
         decoding = {}
     schema_digest = schema_sha(prompt["schema"])
     checks: dict[str, bool] = {
+        "exact_manifest_container": not manifest_shape_errors,
+        "exact_session_containers": not session_shape_errors,
         "arm": manifest.get("arm") == name,
         "completions_sha256": manifest.get("completions_sha256") == hashlib.sha256(raw).hexdigest(),
         "completion_count": len(lines) == len(want_ids),

@@ -14,7 +14,18 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-from proctor_eval.strict_json import strict_json_lines, strict_json_loads
+from proctor_schema import Violation
+
+from proctor_eval.strict_json import (
+    StrictJSONError,
+    is_json_bool,
+    is_json_float,
+    is_json_int,
+    is_json_string,
+    strict_json_lines,
+    strict_json_loads,
+    strict_json_value_equal,
+)
 
 
 class EvidenceShapeError(ValueError):
@@ -92,6 +103,111 @@ def strict_violation_rows(path: Path, label: str) -> list[dict[str, Any]]:
             validate_violation_object_shape(item, f"{label} line {index} violation {item_index}")
         out.append(row)
     return out
+
+
+def validate_registered_json_schema(
+    value: Any, schema: dict[str, Any], path: str = "$"
+) -> list[str]:
+    """Validate the repository's frozen JSON-schema subset with exact JSON types.
+
+    This is intentionally not Python/Pydantic coercion.  `integer` is an actual
+    JSON integer and never a Boolean or integral float; object keys are exact
+    when `additionalProperties` is false; equality in `enum` is type-sensitive.
+    The validator supports only the constructs used by registered response
+    schemas and rejects no input by repairing it.
+    """
+    errors: list[str] = []
+    if "anyOf" in schema:
+        if not any(
+            not validate_registered_json_schema(value, option, path) for option in schema["anyOf"]
+        ):
+            return [f"{path} matches no registered anyOf type"]
+        # A matching anyOf branch is sufficient; sibling constraints are absent
+        # in the frozen subset.
+        return []
+    kind = schema.get("type")
+    if kind == "object":
+        if type(value) is not dict:
+            return [f"{path} is not exact JSON type object"]
+        properties = schema.get("properties", {})
+        required = schema.get("required", [])
+        missing = [key for key in required if key not in value]
+        if missing:
+            errors.append(f"{path} is missing registered keys {missing!r}")
+        if schema.get("additionalProperties") is False:
+            foreign = [key for key in value if key not in properties]
+            if foreign:
+                errors.append(f"{path} has foreign keys {foreign!r}")
+        for key, child in properties.items():
+            if key in value:
+                errors.extend(validate_registered_json_schema(value[key], child, f"{path}.{key}"))
+    elif kind == "array":
+        if type(value) is not list:
+            return [f"{path} is not exact JSON type array"]
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            errors.append(f"{path} has more than {schema['maxItems']} items")
+        item_schema = schema.get("items")
+        if isinstance(item_schema, dict):
+            for index, item in enumerate(value):
+                errors.extend(
+                    validate_registered_json_schema(item, item_schema, f"{path}[{index}]")
+                )
+    elif kind == "string":
+        if not is_json_string(value):
+            return [f"{path} is not exact JSON type string"]
+        if "maxLength" in schema and len(value) > schema["maxLength"]:
+            errors.append(f"{path} is longer than {schema['maxLength']} characters")
+    elif kind == "integer":
+        if not is_json_int(value):
+            return [f"{path} is not exact JSON type integer"]
+    elif kind == "boolean":
+        if not is_json_bool(value):
+            return [f"{path} is not exact JSON type boolean"]
+    elif kind == "number":
+        if not (is_json_int(value) or is_json_float(value)):
+            return [f"{path} is not exact JSON type number"]
+    elif kind == "null":
+        if value is not None:
+            return [f"{path} is not exact JSON type null"]
+    elif kind is not None:
+        raise ValueError(f"unsupported registered schema type {kind!r}")
+    if "enum" in schema and not any(
+        strict_json_value_equal(value, option) for option in schema["enum"]
+    ):
+        errors.append(f"{path} is outside the registered enum")
+    return errors
+
+
+def registered_completion_data(text: str, schema: dict[str, Any]) -> dict[str, Any] | None:
+    """Strictly admit one completion object against its registered response schema.
+
+    Duplicate object members and nonstandard JSON constants remain strict-canonical
+    corruption and propagate as `StrictJSONError`.  Every other unparseable or
+    schema-violating value is ordinary wrong-shape text under the no-repair rule,
+    represented here as `None`; no key is dropped and no type is coerced.
+    """
+    try:
+        data = strict_json_loads(text)
+    except StrictJSONError:
+        raise
+    except ValueError:
+        return None
+    if validate_registered_json_schema(data, schema):
+        return None
+    if type(data) is not dict:
+        return None
+    return data
+
+
+def parse_registered_completion(text: str, schema: dict[str, Any]) -> tuple[list[Violation], bool]:
+    """Read the `violations` member only after exact response-schema admission."""
+    data = registered_completion_data(text, schema)
+    if data is None:
+        return [], True
+    try:
+        return [Violation.model_validate(item) for item in data["violations"]], False
+    except (KeyError, TypeError, ValueError):
+        return [], True
 
 
 def validate_violation_object_shape(value: Any, label: str) -> dict[str, Any]:

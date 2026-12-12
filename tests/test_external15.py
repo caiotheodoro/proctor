@@ -192,7 +192,7 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
     completion = {"completion": '{"violations":[]}', "task_id": "t1"}
     raw = (json.dumps(completion, sort_keys=True) + "\n").encode()
     (folder / "completions.jsonl").write_bytes(raw)
-    frame_sha = {"items": "i-hash", "traces": "t-hash"}
+    frame_sha = {"dropped": "d-hash", "items": "i-hash", "traces": "t-hash"}
     monkeypatch.setattr(external15, "frame_hashes", lambda *args: frame_sha)
     monkeypatch.setattr(external15, "source_manifest_sha256", lambda *args: "source-hash")
     prompt_id = external15.MODEL_ARMS["ext15_qwen14b_q4_p13"]
@@ -268,6 +268,17 @@ def test_strict_loader_accepts_exact_binding_and_refuses_tamper(tmp_path, monkey
         },
         "protocol": "1.5",
         "runtime": external15.REGISTERED_RUNTIME,
+        "run": {
+            "github_repository": None,
+            "github_run_attempt": None,
+            "github_run_id": None,
+            "github_sha": None,
+            "github_workflow": None,
+            "imageos": None,
+            "imageversion": None,
+            "runner_arch": None,
+            "runner_os": None,
+        },
         "decode_task_list_sha256": external15.DECODE_TASKS_SHA256,
         "sessions": [session],
         "source_manifest_sha256": "source-hash",
@@ -454,6 +465,17 @@ def _write_strict_p13_artifact(folder: Path) -> tuple[list, dict, dict]:
         },
         "protocol": "1.5",
         "runtime": external15.REGISTERED_RUNTIME,
+        "run": {
+            "github_repository": None,
+            "github_run_attempt": None,
+            "github_run_id": None,
+            "github_sha": None,
+            "github_workflow": None,
+            "imageos": None,
+            "imageversion": None,
+            "runner_arch": None,
+            "runner_os": None,
+        },
         "sessions": [session],
         "source_manifest_sha256": external15.REGISTERED_SOURCE_MANIFEST_SHA256,
         "split": "eval",

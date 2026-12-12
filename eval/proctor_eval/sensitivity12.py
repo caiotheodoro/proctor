@@ -18,7 +18,6 @@ import json
 from typing import Any
 
 from proctor_forge.stress import recipe_of
-from proctor_judge.judge import parse_completion
 
 from proctor_eval.evidence import strict_json_file, verify_frozen_bytes
 from proctor_eval.robust import second_readings
@@ -40,6 +39,7 @@ from proctor_eval.stress12 import (
     decoded_subset,
     load_arm,
 )
+from proctor_eval.stress12_reading import parse_completion_12
 
 OUT = ROOT / "STRESS12_SENSITIVITY.json"
 LEVEL = 1 - ALPHA / TESTS
@@ -67,7 +67,7 @@ def _build_for_frozen_bytes() -> dict[str, Any]:
         )
         if loaded is None:
             raise SystemExit(f"{name}: the committed completions do not load")
-        preds = [parse_completion(raw)[0] for raw in loaded[1]]
+        preds = [parse_completion_12(raw)[0] for raw in loaded[1]]
         for profile in PROFILES:
             key = f"h8_{name}_{profile}"
             registered = card["hypotheses"][key]
