@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import decisions_index
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,3 +47,26 @@ def test_protocol14_human_audit_deviation_entry_exists() -> None:
     assert matches, "decision log lacks the Protocol 1.4 human audit deviation entry"
     labels = ROOT / "evidence" / "external14" / "audit" / "human_labels.jsonl"
     assert not labels.exists(), "no human label file may exist in this lane"
+
+
+def test_foreign_index_correction_protocol_fails_generation() -> None:
+    entries = [
+        ("2026-01-01", "Spine before source", ""),
+        ("2026-01-02", "Foreign corrective", "**Index correction:** row 1 protocol 9.9\n"),
+    ]
+    with pytest.raises(ValueError, match="foreign index correction protocol"):
+        decisions_index._protocol_overrides(entries)
+
+
+def test_unregistered_index_correction_row_fails_generation() -> None:
+    entries = [
+        ("2026-01-01", "Spine before source", ""),
+        ("2026-01-02", "Foreign corrective", "**Index correction:** row 1 protocol 2.0\n"),
+    ]
+    with pytest.raises(ValueError, match="unregistered index correction row 1 protocol 2.0"):
+        decisions_index._protocol_overrides(entries)
+
+
+def test_no_index_correction_override_is_currently_registered() -> None:
+    assert decisions_index.INDEX_CORRECTION_ALLOWLIST == {}
+    assert decisions_index._protocol_overrides(decisions_index._entries()) == {}

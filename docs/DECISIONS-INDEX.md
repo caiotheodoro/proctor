@@ -1,5 +1,6 @@
-/home/ubuntu/round93-worktrees/proctor-typeexact-reset/docs/DECISIONS-INDEX.md
-x.py`. Do not edit.
+# Decision index
+
+Generated from `docs/DECISIONS.md` by `scripts/decisions_index.py`. Do not edit.
 
 Read the rows oldest first. `corrective` in the final column means the row amends an earlier decision but its text does not name that decision in a machine-readable `Supersedes` line; open the dated entry before relying on it.
 
