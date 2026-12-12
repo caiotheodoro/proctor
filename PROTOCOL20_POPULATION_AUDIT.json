@@ -186,10 +186,10 @@
   },
   "inputs": {
     "code_sha256": {
-      "eval/proctor_eval/protocol20.py": "3d6808a25f219c5b267fbbc3cb5c17402f278a091f3dda361293428c41717f86",
-      "eval/proctor_eval/protocol20_exact.py": "a53fe8c44bc1ec9e4d9dc7d44645342e2f17dcefdc073ee88c932feef1c800d6",
+      "eval/proctor_eval/protocol20.py": "6e851181acff48329ef583e294414da03d52d57dc43973402def757f7718292a",
+      "eval/proctor_eval/protocol20_exact.py": "4e92295b4aaf2b87775663e1aef070cf6fd1d8a23b83d21a2b9d5f6b3fd33bed",
       "eval/proctor_eval/protocol20_population.py": "1205b072ef42544417d474b9079d9028aabefb7f26974b31986079b6017d8e67",
-      "eval/proctor_eval/protocol20_power.py": "2af7d2b88997b866f1bf703138dc4ead4ecd17a0fc85904c251105110e6849e1",
+      "eval/proctor_eval/protocol20_power.py": "adb276c4fa29b64e82dff5e4fbeeb1b51c15800d509504067ad0b779652f1df6",
       "eval/proctor_eval/stakes.py": "86dc832ae1e9b4e5bf6fa407dd856664bd544816be35e78610b138f066f99860",
       "forge/proctor_forge/protocol20.py": "e72e6a95703895f0698c4918da2f77785d9c1aa118c3b8c716974b583fc0c0da",
       "model/proctor_model/train.py": "bf23320769703d6e95a3f05ab92b6d7548bc90db8872e9401ad60887dda39684"

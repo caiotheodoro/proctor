@@ -15,13 +15,87 @@ from proctor_judge.completions import MODEL_REVISION
 from proctor_schema import JUDGE_MODEL
 
 
+def _registered_manifest(
+    seed: int, task_ids: list[str], digest: str, eval_block: dict | None = None
+):
+    from dataclasses import asdict
+
+    from proctor_forge.protocol20 import P20_ROWS_PER_KEY, keys_by_split
+    from proctor_model.effort import LIBRARIES
+    from proctor_model.train import P20_RECIPE
+
+    train_row_count = len(keys_by_split()["train"]) * P20_ROWS_PER_KEY["train"]
+    return {
+        "backend": "qlora-grpo",
+        "chat_template_contract": "qwen2.5-instruct-chat-v1",
+        "completions_sha256": digest,
+        "data_seed_excluded": 999,
+        "effort": {
+            "gpu": None,
+            "peak_rss_mb": 1.0,
+            "phases": {
+                name: {"cpu_s": 0.0, "wall_s": 0.0} for name in ("decode", "grpo", "load", "sft")
+            },
+            "platform": "fixture-platform",
+            "python": "3.12.0",
+            "versions": {name: None for name in LIBRARIES},
+            "wall_s": 0.0,
+        },
+        "eval": eval_block
+        or {
+            "audit_loss": 0.0,
+            "enforce_loss": 0.0,
+            "n": len(task_ids),
+            "parse_misses": 0,
+            "parsed_nonempty": 0,
+            "split": "eval",
+        },
+        "model": JUDGE_MODEL,
+        "model_revision": MODEL_REVISION,
+        "model_seed": seed,
+        "population": "2.0",
+        "recipe": asdict(P20_RECIPE),
+        "result": None,
+        "rows": train_row_count,
+        "split": "train",
+        "splits_excluded": ["eval"],
+        "task_ids": task_ids,
+        "training": {
+            "chat_template_contract": "qwen2.5-instruct-chat-v1",
+            "decode_new_tokens": 0,
+            "grpo_log": [],
+            "grpo_rewards": {
+                "completions": 0,
+                "dead_groups": 0,
+                "groups": 0,
+                "reward_sd": [],
+                "rewards": [],
+            },
+            "mask_prompt": True,
+            "sft_log": [],
+        },
+    }
+
+
+def test_manifest_admission_schema_stays_bound_to_the_trainer_recipe() -> None:
+    from dataclasses import asdict
+
+    from proctor_eval.protocol20_exact import P20_RECIPE_JSON, P20_TRAINING_LIBRARY_KEYS
+    from proctor_eval.strict_json import strict_json_value_equal
+    from proctor_model.effort import LIBRARIES
+    from proctor_model.train import P20_RECIPE
+
+    assert strict_json_value_equal(P20_RECIPE_JSON, asdict(P20_RECIPE))
+    assert P20_TRAINING_LIBRARY_KEYS == set(LIBRARIES)
+
+
 def test_min_is_recomputed_inside_each_resample(monkeypatch) -> None:
     clusters = ["a", "b"]
     floors = {"one": [10.0, 0.0], "two": [0.0, 10.0]}
     model = [1.0, 1.0]
     import random
 
-    import proctor_eval.protocol20 as module
+    import proctor_eval.protocol20_power as module
 
     original_quantile = module._quantile
     captured = []
@@ -53,18 +127,7 @@ def test_holm_steps_down() -> None:
 def test_hash_mismatch_drops_the_seed() -> None:
     good = "a" * 64
     other = "b" * 64
-    manifest = {
-        "backend": "qlora-grpo",
-        "population": "2.0",
-        "model": JUDGE_MODEL,
-        "model_revision": MODEL_REVISION,
-        "model_seed": 11,
-        "chat_template_contract": "qwen2.5-instruct-chat-v1",
-        "completions_sha256": good,
-        "task_ids": ["a"],
-        "splits_excluded": ["eval"],
-        "training": {"mask_prompt": True},
-    }
+    manifest = _registered_manifest(11, ["a"], good)
     assert not admit_seed_manifest(manifest, 11, ["a"], other)
     assert admit_seed_manifest(manifest, 11, ["a"], good)
     assert not admit_seed_manifest(manifest, 22, ["a"], good)
@@ -112,26 +175,50 @@ def test_dev_card_is_explicitly_unmet_not_filled(monkeypatch) -> None:
         assert "unresolved" in card["power"][field]["status"]
 
 
-def test_external_checker_status_binds_only_split_specific_manifests(tmp_path, monkeypatch) -> None:
+def test_external_checker_status_uses_strict_canonical_admission(monkeypatch) -> None:
+    import proctor_eval.external_comparator_preflight as preflight
     import proctor_eval.protocol20 as module
+    import proctor_eval.protocol20_external_admission as admission
+    from proctor_eval.external_comparator_spec import EXTERNAL_ARMS
 
-    folder = tmp_path / "evidence" / "protocol20" / "external_checker" / "ext_bfcl_ast"
-    folder.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr(module, "ROOT", tmp_path)
+    rows = []
+    monkeypatch.setattr(
+        preflight, "validate_canonical_pair", lambda arm, split, require_exists: ["absent"]
+    )
 
-    (folder / "manifest.json").write_text("{}\n")
-    legacy = module._external_checker_status()
-    assert "unmet" in legacy["status"]
+    def loader_must_not_run(arm, split, gold_rows):
+        raise AssertionError("semantic admission ran despite canonical custody failure")
 
-    (folder / "dev.manifest.json").write_text("{}\n")
-    bound = module._external_checker_status()
-    assert bound["status"] == "present"
-    assert bound["manifests"] == 1
+    monkeypatch.setattr(admission, "load_canonical_prediction_pair", loader_must_not_run)
+    missing = module._external_checker_status(rows)
+    assert missing["status"].startswith("unmet")
+    assert all(block["status"] == "unmet" for block in missing["arms"].values())
+    assert all(block["reasons"] == ["absent"] for block in missing["arms"].values())
 
-    (folder / "eval.manifest.json").write_text("{}\n")
-    both = module._external_checker_status()
-    assert both["status"] == "present"
-    assert both["manifests"] == 2
+    monkeypatch.setattr(preflight, "validate_canonical_pair", lambda arm, split, require_exists: [])
+    calls = []
+
+    def admitted_loader(arm, split, gold_rows):
+        calls.append((arm, split, gold_rows))
+        return {
+            "status": "admitted",
+            "predictions_sha256": "a" * 64,
+            "split_sha256": "b" * 64,
+        }
+
+    monkeypatch.setattr(admission, "load_canonical_prediction_pair", admitted_loader)
+    admitted = module._external_checker_status(rows)
+    assert admitted["status"] == "admitted"
+    assert calls == [(arm, "dev", rows) for arm in EXTERNAL_ARMS]
+    assert all(block["status"] == "admitted" for block in admitted["arms"].values())
+
+    def invalid_loader(arm, split, gold_rows):
+        return {"status": "unmet", "reasons": [f"{arm} malformed"]}
+
+    monkeypatch.setattr(admission, "load_canonical_prediction_pair", invalid_loader)
+    invalid = module._external_checker_status(rows)
+    assert invalid["status"].startswith("unmet")
+    assert invalid["arms"]["ext_bfcl_ast"]["reasons"] == ["ext_bfcl_ast malformed"]
 
 
 def test_unparseable_completion_is_empty() -> None:
@@ -367,26 +454,20 @@ def _write_admitted_seed_folder(folder, rows, seed: int = 11, split: str = "eval
             write_row(handle, task.task_id, '{"violations":[]}')
     raws = ['{"violations":[]}'] * len(rows)
     scored = score_completions(rows, raws)
-    manifest = {
-        "backend": "qlora-grpo",
-        "population": "2.0",
-        "model": JUDGE_MODEL,
-        "model_revision": MODEL_REVISION,
-        "model_seed": seed,
-        "chat_template_contract": "qwen2.5-instruct-chat-v1",
-        "completions_sha256": sha256_of(completions),
-        "task_ids": [task.task_id for task, _trace in rows],
-        "splits_excluded": ["eval"],
-        "training": {"mask_prompt": True},
-        "eval": {
-            "audit_loss": mean(scored["losses"]["audit"]),
-            "enforce_loss": mean(scored["losses"]["enforce"]),
-            "n": scored["n"],
-            "parse_misses": scored["parse_misses"],
-            "parsed_nonempty": scored["parsed_nonempty"],
-            "split": split,
-        },
+    eval_block = {
+        "audit_loss": mean(scored["losses"]["audit"]),
+        "enforce_loss": mean(scored["losses"]["enforce"]),
+        "n": scored["n"],
+        "parse_misses": scored["parse_misses"],
+        "parsed_nonempty": scored["parsed_nonempty"],
+        "split": split,
     }
+    manifest = _registered_manifest(
+        seed,
+        [task.task_id for task, _trace in rows],
+        sha256_of(completions),
+        eval_block,
+    )
     (folder / "manifest.json").write_text(json.dumps(manifest, sort_keys=True) + "\n")
     return manifest
 
@@ -515,3 +596,314 @@ def test_dev_card_contains_no_trained_or_h20_outcome(monkeypatch) -> None:
     assert card["power"]["pilot_inputs"]["status"].startswith("unresolved")
     assert "unresolved" in card["power"]["delta"]["status"]
     assert "sigma_raw" not in card["power"]
+
+
+@pytest.mark.parametrize("duplicate_first", (True, False))
+def test_seed_manifest_duplicate_top_level_keys_fail_in_both_byte_orders(
+    tmp_path, duplicate_first
+) -> None:
+    from proctor_eval.protocol20 import admitted_seed
+
+    rows = _eval_fixture_rows()
+    folder = tmp_path / "seed-11"
+    _write_admitted_seed_folder(folder, rows)
+    valid = (folder / "manifest.json").read_text()
+    if duplicate_first:
+        duplicated = '{"backend":"foreign",' + valid.lstrip()[1:]
+    else:
+        duplicated = valid.rstrip()[:-1] + ',"backend":"foreign"}' + "\n"
+    (folder / "manifest.json").write_text(duplicated)
+    assert admitted_seed(rows, folder, 11) is None
+
+
+def test_seed_manifest_strict_json_foreign_keys_and_nested_type_confusion(tmp_path) -> None:
+    import json
+
+    from proctor_eval.protocol20 import admitted_seed
+
+    rows = _eval_fixture_rows()
+    folder = tmp_path / "seed-11"
+    manifest = _write_admitted_seed_folder(folder, rows)
+    assert admitted_seed(rows, folder, 11) is not None
+
+    mutations = []
+    top_foreign = json.loads(json.dumps(manifest))
+    top_foreign["foreign"] = True
+    mutations.append(top_foreign)
+    training_foreign = json.loads(json.dumps(manifest))
+    training_foreign["training"]["foreign"] = True
+    mutations.append(training_foreign)
+    eval_foreign = json.loads(json.dumps(manifest))
+    eval_foreign["eval"]["foreign"] = True
+    mutations.append(eval_foreign)
+    recipe_foreign = json.loads(json.dumps(manifest))
+    recipe_foreign["recipe"]["foreign"] = True
+    mutations.append(recipe_foreign)
+    effort_foreign = json.loads(json.dumps(manifest))
+    effort_foreign["effort"]["phases"]["sft"]["foreign"] = 0.0
+    mutations.append(effort_foreign)
+    type_confused = json.loads(json.dumps(manifest))
+    type_confused["training"]["decode_new_tokens"] = 0.0
+    mutations.append(type_confused)
+    recipe_confused = json.loads(json.dumps(manifest))
+    recipe_confused["recipe"]["sft_steps"] = 20.0
+    mutations.append(recipe_confused)
+    eval_confused = json.loads(json.dumps(manifest))
+    eval_confused["eval"]["n"] = float(len(rows))
+    mutations.append(eval_confused)
+    wrong_rows = json.loads(json.dumps(manifest))
+    wrong_rows["rows"] = len(rows) + 1
+    mutations.append(wrong_rows)
+
+    for mutated in mutations:
+        (folder / "manifest.json").write_text(json.dumps(mutated, sort_keys=True) + "\n")
+        assert admitted_seed(rows, folder, 11) is None
+
+    (folder / "manifest.json").write_text('{"backend": NaN}\n')
+    assert admitted_seed(rows, folder, 11) is None
+
+
+def test_training_logs_hard_refuse_nonempty_rows_until_a_registered_schema_exists(tmp_path) -> None:
+    import json
+
+    from proctor_eval.protocol20 import admitted_seed
+
+    rows = _eval_fixture_rows()
+    folder = tmp_path / "seed-11"
+    manifest = _write_admitted_seed_folder(folder, rows)
+    assert admitted_seed(rows, folder, 11) is not None
+
+    for log_name in ("grpo_log", "sft_log"):
+        for row in ({"loss": 0.0}, {"foreign": "unbounded", "loss": 1.0}, {}):
+            mutated = json.loads(json.dumps(manifest))
+            mutated["training"][log_name] = [row]
+            (folder / "manifest.json").write_text(json.dumps(mutated, sort_keys=True) + "\n")
+            assert admitted_seed(rows, folder, 11) is None
+
+    manifest = _write_admitted_seed_folder(folder, rows)
+    valid = (folder / "manifest.json").read_text()
+    needle = '"grpo_log": []'
+    assert needle in valid
+    overflow = valid.replace(needle, '[{"foreign": "unbounded", "loss": 1e999}]', 1)
+    (folder / "manifest.json").write_text(overflow)
+    assert admitted_seed(rows, folder, 11) is None
+
+
+def test_external_checker_status_requires_each_registered_arm(monkeypatch) -> None:
+    import proctor_eval.external_comparator_preflight as preflight
+    import proctor_eval.protocol20 as module
+    import proctor_eval.protocol20_external_admission as admission
+
+    rows = []
+    monkeypatch.setattr(preflight, "validate_canonical_pair", lambda arm, split, require_exists: [])
+
+    def one_missing(arm, split, gold_rows):
+        if arm == "ext_protectai_desc":
+            return {"status": "unmet", "reasons": ["manifest file is absent"]}
+        return {
+            "status": "admitted",
+            "predictions_sha256": "a" * 64,
+            "split_sha256": "b" * 64,
+        }
+
+    monkeypatch.setattr(admission, "load_canonical_prediction_pair", one_missing)
+    got = module._external_checker_status(rows)
+    assert got["status"].startswith("unmet")
+    assert got["arms"]["ext_bfcl_ast"]["status"] == "admitted"
+    assert got["arms"]["ext_protectai_desc"]["status"] == "unmet"
+
+
+def test_strict_cost_inputs_hash_foreign_keys_and_money_surface() -> None:
+    import json
+
+    from proctor_eval.protocol20 import (
+        floor_predictions,
+        load_frozen_cost_inputs,
+        money_surface,
+        strict_cost_inputs_from_bytes,
+    )
+    from proctor_eval.protocol20_power import money_surface_scenarios
+    from proctor_eval.stakes import INPUTS
+
+    data = INPUTS.read_bytes()
+    digest = "0" * 64
+    with pytest.raises(ValueError, match="frozen SHA-256"):
+        strict_cost_inputs_from_bytes(data, expected_sha256=digest)
+    payload = json.loads(data)
+    payload["foreign"] = True
+    with pytest.raises(ValueError, match="exactly the governed"):
+        strict_cost_inputs_from_bytes((json.dumps(payload) + "\n").encode())
+    reversed_scenarios = json.loads(data)
+    reversed_scenarios["review_minutes"]["low"] = 20
+    with pytest.raises(ValueError, match="low <= central <= high"):
+        strict_cost_inputs_from_bytes((json.dumps(reversed_scenarios) + "\n").encode())
+    confused_source = json.loads(data)
+    confused_source["hourly_usd"]["source"] = 1
+    with pytest.raises(ValueError, match="provenance text"):
+        strict_cost_inputs_from_bytes((json.dumps(confused_source) + "\n").encode())
+    import hashlib
+
+    frozen_sha256 = hashlib.sha256(data).hexdigest()
+    costs = strict_cost_inputs_from_bytes(data, expected_sha256=frozen_sha256)
+    rows = _eval_fixture_rows()
+    predictions = floor_predictions(rows, rows)
+    surface = money_surface(rows, predictions, costs)
+    assert set(surface["arms"]) == set(F_NAMES)
+    assert all(block["rows"] == len(rows) for block in surface["arms"].values())
+    assert all(block["mean"] >= 0.0 for block in surface["arms"].values())
+    loaded = load_frozen_cost_inputs(frozen_sha256)
+    assert loaded == costs
+    with pytest.raises(ValueError, match="freeze-copied cost-input SHA-256"):
+        money_surface_scenarios(rows, predictions, data)
+    with pytest.raises(ValueError, match="frozen SHA-256"):
+        money_surface_scenarios(rows, predictions, data, expected_sha256="0" * 64)
+    scenario_surface = money_surface_scenarios(
+        rows, predictions, data, expected_sha256=frozen_sha256
+    )
+    assert set(scenario_surface["scenarios"]) == {"low", "central", "high"}
+    assert scenario_surface["cost_inputs_sha256"] == frozen_sha256
+
+
+def _fixture_seed_bundles(rows):
+    from proctor_judge.completions import score_completions
+
+    scored = score_completions(rows, ['{"violations":[]}'] * len(rows))
+    return {
+        seed: {
+            "manifest": {"fixture": True},
+            "predictions": [[] for _task, _trace in rows],
+            "scored": scored,
+        }
+        for seed in (11, 22, 33, 44)
+    }
+
+
+def _valid_two_reader_analysis():
+    return {
+        "agreement": {
+            "agree": 1,
+            "bootstrap95": {"hi": 1.0, "lo": 0.0, "resamples": 10, "seed": 1},
+            "cases": 2,
+            "rate": 0.5,
+        },
+        "confusion_left_then_right": {"correct": {"correct": 1, "incorrect": 1}},
+        "disagreement": {"case_ids": ["p20audit-fixture"], "cases": 1, "rate": 0.5},
+        "kappa": {
+            "bootstrap95": {
+                "degenerate_resamples": 0,
+                "hi": 0.0,
+                "lo": 0.0,
+                "resamples": 10,
+                "seed": 1,
+            },
+            "value": 0.0,
+        },
+        "readers": ["reader-a", "reader-b"],
+    }
+
+
+def test_final_card_assembly_refuses_unregistered_seed_aggregation_and_writes_nothing(
+    tmp_path,
+) -> None:
+    import hashlib
+
+    from proctor_eval.protocol20 import assemble_final_card
+    from proctor_eval.stakes import INPUTS
+
+    rows = _eval_fixture_rows()
+    cost_bytes = INPUTS.read_bytes()
+    kwargs = {
+        "freeze_commit": "f" * 40,
+        "power": {"n_required": 1, "status": "computed_from_fixture_inputs"},
+        "cost_input_bytes": cost_bytes,
+        "cost_input_frozen_sha256": hashlib.sha256(cost_bytes).hexdigest(),
+        "external_block": {"evidence_status": "admitted", "hypotheses": {"fixture": True}},
+        "audit_block": _valid_two_reader_analysis(),
+    }
+    with pytest.raises(ValueError, match="no registered trained-seed aggregation rule"):
+        assemble_final_card(rows, rows, _fixture_seed_bundles(rows), **kwargs)
+    with pytest.raises(ValueError, match="no registered trained-seed aggregation rule"):
+        assemble_final_card(
+            rows,
+            rows,
+            _fixture_seed_bundles(rows),
+            **dict(kwargs, trained_seed_aggregation_rule="rowwise_mean"),
+        )
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_final_card_input_gates_run_before_the_seed_aggregation_refusal() -> None:
+    import hashlib
+    import json
+
+    from proctor_eval.protocol20 import assemble_final_card
+    from proctor_eval.stakes import INPUTS
+
+    rows = _eval_fixture_rows()
+    seeds = _fixture_seed_bundles(rows)
+    cost_bytes = INPUTS.read_bytes()
+    cost_digest = hashlib.sha256(cost_bytes).hexdigest()
+    kwargs = {
+        "freeze_commit": "f" * 40,
+        "power": {"n_required": 1, "status": "computed_from_fixture_inputs"},
+        "cost_input_bytes": cost_bytes,
+        "cost_input_frozen_sha256": cost_digest,
+        "external_block": {"evidence_status": "admitted", "hypotheses": {}},
+        "audit_block": _valid_two_reader_analysis(),
+    }
+    shallow_audit = {
+        "agreement": {"cases": 1},
+        "disagreement": {},
+        "kappa": {},
+        "readers": ["not-a-role", "also-not-a-role"],
+    }
+    with pytest.raises(ValueError, match="exactly the registered keys"):
+        assemble_final_card(rows, rows, seeds, **dict(kwargs, audit_block=shallow_audit))
+    with pytest.raises(ValueError, match="freeze-copied cost-input SHA-256"):
+        assemble_final_card(rows, rows, seeds, **dict(kwargs, cost_input_frozen_sha256=None))
+
+    substituted = json.loads(cost_bytes)
+    substituted["review_minutes"]["central"] += 1.0
+    substituted_bytes = (json.dumps(substituted, sort_keys=True) + "\n").encode()
+    assert hashlib.sha256(substituted_bytes).hexdigest() != cost_digest
+    with pytest.raises(ValueError, match="frozen SHA-256"):
+        assemble_final_card(rows, rows, seeds, **dict(kwargs, cost_input_bytes=substituted_bytes))
+    with pytest.raises(ValueError, match="four registered model seeds"):
+        missing = dict(seeds)
+        del missing[44]
+        assemble_final_card(rows, rows, missing, **kwargs)
+    with pytest.raises(ValueError, match="no registered trained-seed aggregation rule"):
+        assemble_final_card(rows, rows, seeds, **kwargs)
+
+
+def test_final_card_assembly_refuses_missing_audit_external_power_and_bad_freeze() -> None:
+    import hashlib
+
+    from proctor_eval.protocol20 import assemble_final_card
+    from proctor_eval.stakes import INPUTS
+
+    rows = _eval_fixture_rows()
+    seeds = _fixture_seed_bundles(rows)
+    audit = _valid_two_reader_analysis()
+    kwargs = {
+        "freeze_commit": "f" * 40,
+        "power": {"n_required": 1, "status": "computed_from_fixture_inputs"},
+        "cost_input_bytes": INPUTS.read_bytes(),
+        "cost_input_frozen_sha256": hashlib.sha256(INPUTS.read_bytes()).hexdigest(),
+        "external_block": {"evidence_status": "admitted", "hypotheses": {}},
+        "audit_block": audit,
+    }
+    with pytest.raises(ValueError, match="freeze"):
+        assemble_final_card(rows, rows, seeds, **dict(kwargs, freeze_commit="bad"))
+    with pytest.raises(ValueError, match="comparator"):
+        assemble_final_card(
+            rows, rows, seeds, **dict(kwargs, external_block={"evidence_status": "unmet"})
+        )
+    with pytest.raises(ValueError, match="audit"):
+        assemble_final_card(rows, rows, seeds, **dict(kwargs, audit_block={}))
+    with pytest.raises(ValueError, match="power"):
+        assemble_final_card(rows, rows, seeds, **dict(kwargs, power={"n_required": 0}))
+    missing = dict(seeds)
+    del missing[44]
+    with pytest.raises(ValueError, match="four registered model seeds"):
+        assemble_final_card(rows, rows, missing, **kwargs)
