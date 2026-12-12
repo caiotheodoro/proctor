@@ -7,7 +7,7 @@
 | `schema/` | types, catalog, weights, profiles, splits, argument validation, expected result, signature | nothing in this repo |
 | `forge/` | seeded generator and the self-check loop | `schema` |
 | `oracle/` | `evaluate(task, trace)` | `schema` |
-| `eval/` | loss, bootstrap, `flag_everything`, the card, the post hoc block | `schema`; the CLI and `posthoc` also import `forge` and `baselines/schema_check` to score, and the CLI imports `baselines/judge` to rescore saved completions |
+| `eval/` | loss, strict evidence admission, bootstrap, `flag_everything`, the card, the post hoc block | `schema`; the CLI and `posthoc` also import `forge` and `baselines/schema_check` to score, and the CLI imports `baselines/judge` to rescore saved completions |
 | `baselines/schema_check/` | the `schema_only` arm | `schema` |
 | `baselines/judge/` | prompt, parse, stub transport, live transport, the completions file and its rescoring, the pinned model revision | `schema`; the CLI and `completions` also import `forge` and `eval` to score |
 | `model/` | SFT then GRPO, seed exclusion, the decode, the effort meter | `schema`, `forge`, `oracle`, `eval`, `baselines/judge` |
@@ -23,6 +23,55 @@ The generator and the oracle meet only at types and at the self-check. The gener
 `flag_everything` lives in `eval/` because it is the floor of the score, not a baseline someone might forget to run. `schema_only` lives under `baselines/` because it is the incumbent.
 
 No package reads the environment except `baselines/judge/` (the live server) and `model/` (to refuse the laptop). Tests use a stub transport and never a network.
+
+## Strict evidence admission
+
+`proctor_eval.strict_json` is the one byte-admission algebra for repository evidence. It uses
+pair-preserving JSON object construction so a duplicate object member at any depth raises
+`StrictJSONError`; there is no last-key-wins state from which arithmetic could depend on byte
+order. It also rejects nonstandard `NaN` and infinity constants. `strict_json_lines` preserves
+those failures with row context and treats blank rows as foreign evidence rather than skipping
+them.
+
+`proctor_eval.evidence` is the owner of evidence-file admission. It requires ordinary regular
+files rather than symlink/path substitution, exact JSONL row shapes, exact JSON scalar types,
+and exact violation object keys (`class`, `severity`, `call_index`) before semantic enum
+validation. A JSON integer therefore cannot arrive through a float, Boolean, or string and be
+coerced into an integer by the model layer. The reader never drops an extra key or repairs a
+missing key.
+
+`proctor_eval.score.task_loss` is the strict public scoring algebra. Duplicate violation match
+keys in either gold or prediction evidence fail closed; they are not deduplicated, first-key or
+last-key folded, or otherwise laundered. `_legacy_task_loss` retains the historical last-key-wins
+implementation only because committed protocol-1.1/1.2 evidence contains repeated array entries
+and the frozen cards must remain byte-regenerable. That function is reachable only inside the
+private frozen-byte regeneration lanes below and through no public prediction or builder input.
+
+Public surfaces routed through this admission layer are the protocol-1.1 `stress` builder and
+scorer, protocol-1.2 `stress12` builder/scorer/CLI lane, protocol-1.3/1.4 direct prediction
+scorers, the external13/14 evidence loaders and card builders, external15 admission/scoring,
+audit and robustness card readers, and the top-level `proctor score` CLI. Fetch/decode
+operational scripts use strict row parsing for checkpoints and resumes. Protocol-2.0 completion
+rows also enter through strict `read_completions`; its pre-freeze manifest/planning-audit JSON
+readers are a governed exclusion because the committed population-envelope artifact byte-pins
+those source files' hashes and they are not a public prediction-scoring lane. That exclusion is
+for provenance/planning metadata only: violation losses still use the strict shared algebra.
+Publisher, figure, external16 feasibility, and forge-only scripts are also exclusions: they do
+not admit scorer evidence and do not compute violation losses. They are not a semantics
+boundary. Copying an already admitted in-memory object with `json.loads(json.dumps(...))` is
+serialization round-tripping, not fresh byte admission.
+
+Public builder functions still accept caller-selected evidence so controls and negative tests can
+exercise the strict algebra, but they never use `_legacy_task_loss`. Frozen-card regeneration is
+a different, private operation: `stress._build_for_frozen_bytes()`,
+`stress12._build_for_frozen_bytes()`, and `sensitivity12.build()` take no evidence argument. They
+verify compile-time SHA-256 pins for every committed completion/manifest input (and the pinned
+stress12 card for sensitivity) before reading it, then use legacy arithmetic only to reproduce
+historical bytes. They cannot accept substituted evidence. The shared internal builders also
+refuse the legacy arithmetic functions unless the seed and evidence path are exactly the pinned
+frozen constants, so the compatibility implementation is not a caller-selectable laundering
+surface. Frozen evidence, cards, outcomes, and registered controls are not rewritten by this
+architecture.
 
 The console interface is documented in `docs/CLI.md`. It is additive packaging only: card
 creation, evidence admission, inference and protocol-specific check commands remain in the

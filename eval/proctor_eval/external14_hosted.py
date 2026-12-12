@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +28,7 @@ from proctor_eval.external14_spec import (
 )
 from proctor_eval.stress import cluster_interval
 from proctor_eval.stress12 import recipe_means, sign_flip
+from proctor_eval.strict_json import strict_json_loads
 
 
 def hosted_reproduction(
@@ -160,7 +160,7 @@ def hosted_archive_accounting(evidence: Path) -> dict[str, Any] | None:
             continue
         raw = {name: path.read_bytes() for name, path in paths.items()}
         try:
-            parsed_manifest = json.loads(raw["manifest"].decode())
+            parsed_manifest = strict_json_loads(raw["manifest"].decode())
             manifest = parsed_manifest if isinstance(parsed_manifest, dict) else {}
             completion_rows = len(raw["completions"].decode().splitlines())
         except (UnicodeDecodeError, ValueError):

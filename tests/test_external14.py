@@ -637,8 +637,11 @@ def test_registered_loader_binds_every_frozen_decode_parameter(tmp_path) -> None
     assert z.load_arm(folder, name, rows) is not None
     for key, bad in (
         ("temperature", 1.0),
+        ("temperature", 0),
         ("sampler_seed", 999),
+        ("sampler_seed", 0.0),
         ("max_tokens", 999),
+        ("max_tokens", 200.0),
         ("n_ctx", 8192),
         ("threads", 99),
     ):

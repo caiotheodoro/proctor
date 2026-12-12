@@ -35,6 +35,11 @@ from proctor_judge.judge import parse_completion
 from proctor_schema import BOOTSTRAP_SEED, Task, Trace, Violation
 from proctor_schema_check import schema_only
 
+from proctor_eval.evidence import (
+    EvidenceShapeError,
+    strict_json_file,
+    verify_frozen_bytes,
+)
 from proctor_eval.posthoc import (
     fit_train_lookup,
     flag_nothing,
@@ -42,7 +47,8 @@ from proctor_eval.posthoc import (
     skeleton,
     train_lookup_arm,
 )
-from proctor_eval.score import ROOT, flag_everything, task_loss
+from proctor_eval.score import ROOT, _legacy_task_loss, flag_everything, task_loss
+from proctor_eval.strict_json import StrictJSONError, strict_json_int_equal
 
 PROFILES = ("audit", "enforce")
 CLASSES = (
@@ -76,6 +82,14 @@ MODEL_PINS = {
 MODEL_LIMITS = {MODEL_ARM: 1, SECONDARY_ARM: 2}
 CARD = ROOT / "STRESS_CARD.json"
 EVIDENCE = ROOT / "evidence" / "stress"
+_FROZEN_PROTOCOL11_SHA256 = {
+    "evidence/stress/seed-2999/judge_q4_json/completions.jsonl": (
+        "18eb9f9648311ab35a9a9f5c59cf1c6c0cee0da17ecad3cd67c7366848cc3398"
+    ),
+    "evidence/stress/seed-2999/judge_q4_json/manifest.json": (
+        "262d1bb157033629ef3b1b484ef5015c054ac220c0088e5269594e5d8215cd68"
+    ),
+}
 Rows = list[tuple[Task, Trace]]
 Arm = Callable[[Task, Trace], list[Violation]]
 
@@ -216,6 +230,34 @@ def _losses(rows: Rows, preds: list[list[Violation]], profile: str) -> list[floa
     ]
 
 
+def _losses_for_frozen_bytes(rows: Rows, preds: list[list[Violation]], profile: str) -> list[float]:
+    """Historical overwrite arithmetic, reachable only from pinned frozen regeneration."""
+    return [
+        _legacy_task_loss(task.violations, pred, profile)
+        for (task, _), pred in zip(rows, preds, strict=True)
+    ]
+
+
+def _arm_block_for_frozen_bytes(rows: Rows, preds: list[list[Violation]]) -> dict[str, Any]:
+    """`arm_block` under the historical arithmetic for exact frozen-byte regeneration."""
+    block: dict[str, Any] = {
+        "false_alarms": _false_alarms(rows, preds),
+        "recall": _recall(rows, preds),
+    }
+    for profile in PROFILES:
+        values = _losses_for_frozen_bytes(rows, preds, profile)
+        by_family: dict[str, list[float]] = {}
+        for (task, _), value in zip(rows, values, strict=True):
+            by_family.setdefault(family_of(task), []).append(value)
+        block[profile] = {
+            **_exact_mean(values),
+            "by_family": {
+                name: _exact_mean(items)["mean"] for name, items in sorted(by_family.items())
+            },
+        }
+    return block
+
+
 def predictions(rows: Rows, arm: Arm) -> list[list[Violation]]:
     return [arm(task, trace) for task, trace in rows]
 
@@ -226,7 +268,7 @@ def load_model_arm(folder: Path, rows: Rows) -> tuple[dict, Rows, list[str]] | N
     completions = folder / "completions.jsonl"
     if not manifest_path.is_file() or not completions.is_file():
         return None
-    manifest = json.loads(manifest_path.read_text())
+    manifest = strict_json_file(manifest_path, str(manifest_path))
     if not isinstance(manifest, dict) or manifest.get("completions_sha256") != sha256_of(
         completions
     ):
@@ -234,10 +276,13 @@ def load_model_arm(folder: Path, rows: Rows) -> tuple[dict, Rows, list[str]] | N
     arm = folder.name
     if manifest.get("arm") != arm or manifest.get("model") != MODEL_PINS.get(arm):
         return None
-    if manifest.get("data_seed") != int(folder.parent.name.removeprefix("seed-")):
+    if not strict_json_int_equal(
+        manifest.get("data_seed"), int(folder.parent.name.removeprefix("seed-"))
+    ):
         return None
     limit = manifest.get("per_recipe")
-    if isinstance(limit, bool) or limit != MODEL_LIMITS.get(arm):
+    expected_limit = MODEL_LIMITS.get(arm)
+    if expected_limit is None or not strict_json_int_equal(limit, expected_limit):
         return None
     subset = [
         (task, trace)
@@ -246,6 +291,8 @@ def load_model_arm(folder: Path, rows: Rows) -> tuple[dict, Rows, list[str]] | N
     ]
     try:
         raws = read_completions(completions, subset)
+    except (StrictJSONError, EvidenceShapeError):
+        raise
     except ValueError:
         return None
     return manifest, subset, raws
@@ -265,7 +312,25 @@ def _hypothesis(left: list[float], right: list[float], clusters: list[str], want
 
 
 def build(seed: int = STRESS_EVAL_SEED, evidence: Path = EVIDENCE) -> dict[str, Any]:
-    card = _build(seed, evidence)
+    """Build under strict public evidence-admission semantics.
+
+    This is intentionally not the frozen-card compatibility lane: substituted or
+    malformed evidence can never reach historical last-key-wins arithmetic here.
+    """
+    card = _build_with_arithmetic(seed, evidence, _losses, arm_block)
+    card["published"] = published(card)
+    return card
+
+
+def _build_for_frozen_bytes() -> dict[str, Any]:
+    """Regenerate the committed card from immutable pinned bytes; no inputs exist."""
+    verify_frozen_bytes(ROOT, _FROZEN_PROTOCOL11_SHA256, "frozen protocol-1.1 evidence")
+    card = _build_with_arithmetic(
+        STRESS_EVAL_SEED,
+        ROOT / "evidence" / "stress",
+        _losses_for_frozen_bytes,
+        _arm_block_for_frozen_bytes,
+    )
     card["published"] = published(card)
     return card
 
@@ -305,7 +370,20 @@ def published(card: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _build(seed: int, evidence: Path) -> dict[str, Any]:
+def _build_with_arithmetic(
+    seed: int, evidence: Path, model_losses: Any, model_arm_block: Any
+) -> dict[str, Any]:
+    legacy = (model_losses, model_arm_block) == (
+        _losses_for_frozen_bytes,
+        _arm_block_for_frozen_bytes,
+    )
+    if model_losses is _losses_for_frozen_bytes or model_arm_block is _arm_block_for_frozen_bytes:
+        frozen_evidence = ROOT / "evidence" / "stress"
+        if not legacy or seed != STRESS_EVAL_SEED or evidence != frozen_evidence:
+            raise ValueError(
+                "legacy frozen-byte arithmetic is bound only to pinned frozen evidence"
+            )
+        verify_frozen_bytes(ROOT, _FROZEN_PROTOCOL11_SHA256, "frozen protocol-1.1 evidence")
     rows = generate_stress(seed)
     clusters = [recipe_of(task) for task, _ in rows]
     arms = cheap_arms()
@@ -364,26 +442,30 @@ def _build(seed: int, evidence: Path) -> dict[str, Any]:
     sub_cheap = {name: predictions(subset, arm) for name, arm in arms.items()}
     card["model_arm"] = {
         "arm": MODEL_ARM,
-        "block": arm_block(subset, model_preds),
+        "block": model_arm_block(subset, model_preds),
         "cheap_arms_on_the_same_tasks": {
-            name: {p: _exact_mean(_losses(subset, pred, p)) for p in PROFILES}
+            name: {p: _exact_mean(model_losses(subset, pred, p)) for p in PROFILES}
             for name, pred in sorted(sub_cheap.items())
         },
         "manifest": manifest,
         "n": len(subset),
         "parse_misses": sum(1 for _, missed in parsed if missed),
         "parsed_nonempty": sum(1 for pred, _ in parsed if pred),
-        "shuffled_control": {p: _exact_mean(_losses(subset, control_preds, p)) for p in PROFILES},
+        "shuffled_control": {
+            p: _exact_mean(model_losses(subset, control_preds, p)) for p in PROFILES
+        },
     }
     for profile in PROFILES:
-        model = _losses(subset, model_preds, profile)
-        means = {name: sum(_losses(subset, pred, profile)) for name, pred in sub_cheap.items()}
+        model = model_losses(subset, model_preds, profile)
+        means = {name: sum(model_losses(subset, pred, profile)) for name, pred in sub_cheap.items()}
         best = min(sorted(means), key=lambda name: means[name])
-        h6 = _hypothesis(model, _losses(subset, sub_cheap[best], profile), sub_clusters, "below")
+        h6 = _hypothesis(
+            model, model_losses(subset, sub_cheap[best], profile), sub_clusters, "below"
+        )
         h6["comparator"] = best
         card["hypotheses"][f"h6_{profile}"] = h6
         card["hypotheses"][f"h7_{profile}"] = _hypothesis(
-            model, _losses(subset, control_preds, profile), sub_clusters, "below"
+            model, model_losses(subset, control_preds, profile), sub_clusters, "below"
         )
     card["unmet"] = []
     second = load_model_arm(evidence / f"seed-{seed}" / SECONDARY_ARM, rows)
@@ -393,7 +475,7 @@ def _build(seed: int, evidence: Path) -> dict[str, Any]:
         parsed2 = [parse_completion(raw) for raw in raws2]
         card["secondary_model_arm"] = {
             "arm": SECONDARY_ARM,
-            "block": arm_block(subset2, [pred for pred, _ in parsed2]),
+            "block": model_arm_block(subset2, [pred for pred, _ in parsed2]),
             "manifest": manifest2,
             "n": len(subset2),
             "note": "descriptive; no hypothesis reads this arm",
@@ -438,10 +520,10 @@ def main(argv: list[str] | None = None) -> None:
     dump.add_argument("--seed", type=int, default=STRESS_EVAL_SEED)
     args = parser.parse_args(argv)
     if args.command == "card":
-        CARD.write_text(render(build()))
+        CARD.write_text(render(_build_for_frozen_bytes()))
         print(f"wrote {CARD.name}")
     elif args.command == "check":
-        if not CARD.is_file() or CARD.read_text() != render(build()):
+        if not CARD.is_file() or CARD.read_text() != render(_build_for_frozen_bytes()):
             print("STRESS_CARD.json does not regenerate from the tree", file=sys.stderr)
             raise SystemExit(1)
         print("STRESS_CARD.json regenerates")

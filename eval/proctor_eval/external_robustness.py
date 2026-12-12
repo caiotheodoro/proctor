@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import math
 import statistics
 import sys
@@ -19,6 +18,7 @@ from proctor_schema import Violation
 from proctor_eval import external13 as x13
 from proctor_eval import external14 as x14
 from proctor_eval import external15 as x15
+from proctor_eval.evidence import strict_json_file
 from proctor_eval.external13 import Row
 from proctor_eval.external15_spec import RATIO_KEYS
 from proctor_eval.protocol_common import card_bytes, compare_only, write_bytes
@@ -65,7 +65,7 @@ def rounded(value: float, places: int = 9) -> float:
 
 
 def read_card(name: str) -> dict[str, Any]:
-    return json.loads((ROOT / name).read_text())
+    return strict_json_file(ROOT / name, name)
 
 
 def gold_of_label(label: str) -> list[Violation]:

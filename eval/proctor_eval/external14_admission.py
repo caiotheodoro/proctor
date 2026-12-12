@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +10,12 @@ from proctor_judge.judge import parse_completion
 from proctor_schema import Violation
 
 from proctor_eval import external13 as x
+from proctor_eval.evidence import (
+    EvidenceShapeError,
+    strict_completion_rows,
+    strict_json_file,
+    strict_jsonl_file,
+)
 from proctor_eval.external13 import (
     ALPHA,
     PROFILES,
@@ -45,6 +50,7 @@ from proctor_eval.provenance import (
     reconciliation_is_explicit,
 )
 from proctor_eval.score import task_loss
+from proctor_eval.strict_json import StrictJSONError
 
 
 def _load_bound_arm(
@@ -56,9 +62,11 @@ def _load_bound_arm(
     if not manifest_path.is_file() or not completions.is_file():
         return None
     try:
-        manifest = json.loads(manifest_path.read_text())
+        manifest = strict_json_file(manifest_path, str(manifest_path))
         raw = completions.read_bytes()
-        lines = [json.loads(line) for line in raw.decode().splitlines()]
+        lines = strict_completion_rows(completions, str(completions))
+    except (StrictJSONError, EvidenceShapeError):
+        raise
     except (ValueError, UnicodeDecodeError):
         return None
     prompt_id = MODEL_ARMS[name]
@@ -98,10 +106,7 @@ def _load_bound_arm(
     )
     if not all(checks):
         return None
-    raws = [line.get("completion") for line in lines]
-    if not all(isinstance(raw, str) for raw in raws):
-        return None
-    return manifest, raws
+    return manifest, [line["completion"] for line in lines]
 
 
 def load_arm(folder: Path, name: str, rows: list[Row]) -> tuple[dict, list[str]] | None:
@@ -219,7 +224,7 @@ def checkpoint_block(folder: Path, rows: list[Row], arm: str) -> dict[str, Any] 
         return None
     try:
         raw = completions.read_bytes()
-        lines = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
+        lines = strict_completion_rows(completions, str(completions))
     except (ValueError, UnicodeDecodeError):
         return {"status": "invalid checkpoint: malformed JSONL; not a result and not scored"}
     ids = [line.get("task_id") for line in lines]
@@ -227,9 +232,7 @@ def checkpoint_block(folder: Path, rows: list[Row], arm: str) -> dict[str, Any] 
     sessions_path = folder / "sessions.jsonl"
     sessions = []
     if sessions_path.is_file():
-        sessions = [
-            json.loads(line) for line in sessions_path.read_text().splitlines() if line.strip()
-        ]
+        sessions = strict_jsonl_file(sessions_path, "sessions.jsonl")
     reconciliation = reconcile_sessions(ids, sessions, arm)
     exact = ids == want[: len(ids)]
     return {

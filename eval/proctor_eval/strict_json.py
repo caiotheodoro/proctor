@@ -6,18 +6,22 @@ import json
 from typing import Any
 
 
+class StrictJSONError(ValueError):
+    """Evidence bytes violate the canonical strict JSON admission rules."""
+
+
 def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     """Object hook that makes duplicate keys evidence corruption, not parser order."""
     out: dict[str, Any] = {}
     for key, value in pairs:
         if key in out:
-            raise ValueError(f"duplicate JSON object key {key!r}")
+            raise StrictJSONError(f"duplicate JSON object key {key!r}")
         out[key] = value
     return out
 
 
 def _reject_nonstandard_json_constant(value: str) -> Any:
-    raise ValueError(f"nonstandard JSON constant {value!r}")
+    raise StrictJSONError(f"nonstandard JSON constant {value!r}")
 
 
 def strict_json_loads(text: str) -> Any:
@@ -143,10 +147,10 @@ def strict_json_int_equal(value: Any, expected: int) -> bool:
 def strict_json_lines(text: str, label: str) -> list[Any]:
     rows = []
     for line_number, line in enumerate(text.splitlines(), 1):
-        if not line.strip():
-            continue
         try:
             rows.append(strict_json_loads(line))
+        except StrictJSONError as exc:
+            raise StrictJSONError(f"{label} line {line_number}: {exc}") from exc
         except ValueError as exc:
             raise ValueError(f"{label} line {line_number}: {exc}") from exc
     return rows

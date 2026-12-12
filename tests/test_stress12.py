@@ -315,7 +315,7 @@ needs_card = pytest.mark.skipif(
 
 @needs_card
 def test_the_committed_card_regenerates() -> None:
-    assert stress12.CARD.read_text() == stress12.render(stress12.build())
+    assert stress12.CARD.read_text() == stress12.render(stress12._build_for_frozen_bytes())
 
 
 @needs_card

@@ -15,6 +15,8 @@ from typing import Any
 
 from proctor_schema import MODEL_SEEDS
 
+from proctor_eval.evidence import strict_json_file
+
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "REPRODUCIBILITY_LEDGER.json"
 EVIDENCE_BASE_COMMIT = "82476a602f0b1e72b07de64357a18295a70eef80"
@@ -131,7 +133,7 @@ def check(root: Path = ROOT) -> list[str]:
         return [f"{OUT.name} is absent"]
     if out.read_bytes() != canonical(payload(root)):
         return [f"{OUT.name} does not regenerate byte for byte"]
-    got = json.loads(out.read_text())
+    got = strict_json_file(out, str(out))
     failures = []
     if got["historical_model_evidence"]["clone_regenerable"] is not False:
         failures.append("historical model evidence must remain clone_regenerable false")

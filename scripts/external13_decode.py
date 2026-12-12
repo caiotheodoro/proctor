@@ -45,6 +45,7 @@ from proctor_eval.external13 import (
     task_list_sha256,
 )
 from proctor_eval.score import ROOT
+from proctor_eval.strict_json import strict_json_lines
 from proctor_judge.completions import sha256_of, write_row
 from proctor_judge.prompt13 import PROMPT_VERSION, RESPONSE_SCHEMA_13, SYSTEM_13, messages_13
 
@@ -125,7 +126,10 @@ def main() -> None:
     sessions = folder / "sessions.jsonl"
     done: list[str] = []
     if completions.is_file():
-        done = [json.loads(line)["task_id"] for line in completions.read_text().splitlines()]
+        done = [
+            row["task_id"]
+            for row in strict_json_lines(completions.read_text(), "completions.jsonl")
+        ]
     if done != want[: len(done)]:
         raise SystemExit(f"{completions} is not a prefix of the task list; refusing to resume")
     todo = sample[len(done) :]
@@ -181,10 +185,12 @@ def main() -> None:
                     )
                     + "\n"
                 )
-    have = [json.loads(line)["task_id"] for line in completions.read_text().splitlines()]
+    have = [
+        row["task_id"] for row in strict_json_lines(completions.read_text(), "completions.jsonl")
+    ]
     if have != want:
         raise SystemExit(f"{len(have)} of {len(want)} completions on disk; rerun to resume")
-    logs = [json.loads(line) for line in sessions.read_text().splitlines()]
+    logs = [row for row in strict_json_lines(sessions.read_text(), "sessions.jsonl")]
     manifest = {
         "arm": args.arm,
         "completions_sha256": sha256_of(completions),

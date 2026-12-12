@@ -207,7 +207,7 @@ def test_score_predictions_is_the_outside_entry_point(tmp_path, dev_rows) -> Non
 def test_the_committed_card_regenerates() -> None:
     if not stress.CARD.is_file():
         pytest.skip("STRESS_CARD.json is written after the 1.1 freeze commit")
-    assert stress.CARD.read_text() == stress.render(stress.build())
+    assert stress.CARD.read_text() == stress.render(stress._build_for_frozen_bytes())
 
 
 DEV_SHA256 = "b3e8d719cfd07bd604989669ad94ce63fe37ee7bf8aacaccabef8c60677502f2"

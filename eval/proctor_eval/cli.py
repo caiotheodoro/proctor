@@ -18,6 +18,7 @@ from proctor_judge.completions import MODEL_REVISION, mean, rescore
 from proctor_schema import JUDGE_MODEL, MODEL_SEEDS
 from proctor_schema_check import schema_only
 
+from proctor_eval.evidence import strict_json_file
 from proctor_eval.posthoc import model_arms_vs_flag_nothing, score_post_hoc
 from proctor_eval.score import (
     VERDICT_MEANING,
@@ -120,7 +121,10 @@ def trained_runs(artifacts: Path) -> list[dict] | None:
         path = folder / "manifest.json"
         if not path.exists():
             return None
-        item = json.loads(path.read_text())
+        try:
+            item = strict_json_file(path, str(path))
+        except ValueError:
+            return None
         if item.get("backend") != "qlora-grpo" or item.get("data_seed_excluded") != 999:
             return None
         if not _is_seed(item.get("model_seed"), seed):
@@ -151,7 +155,10 @@ def judge_payload(artifacts: Path) -> dict | None:
     path = artifacts / "judge" / "test.json"
     if not path.exists():
         return None
-    payload = json.loads(path.read_text())
+    try:
+        payload = strict_json_file(path, str(path))
+    except ValueError:
+        return None
     if payload.get("model") != JUDGE_MODEL or payload.get("override"):
         return None
     if payload.get("split") != "test":
@@ -258,7 +265,7 @@ ABSENT = "<absent>"
 
 def committed_card(path: Path | None = None) -> dict | None:
     path = path or CARD
-    return json.loads(path.read_text()) if path.exists() else None
+    return strict_json_file(path, str(path)) if path.exists() else None
 
 
 def blocks_a_rewrite_would_drop(scored: dict | None, card: dict | None) -> list[str]:
@@ -309,7 +316,12 @@ def _with_model_arms(results: dict | None) -> dict | None:
 def emit_card(results: dict | None = None) -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     if results is None and (ARTIFACTS / "baselines.json").exists():
-        results = json.loads((ARTIFACTS / "baselines.json").read_text())
+        try:
+            results = strict_json_file(ARTIFACTS / "baselines.json", "baselines.json")
+        except ValueError as exc:
+            raise SystemExit(
+                f"card: baselines artifact is not strict canonical JSON: {exc}"
+            ) from exc
     scored = _with_model_arms(results)
     card = committed_card()
     if card is not None and results is not None:

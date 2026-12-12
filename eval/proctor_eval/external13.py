@@ -32,6 +32,13 @@ from proctor_judge.judge import parse_completion
 from proctor_judge.prompt13 import PROMPT_VERSION, RESPONSE_SCHEMA_13, SYSTEM_13
 from proctor_schema import Violation
 
+from proctor_eval.evidence import (
+    EvidenceShapeError,
+    strict_completion_rows,
+    strict_json_file,
+    strict_jsonl_file,
+    strict_violation_rows,
+)
 from proctor_eval.protocol_common import (
     card_bytes,
     compare_only,
@@ -44,6 +51,7 @@ from proctor_eval.robust import exact_sign_p, second_readings
 from proctor_eval.score import ROOT, task_loss
 from proctor_eval.stress import ALPHA, PROFILES, RESAMPLES, _exact_mean, cluster_interval
 from proctor_eval.stress12 import recipe_means, sign_flip
+from proctor_eval.strict_json import StrictJSONError
 
 PROTOCOL = "1.3.0"
 EVIDENCE = ROOT / "evidence" / "external13"
@@ -91,10 +99,9 @@ def gold_of(trace: dict[str, Any]) -> list[Violation]:
 def load_frame(split: str, evidence: Path = EVIDENCE) -> list[Row]:
     folder = evidence / split
     items = {
-        row["item_id"]: row
-        for row in map(json.loads, (folder / "items.jsonl").read_text().splitlines())
+        row["item_id"]: row for row in strict_jsonl_file(folder / "items.jsonl", "items.jsonl")
     }
-    traces = [json.loads(line) for line in (folder / "traces.jsonl").read_text().splitlines()]
+    traces = strict_jsonl_file(folder / "traces.jsonl", "traces.jsonl")
     return [(items[trace["item_id"]], trace) for trace in traces]
 
 
@@ -338,7 +345,7 @@ def label_counts(rows: list[Row]) -> dict[str, int]:
 def frame_block(split: str, rows: list[Row], evidence: Path) -> dict[str, Any]:
     folder = evidence / split
     return {
-        "dropped": json.loads((folder / "dropped.json").read_text()),
+        "dropped": strict_json_file(folder / "dropped.json", "dropped.json"),
         "generators_with_rows": sorted({trace["generator"] for _, trace in rows}),
         "items": len({trace["item_id"] for _, trace in rows}),
         "items_sha256": sha256_of(folder / "items.jsonl"),
@@ -359,8 +366,13 @@ def load_arm(folder: Path, name: str, sample: list[Row]) -> tuple[dict, list[str
     completions = folder / "completions.jsonl"
     if not manifest_path.is_file() or not completions.is_file():
         return None
-    manifest = json.loads(manifest_path.read_text())
-    lines = [json.loads(line) for line in completions.read_text().splitlines()]
+    try:
+        manifest = strict_json_file(manifest_path, str(manifest_path))
+        lines = strict_completion_rows(completions, str(completions))
+    except (StrictJSONError, EvidenceShapeError):
+        raise
+    except ValueError:
+        return None
     schema_sha = hashlib.sha256(json.dumps(RESPONSE_SCHEMA_13, sort_keys=True).encode()).hexdigest()
     checks = (
         manifest.get("arm") == name,
@@ -606,7 +618,7 @@ def score_predictions(path: Path, evidence: Path = EVIDENCE) -> dict[str, Any]:
     """Score an outside arm: a JSONL of `{"task_id", "violations"}` on any subset of the
     evaluation frame. Prints the arm beside every cheap arm on the same rows."""
     eval_rows = {trace["trace_id"]: (item, trace) for item, trace in load_frame("eval", evidence)}
-    given = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    given = strict_violation_rows(path, str(path))
     ids = [row["task_id"] for row in given]
     if len(set(ids)) != len(ids):
         raise SystemExit("duplicate task_id")

@@ -80,9 +80,9 @@ def _output(raw: Path, workspace: Path, force: bool) -> Path:
 
 
 def _predictions(raw: Path) -> Path:
-    path = raw.expanduser().resolve()
-    if not path.is_file():
-        raise SystemExit(f"proctor: predictions file does not exist: {path}")
+    path = raw.expanduser()
+    if path.is_symlink() or not path.is_file():
+        raise SystemExit(f"proctor: predictions path is not a regular file: {path}")
     return path
 
 

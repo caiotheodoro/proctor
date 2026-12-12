@@ -23,6 +23,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from proctor_eval.evidence import strict_jsonl_file
 from proctor_eval.external13 import EVAL_ITEMS, EVAL_SAMPLE_SEED, Row, load_frame, matched_sample
 from proctor_eval.protocol_common import rank
 
@@ -72,7 +73,7 @@ def write_cases(evidence: Path, rows: list[Row]) -> Path:
 
 
 def load_cases(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return strict_jsonl_file(path, str(path))
 
 
 def load_labels(
@@ -88,7 +89,7 @@ def load_labels(
     protocol 1.4 human input has its own `human_labels.jsonl` destination.
     """
     try:
-        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+        rows = strict_jsonl_file(path, str(path))
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise SystemExit(f"audit labels are not readable JSONL: {exc}") from exc
     if any(not isinstance(row, dict) for row in rows):
@@ -131,7 +132,7 @@ def require_reader_kind(path: Path, kind: str = "human") -> str:
     registered one-reader audit.
     """
     try:
-        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+        rows = strict_jsonl_file(path, str(path))
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise SystemExit(f"{path.name} is not readable JSONL: {exc}") from exc
     if any(not isinstance(row, dict) for row in rows):

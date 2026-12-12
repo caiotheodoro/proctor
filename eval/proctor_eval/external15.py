@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import sys
 from fractions import Fraction
 from pathlib import Path
@@ -574,7 +573,7 @@ def build(evidence: Path = EVIDENCE) -> dict[str, Any]:
                 "task_list_sha256": task_list_sha256(rows),
                 "tasks": len(rows),
             },
-            "sources": json.loads((evidence / "SOURCES.json").read_text())["sources"],
+            "sources": strict_json_loads((evidence / "SOURCES.json").read_text())["sources"],
             "unit_integrity": {
                 "affected_item_ids": unit_audit["affected_item_ids"],
                 "corrected_cluster_count": unit_audit["corrected"]["cluster_count"],

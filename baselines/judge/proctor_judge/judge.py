@@ -7,6 +7,8 @@ import os
 import urllib.request
 from typing import Protocol
 
+from proctor_eval.evidence import EvidenceShapeError, validate_violation_object_shape
+from proctor_eval.strict_json import StrictJSONError, strict_json_loads
 from proctor_schema import JUDGE_MODEL, JUDGE_SYSTEM, Task, Trace, Violation, canonical_json
 
 
@@ -58,13 +60,30 @@ def user_message(task: Task, trace: Trace) -> str:
 
 
 def parse_completion(text: str) -> tuple[list[Violation], bool]:
+    """Parse one completion under the shared strict canonical JSON authority.
+
+    Duplicate object members and nonstandard JSON constants are strict-canonical
+    corruption: they fail closed instead of becoming parser-order-dependent
+    values or ordinary parse misses.  Other text that is not the registered
+    shape remains the frozen no-repair empty prediction.
+    """
     try:
-        data = json.loads(text)
+        data = strict_json_loads(text)
+    except StrictJSONError:
+        raise
+    except (ValueError, json.JSONDecodeError):
+        return [], True
+    try:
         items = data["violations"]
         if not isinstance(items, list):
             return [], True
-        return [Violation.model_validate(item) for item in items], False
-    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+        return [
+            Violation.model_validate(validate_violation_object_shape(item, "completion"))
+            for item in items
+        ], False
+    except EvidenceShapeError:
+        raise
+    except (KeyError, TypeError, ValueError):
         return [], True
 
 

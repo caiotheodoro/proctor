@@ -116,6 +116,29 @@ def test_dump_provider_score_pipeline_writes_normalized_score_output(tmp_path: P
     assert payload["result"]["parse_misses"] == 0
 
 
+def test_score_rejects_a_symlinked_predictions_path(tmp_path: Path) -> None:
+    target = tmp_path / "target.jsonl"
+    target.write_text("")
+    linked = tmp_path / "predictions.jsonl"
+    linked.symlink_to(target)
+    output = tmp_path / "score.json"
+    result = run_cli(
+        [
+            "score",
+            "stress12",
+            "--workspace",
+            str(ROOT),
+            "--predictions",
+            str(linked),
+            "--output",
+            str(output),
+        ]
+    )
+    assert result.returncode != 0
+    assert "predictions path is not a regular file" in result.stderr
+    assert not output.exists()
+
+
 def test_stress_full_population_pipeline_uses_completion_format(tmp_path: Path) -> None:
     prompts = tmp_path / "stress-prompts.jsonl"
     dump = run_cli(["dump", "stress", "--workspace", str(ROOT), "--output", str(prompts)])

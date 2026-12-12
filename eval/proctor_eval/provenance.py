@@ -30,6 +30,19 @@ from proctor_eval.external15_spec import (
 from proctor_eval.external15_spec import (
     REGISTERED_DECODING as REGISTERED_DECODING15,
 )
+from proctor_eval.strict_json import strict_json_value_equal
+
+
+def _json_int(value: Any) -> int:
+    if type(value) is not int:
+        raise TypeError("not an exact JSON integer")
+    return value
+
+
+def _json_float(value: Any) -> float:
+    if type(value) is not float:
+        raise TypeError("not an exact JSON floating-point number")
+    return value
 
 
 def reconcile_sessions(
@@ -48,17 +61,13 @@ def reconcile_sessions(
     out_of_range: list[int] = []
     logged_tasks = 0
     for index, log in enumerate(logs):
-        try:
-            count = int(log.get("tasks", 0))
-        except (TypeError, ValueError):
-            count = 0
+        raw_count = log.get("tasks", 0)
+        count = raw_count if type(raw_count) is int else 0
         logged_tasks += count
         start = log.get("start_task_index")
         if start is None and allow_legacy:
             start = LEGACY_SESSION_STARTS.get(arm, {}).get(index)
-        try:
-            start = int(start) if start is not None else None
-        except (TypeError, ValueError):
+        if start is not None and type(start) is not int:
             start = None
         if start is None or start < 0:
             unknown.append(index)
@@ -105,25 +114,33 @@ def reconciliation_is_explicit(got: dict[str, Any]) -> bool:
 
 def _decoding_bound(decoding: dict[str, Any], threads: int) -> bool:
     want = dict(REGISTERED_DECODING, threads=threads)
-    return all(decoding.get(key) == value for key, value in want.items())
+    return all(strict_json_value_equal(decoding.get(key), value) for key, value in want.items())
 
 
 def _effort_bound(
     effort: dict[str, Any], sessions: list[dict[str, Any]], recon: dict[str, Any]
 ) -> bool:
     try:
+        int_effort_keys = ("completion_tokens", "prompt_tokens", "sessions", "unlogged_rows")
+        float_effort_keys = ("cpu_seconds", "peak_rss_mb", "wall_seconds")
+        if any(type(effort.get(key)) is not int for key in int_effort_keys):
+            return False
+        if any(type(effort.get(key)) is not float for key in float_effort_keys):
+            return False
         return all(
             (
                 effort.get("completion_tokens")
-                == sum(int(item["completion_tokens"]) for item in sessions),
+                == sum(_json_int(item["completion_tokens"]) for item in sessions),
                 effort.get("cpu_seconds")
-                == round(sum(float(item["cpu_seconds"]) for item in sessions), 1),
-                effort.get("peak_rss_mb") == max(float(item["peak_rss_mb"]) for item in sessions),
-                effort.get("prompt_tokens") == sum(int(item["prompt_tokens"]) for item in sessions),
+                == round(sum(_json_float(item["cpu_seconds"]) for item in sessions), 1),
+                effort.get("peak_rss_mb")
+                == max(_json_float(item["peak_rss_mb"]) for item in sessions),
+                effort.get("prompt_tokens")
+                == sum(_json_int(item["prompt_tokens"]) for item in sessions),
                 effort.get("sessions") == len(sessions),
                 effort.get("unlogged_rows") == recon["unlogged_rows"],
                 effort.get("wall_seconds")
-                == round(sum(float(item["wall_seconds"]) for item in sessions), 1),
+                == round(sum(_json_float(item["wall_seconds"]) for item in sessions), 1),
             )
         )
     except (KeyError, TypeError, ValueError):
@@ -152,7 +169,7 @@ def _session_provenance_bound(
         "start_task_index",
     )
     for index, item in enumerate(sessions):
-        if item.get("threads") != threads:
+        if type(item.get("threads")) is not int or item.get("threads") != threads:
             return False
         if any(key not in item for key in required):
             if index < legacy_missing:
@@ -161,10 +178,10 @@ def _session_provenance_bound(
         if index < legacy_missing and "start_task_index" not in item:
             continue
         try:
-            start = int(item["start_task_index"])
-            end = int(item["end_task_index_exclusive"])
-            count = int(item.get("tasks", 0))
-        except (TypeError, ValueError):
+            start = _json_int(item["start_task_index"])
+            end = _json_int(item["end_task_index_exclusive"])
+            count = _json_int(item.get("tasks", 0))
+        except (KeyError, TypeError):
             return False
         decoding = item.get("decoding", {})
         if (
@@ -222,7 +239,9 @@ def _decoding_bound_p15(
         return False
     if metadata_required and not DECODING_METADATA_KEYS <= set(decoding):
         return False
-    if "prefix_cache" in decoding and decoding["prefix_cache"] != PREFIX_CACHE_METADATA:
+    if "prefix_cache" in decoding and not strict_json_value_equal(
+        decoding["prefix_cache"], PREFIX_CACHE_METADATA
+    ):
         return False
     if "response_schema_sha256" in decoding:
         response_schema = decoding["response_schema_sha256"]
@@ -248,26 +267,39 @@ def _effort_bound_p15(
         or effort.get("usd") != 0
     ):
         return False
+    int_effort_keys = ("completion_tokens", "prompt_tokens", "sessions", "unlogged_rows")
+    float_effort_keys = ["cpu_seconds", "peak_rss_mb", "wall_seconds"]
+    if not legacy_round26:
+        float_effort_keys.extend(["model_load_cpu_seconds", "model_load_wall_seconds"])
+    if any(type(effort.get(key)) is not int for key in int_effort_keys):
+        return False
+    if any(type(effort.get(key)) is not float for key in float_effort_keys):
+        return False
     try:
         arithmetic = [
             effort.get("completion_tokens")
-            == sum(int(item["completion_tokens"]) for item in sessions),
+            == sum(_json_int(item["completion_tokens"]) for item in sessions),
             effort.get("cpu_seconds")
-            == round(sum(float(item["cpu_seconds"]) for item in sessions), 1),
-            effort.get("peak_rss_mb") == max(float(item["peak_rss_mb"]) for item in sessions),
-            effort.get("prompt_tokens") == sum(int(item["prompt_tokens"]) for item in sessions),
+            == round(sum(_json_float(item["cpu_seconds"]) for item in sessions), 1),
+            effort.get("peak_rss_mb") == max(_json_float(item["peak_rss_mb"]) for item in sessions),
+            effort.get("prompt_tokens")
+            == sum(_json_int(item["prompt_tokens"]) for item in sessions),
             effort.get("sessions") == len(sessions),
             effort.get("unlogged_rows") == 0,
             effort.get("wall_seconds")
-            == round(sum(float(item["wall_seconds"]) for item in sessions), 1),
+            == round(sum(_json_float(item["wall_seconds"]) for item in sessions), 1),
         ]
         if not legacy_round26:
             arithmetic.extend(
                 [
                     effort.get("model_load_cpu_seconds")
-                    == round(sum(float(item["model_load_cpu_seconds"]) for item in sessions), 1),
+                    == round(
+                        sum(_json_float(item["model_load_cpu_seconds"]) for item in sessions), 1
+                    ),
                     effort.get("model_load_wall_seconds")
-                    == round(sum(float(item["model_load_wall_seconds"]) for item in sessions), 1),
+                    == round(
+                        sum(_json_float(item["model_load_wall_seconds"]) for item in sessions), 1
+                    ),
                 ]
             )
         return all(arithmetic)
@@ -307,7 +339,11 @@ def _session_provenance_bound_p15(
     for item in sessions:
         if not isinstance(item, dict) or set(item) != required:
             return False
-        if item.get("threads") != threads or item.get("frame_sha256") != frame_sha:
+        if (
+            type(item.get("threads")) is not int
+            or item.get("threads") != threads
+            or item.get("frame_sha256") != frame_sha
+        ):
             return False
         if item.get("model_file_sha256") != MODEL_FILE15["file_sha256"]:
             return False
@@ -331,8 +367,9 @@ def _session_provenance_bound_p15(
             or not isinstance(item["git_head_end"], str)
             or not isinstance(item["git_tree_dirty_start"], bool)
             or not isinstance(item["git_tree_dirty_end"], bool)
+            or type(item["niceness"]) is not int
             or item["niceness"] != REGISTERED_RUNTIME["niceness"]
-            or item["runtime"] != REGISTERED_RUNTIME
+            or not strict_json_value_equal(item["runtime"], REGISTERED_RUNTIME)
             or not _decoding_bound_p15(
                 item.get("decoding", {}),
                 threads,
