@@ -171,6 +171,15 @@ P20_TRAINING_LIBRARY_KEYS = {
     "trl",
 }
 
+# No pre-freeze row schema for either trainer log history is registered anywhere in the
+# protocol.  Empty logs in the committed fixtures are therefore admissible, while every
+# non-empty row is hard-refused instead of being treated as an opaque evidence object.
+# This deliberately rejects foreign keys, numeric overflow such as 1e999, bool/int/float
+# confusion, and otherwise plausible-looking trainer telemetry until governance freezes an
+# exact row schema with bounded scalar types and ranges.
+P20_GRPO_LOG_ROW_SCHEMA: None = None
+P20_SFT_LOG_ROW_SCHEMA: None = None
+
 
 def _exact_key_set(value: object, keys: set[str]) -> bool:
     return type(value) is dict and set(value) == keys
@@ -226,6 +235,19 @@ def _effort_manifest_exact(effort: object) -> bool:
     )
 
 
+def _unregistered_training_log_exact(value: object, schema: object) -> bool:
+    """Admit only an empty log while its nested row schema is unregistered.
+
+    Returning False for every non-empty row is a refusal at admission, not evidence
+    dropping: the caller keeps the bytes, but they never enter admitted scientific inputs.
+    """
+    if type(value) is not list:
+        return False
+    if schema is not None:
+        return False
+    return not value
+
+
 def _training_manifest_exact(training: object) -> bool:
     if not _exact_key_set(training, P20_TRAINING_MANIFEST_KEYS):
         return False
@@ -238,10 +260,8 @@ def _training_manifest_exact(training: object) -> bool:
         training["chat_template_contract"] == "qwen2.5-instruct-chat-v1"
         and training["mask_prompt"] is True
         and _nonnegative_int(training["decode_new_tokens"])
-        and type(training["grpo_log"]) is list
-        and all(type(row) is dict for row in training["grpo_log"])
-        and type(training["sft_log"]) is list
-        and all(type(row) is dict for row in training["sft_log"])
+        and _unregistered_training_log_exact(training["grpo_log"], P20_GRPO_LOG_ROW_SCHEMA)
+        and _unregistered_training_log_exact(training["sft_log"], P20_SFT_LOG_ROW_SCHEMA)
         and all(
             _nonnegative_int(rewards[name]) for name in ("completions", "dead_groups", "groups")
         )

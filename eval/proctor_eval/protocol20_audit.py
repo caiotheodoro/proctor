@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
 import re
 from collections import Counter
@@ -17,7 +18,7 @@ from typing import Any
 
 from proctor_schema import Task, Trace, Violation
 
-from proctor_eval.protocol20_exact import _exact_int, _exact_str
+from proctor_eval.protocol20_exact import _exact_int, _exact_key_set, _exact_str
 from proctor_eval.protocol_common import rank
 from proctor_eval.strict_json import strict_json_lines
 
@@ -255,6 +256,155 @@ def _cluster_indices(clusters: list[str]) -> tuple[list[str], dict[str, list[int
     for index, cluster in enumerate(clusters):
         grouped.setdefault(cluster, []).append(index)
     return sorted(grouped), grouped
+
+
+def _exact_finite_float(value: object) -> bool:
+    return type(value) is float and math.isfinite(value)
+
+
+def validate_two_reader_analysis(block: object) -> None:
+    """Fail closed unless a block is exactly the complete two-reader analysis shape.
+
+    This is an admission validator for already computed analysis objects.  It checks the
+    complete shape and every internal count/rate/confusion/bootstrap consistency invariant
+    that can be checked without re-reading labels; it does not create or repair evidence.
+    """
+    required = {
+        "agreement",
+        "confusion_left_then_right",
+        "disagreement",
+        "kappa",
+        "readers",
+    }
+    if not _exact_key_set(block, required):
+        raise ValueError("two-reader audit analysis does not carry exactly the registered keys")
+    assert isinstance(block, dict)
+
+    readers = block["readers"]
+    if (
+        type(readers) is not list
+        or len(readers) != 2
+        or not all(
+            _exact_str(reader) and READER_ROLE_SHAPE.fullmatch(reader) is not None
+            for reader in readers
+        )
+        or readers[0] == readers[1]
+        or readers != sorted(readers)
+    ):
+        raise ValueError("two-reader audit analysis readers are not two sorted distinct roles")
+
+    agreement = block["agreement"]
+    if not _exact_key_set(agreement, {"agree", "bootstrap95", "cases", "rate"}):
+        raise ValueError("two-reader audit agreement does not carry exactly the registered keys")
+    assert isinstance(agreement, dict)
+    cases = agreement["cases"]
+    agree = agreement["agree"]
+    if not _exact_int(cases) or cases <= 0:
+        raise ValueError("two-reader audit cases are not a positive exact integer")
+    if not _exact_int(agree) or not 0 <= agree <= cases:
+        raise ValueError("two-reader audit agreement count is inconsistent with its cases")
+    if not _exact_finite_float(agreement["rate"]) or agreement["rate"] != agree / cases:
+        raise ValueError("two-reader audit agreement rate is inconsistent with its counts")
+
+    agreement_bootstrap = agreement["bootstrap95"]
+    if not _exact_key_set(agreement_bootstrap, {"hi", "lo", "resamples", "seed"}):
+        raise ValueError(
+            "two-reader agreement bootstrap does not carry exactly the registered keys"
+        )
+    assert isinstance(agreement_bootstrap, dict)
+    resamples = agreement_bootstrap["resamples"]
+    seed = agreement_bootstrap["seed"]
+    if not _exact_int(resamples) or resamples <= 0 or not _exact_int(seed):
+        raise ValueError("two-reader audit bootstrap resamples/seed are not exact integers")
+    for name in ("lo", "hi"):
+        value = agreement_bootstrap[name]
+        if not _exact_finite_float(value) or not 0.0 <= value <= 1.0:
+            raise ValueError("two-reader agreement bootstrap bounds are not exact finite rates")
+    if agreement_bootstrap["lo"] > agreement_bootstrap["hi"]:
+        raise ValueError("two-reader agreement bootstrap interval is reversed")
+
+    disagreement = block["disagreement"]
+    if not _exact_key_set(disagreement, {"case_ids", "cases", "rate"}):
+        raise ValueError("two-reader audit disagreement does not carry exactly the registered keys")
+    assert isinstance(disagreement, dict)
+    disagreement_cases = disagreement["cases"]
+    if not _exact_int(disagreement_cases) or disagreement_cases != cases - agree:
+        raise ValueError("two-reader audit disagreement count is inconsistent with agreement")
+    if (
+        not _exact_finite_float(disagreement["rate"])
+        or disagreement["rate"] != disagreement_cases / cases
+    ):
+        raise ValueError("two-reader audit disagreement rate is inconsistent with its counts")
+    case_ids = disagreement["case_ids"]
+    if (
+        type(case_ids) is not list
+        or len(case_ids) != disagreement_cases
+        or len(set(case_ids)) != len(case_ids)
+        or case_ids != sorted(case_ids)
+        or not all(_exact_str(case_id) and case_id for case_id in case_ids)
+    ):
+        raise ValueError("two-reader disagreement ids do not exactly match its count")
+
+    confusion = block["confusion_left_then_right"]
+    if type(confusion) is not dict or not confusion:
+        raise ValueError("two-reader confusion matrix is a nonempty object")
+    if not all(_exact_str(left) and left in P20_AUDIT_LABELS for left in confusion):
+        raise ValueError("two-reader confusion rows carry an unregistered label")
+    total = 0
+    diagonal = 0
+    for left, row in confusion.items():
+        if type(row) is not dict or not row:
+            raise ValueError("two-reader confusion rows are nonempty objects")
+        if not all(_exact_str(right) and right in P20_AUDIT_LABELS for right in row):
+            raise ValueError("two-reader confusion columns carry an unregistered label")
+        if not all(_exact_int(count) and count > 0 for count in row.values()):
+            raise ValueError("two-reader confusion counts are not positive exact integers")
+        assert isinstance(row, dict)
+        total += sum(row.values())
+        diagonal += row.get(left, 0)
+    if total != cases or diagonal != agree or total - diagonal != disagreement_cases:
+        raise ValueError("two-reader confusion counts are inconsistent with agreement counts")
+
+    kappa = block["kappa"]
+    if not _exact_key_set(kappa, {"bootstrap95", "value"}):
+        raise ValueError("two-reader audit kappa does not carry exactly the registered keys")
+    assert isinstance(kappa, dict)
+    kappa_value = kappa["value"]
+    if kappa_value is not None and not _exact_finite_float(kappa_value):
+        raise ValueError("two-reader audit kappa is neither null nor an exact finite float")
+    kappa_bootstrap = kappa["bootstrap95"]
+    if not _exact_key_set(
+        kappa_bootstrap, {"degenerate_resamples", "hi", "lo", "resamples", "seed"}
+    ):
+        raise ValueError("two-reader kappa bootstrap does not carry exactly the registered keys")
+    assert isinstance(kappa_bootstrap, dict)
+    degenerate = kappa_bootstrap["degenerate_resamples"]
+    if (
+        not _exact_int(degenerate)
+        or not 0 <= degenerate <= resamples
+        or kappa_bootstrap["resamples"] != resamples
+        or kappa_bootstrap["seed"] != seed
+    ):
+        raise ValueError("two-reader kappa bootstrap metadata is inconsistent")
+    kappa_lo = kappa_bootstrap["lo"]
+    kappa_hi = kappa_bootstrap["hi"]
+    if kappa_lo is None or kappa_hi is None:
+        if kappa_lo is not None or kappa_hi is not None or degenerate != resamples:
+            raise ValueError("null kappa bootstrap bounds require every replicate to be degenerate")
+    else:
+        if (
+            not _exact_finite_float(kappa_lo)
+            or not _exact_finite_float(kappa_hi)
+            or kappa_lo > kappa_hi
+            or degenerate == resamples
+        ):
+            raise ValueError("two-reader kappa bootstrap bounds are inconsistent or reversed")
+    if kappa_value is None and (
+        degenerate != resamples or kappa_lo is not None or kappa_hi is not None
+    ):
+        raise ValueError(
+            "a degenerate point kappa is inconsistent with nondegenerate bootstrap bounds"
+        )
 
 
 def two_reader_analysis(

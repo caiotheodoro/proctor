@@ -19,11 +19,13 @@ from proctor_schema_check import schema_only
 
 import proctor_eval.protocol20_power as _p20_power
 from proctor_eval.posthoc import fit_train_lookup, flag_nothing, train_lookup_arm
+from proctor_eval.protocol20_audit import validate_two_reader_analysis
 from proctor_eval.protocol20_exact import (
     _exact_int,
     _exact_key_set,
     _exact_str,
     _finite_number,
+    _hex_digest,
     _number_vector,
     _string_vector,
     admit_seed_manifest,
@@ -71,6 +73,9 @@ F_NAMES = (
 )
 P20_ALPHA = 0.05
 P20_RESAMPLES = 10_000
+# Governance has registered no trained-seed aggregation rule before freeze.  The empty
+# registry is intentional: final-card assembly must fail closed rather than choosing one.
+P20_REGISTERED_TRAINED_SEED_AGGREGATION_RULES: frozenset[str] = frozenset()
 POWER_Z = _p20_power.POWER_Z
 
 # Public re-exports keep the registered `proctor_eval.protocol20` API while the
@@ -383,15 +388,19 @@ def assemble_final_card(
     freeze_commit: str,
     power: dict[str, Any],
     cost_input_bytes: bytes,
-    external_block: dict[str, Any],
-    audit_block: dict[str, Any],
+    cost_input_frozen_sha256: object = None,
+    external_block: dict[str, Any] | None = None,
+    audit_block: dict[str, Any] | None = None,
+    trained_seed_aggregation_rule: object = None,
 ) -> dict[str, Any]:
     """Pure final-card assembly from already admitted evidence.
 
     This function creates no evidence and reads no path.  Every scientific input must already
-    have passed its owning admission gate.  It therefore remains safe to test with fixtures:
-    fixtures exercise algebra, while the public `build()` entry point still refuses because no
-    genuine freeze, eval rows, four seeds, comparator outputs, or human audit exist.
+    have passed its owning admission gate.  The supplied cost-input hash is the freeze-copied
+    custody input, not a hash recomputed here and then trusted circularly.  Because governance
+    has registered no trained-seed aggregation rule, the current pre-freeze registry is empty
+    and this assembly hard-refuses before any H20/H21 or money arithmetic even when every
+    fixture input is otherwise well-formed.
     """
     if _eval_ids(rows) is None:
         raise ValueError("final card rows are not exactly protocol-2.0 eval rows")
@@ -403,27 +412,21 @@ def assemble_final_card(
         raise ValueError("final card construction needs positive resolved pilot power inputs")
     if type(external_block) is not dict or external_block.get("evidence_status") != "admitted":
         raise ValueError("final card construction needs admitted canonical comparator evidence")
-    required_audit = {"agreement", "disagreement", "kappa", "readers"}
-    if type(audit_block) is not dict or not required_audit <= set(audit_block):
-        raise ValueError("final card construction needs a complete two-reader audit block")
-    readers = audit_block.get("readers")
-    agreement = audit_block.get("agreement")
-    if (
-        type(readers) is not list
-        or len(readers) != 2
-        or not all(_exact_str(reader) for reader in readers)
-        or readers[0] == readers[1]
-    ):
-        raise ValueError("final audit evidence needs two distinct reader role ids")
-    if (
-        type(agreement) is not dict
-        or not _exact_int(agreement.get("cases"))
-        or agreement["cases"] <= 0
-    ):
-        raise ValueError("final audit evidence covers no audited cases")
-    strict_cost_inputs_from_bytes(cost_input_bytes, scenario="central")
+    validate_two_reader_analysis(audit_block)
+    if not _exact_str(cost_input_frozen_sha256) or not _hex_digest(cost_input_frozen_sha256):
+        raise ValueError("final card construction needs the freeze-copied cost-input SHA-256")
+    strict_cost_inputs_from_bytes(
+        cost_input_bytes, scenario="central", expected_sha256=cost_input_frozen_sha256
+    )
     cost_sha256 = hashlib.sha256(cost_input_bytes).hexdigest()
     _validate_seed_bundles(rows, seed_evidence)
+    if (
+        not _exact_str(trained_seed_aggregation_rule)
+        or trained_seed_aggregation_rule not in P20_REGISTERED_TRAINED_SEED_AGGREGATION_RULES
+    ):
+        raise ValueError(
+            "final card construction is unmet: no registered trained-seed aggregation rule exists"
+        )
 
     clusters = [shape_key(task, trace) for task, trace in rows]
     floor_prediction_map = floor_predictions(rows, train_rows)
@@ -472,9 +475,12 @@ def assemble_final_card(
         rows,
         {**floor_prediction_map, **seed_money_predictions},
         cost_input_bytes,
+        expected_sha256=cost_input_frozen_sha256,
     )
     for scenario in ("low", "central", "high"):
-        scenario_costs = strict_cost_inputs_from_bytes(cost_input_bytes, scenario=scenario)
+        scenario_costs = strict_cost_inputs_from_bytes(
+            cost_input_bytes, scenario=scenario, expected_sha256=cost_input_frozen_sha256
+        )
         add_seed_mean_money_surface(
             money["scenarios"][scenario],
             rows,

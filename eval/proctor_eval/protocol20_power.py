@@ -379,11 +379,17 @@ def money_surface_scenarios(
     rows: list[tuple[Task, Trace]],
     predictions_by_arm: dict[str, list[list[Violation]]],
     cost_input_bytes: bytes,
+    *,
+    expected_sha256: object = None,
 ) -> dict[str, Any]:
-    """Low/central/high money surfaces parsed independently from the same frozen bytes."""
+    """Low/central/high money surfaces from bytes bound to the freeze-copied SHA-256."""
+    if not _exact_str(expected_sha256) or not _hex_digest(expected_sha256):
+        raise ValueError("money surface assembly needs the freeze-copied cost-input SHA-256")
     scenarios = {}
     for scenario in ("low", "central", "high"):
-        costs = strict_cost_inputs_from_bytes(cost_input_bytes, scenario=scenario)
+        costs = strict_cost_inputs_from_bytes(
+            cost_input_bytes, scenario=scenario, expected_sha256=expected_sha256
+        )
         scenarios[scenario] = money_surface(rows, predictions_by_arm, costs, scenario=scenario)
     return {
         "cost_inputs_sha256": hashlib.sha256(cost_input_bytes).hexdigest(),

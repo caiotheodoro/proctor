@@ -11,6 +11,7 @@ from proctor_eval.protocol20_audit import (
     select_audit_rows,
     two_reader_analysis,
     validate_reader_labels_text,
+    validate_two_reader_analysis,
 )
 from proctor_forge.protocol20 import generate_p20
 
@@ -107,6 +108,7 @@ def test_two_reader_analysis_reports_kappa_disagreement_and_cluster_bootstrap() 
     assert got["kappa"]["value"] == pytest.approx(0.0)
     assert 0.0 <= got["agreement"]["bootstrap95"]["lo"] <= 1.0
     assert got == two_reader_analysis(left, right, clusters, resamples=50, seed=11)
+    validate_two_reader_analysis(got)
 
 
 @pytest.mark.parametrize("duplicate_first", (True, False))
@@ -179,3 +181,84 @@ def test_two_reader_analysis_rejects_missing_clusters_and_bad_bootstrap_types() 
         two_reader_analysis(
             left, right, {case_id: "cluster" for case_id in ids}, resamples=True, seed=1
         )
+
+
+def test_two_reader_analysis_admission_rejects_shallow_or_inconsistent_blocks() -> None:
+    import copy
+
+    valid = {
+        "agreement": {
+            "agree": 1,
+            "bootstrap95": {"hi": 1.0, "lo": 0.0, "resamples": 10, "seed": 1},
+            "cases": 2,
+            "rate": 0.5,
+        },
+        "confusion_left_then_right": {"correct": {"correct": 1, "incorrect": 1}},
+        "disagreement": {"case_ids": ["p20audit-fixture"], "cases": 1, "rate": 0.5},
+        "kappa": {
+            "bootstrap95": {
+                "degenerate_resamples": 0,
+                "hi": 0.0,
+                "lo": 0.0,
+                "resamples": 10,
+                "seed": 1,
+            },
+            "value": 0.0,
+        },
+        "readers": ["reader-a", "reader-b"],
+    }
+    validate_two_reader_analysis(valid)
+
+    shallow = {
+        "agreement": {"cases": 1},
+        "disagreement": {},
+        "kappa": {},
+        "readers": ["not-a-role", "also-not-a-role"],
+    }
+    with pytest.raises(ValueError, match="exactly the registered keys"):
+        validate_two_reader_analysis(shallow)
+
+    bad_readers = copy.deepcopy(valid)
+    bad_readers["readers"] = ["not-a-role", "reader-b"]
+    with pytest.raises(ValueError, match="readers"):
+        validate_two_reader_analysis(bad_readers)
+
+    bad_rate = copy.deepcopy(valid)
+    bad_rate["agreement"]["rate"] = 1.0
+    with pytest.raises(ValueError, match="agreement rate"):
+        validate_two_reader_analysis(bad_rate)
+
+    bad_disagreement_ids = copy.deepcopy(valid)
+    bad_disagreement_ids["disagreement"]["case_ids"] = []
+    with pytest.raises(ValueError, match="disagreement ids"):
+        validate_two_reader_analysis(bad_disagreement_ids)
+
+    unsorted_ids = copy.deepcopy(valid)
+    unsorted_ids["agreement"]["agree"] = 0
+    unsorted_ids["agreement"]["rate"] = 0.0
+    unsorted_ids["disagreement"]["cases"] = 2
+    unsorted_ids["disagreement"]["rate"] = 1.0
+    unsorted_ids["disagreement"]["case_ids"] = ["p20audit-z", "p20audit-a"]
+    unsorted_ids["confusion_left_then_right"] = {"correct": {"incorrect": 2}}
+    with pytest.raises(ValueError, match="disagreement ids"):
+        validate_two_reader_analysis(unsorted_ids)
+
+    bad_confusion = copy.deepcopy(valid)
+    bad_confusion["confusion_left_then_right"]["correct"]["incorrect"] = 2
+    with pytest.raises(ValueError, match="confusion counts"):
+        validate_two_reader_analysis(bad_confusion)
+
+    bad_bootstrap = copy.deepcopy(valid)
+    bad_bootstrap["kappa"]["bootstrap95"]["seed"] = 2
+    with pytest.raises(ValueError, match="bootstrap metadata"):
+        validate_two_reader_analysis(bad_bootstrap)
+
+    bad_kappa_null = copy.deepcopy(valid)
+    bad_kappa_null["kappa"]["bootstrap95"]["lo"] = None
+    with pytest.raises(ValueError, match="null kappa bootstrap"):
+        validate_two_reader_analysis(bad_kappa_null)
+
+    foreign = copy.deepcopy(valid)
+    foreign["foreign"] = True
+    with pytest.raises(ValueError, match="exactly the registered keys"):
+        validate_two_reader_analysis(foreign)

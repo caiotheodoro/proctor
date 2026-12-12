@@ -663,6 +663,32 @@ def test_seed_manifest_strict_json_foreign_keys_and_nested_type_confusion(tmp_pa
     assert admitted_seed(rows, folder, 11) is None
 
 
+def test_training_logs_hard_refuse_nonempty_rows_until_a_registered_schema_exists(tmp_path) -> None:
+    import json
+
+    from proctor_eval.protocol20 import admitted_seed
+
+    rows = _eval_fixture_rows()
+    folder = tmp_path / "seed-11"
+    manifest = _write_admitted_seed_folder(folder, rows)
+    assert admitted_seed(rows, folder, 11) is not None
+
+    for log_name in ("grpo_log", "sft_log"):
+        for row in ({"loss": 0.0}, {"foreign": "unbounded", "loss": 1.0}, {}):
+            mutated = json.loads(json.dumps(manifest))
+            mutated["training"][log_name] = [row]
+            (folder / "manifest.json").write_text(json.dumps(mutated, sort_keys=True) + "\n")
+            assert admitted_seed(rows, folder, 11) is None
+
+    manifest = _write_admitted_seed_folder(folder, rows)
+    valid = (folder / "manifest.json").read_text()
+    needle = '"grpo_log": []'
+    assert needle in valid
+    overflow = valid.replace(needle, '[{"foreign": "unbounded", "loss": 1e999}]', 1)
+    (folder / "manifest.json").write_text(overflow)
+    assert admitted_seed(rows, folder, 11) is None
+
+
 def test_external_checker_status_requires_each_registered_arm(monkeypatch) -> None:
     import proctor_eval.external_comparator_preflight as preflight
     import proctor_eval.protocol20 as module
@@ -696,6 +722,7 @@ def test_strict_cost_inputs_hash_foreign_keys_and_money_surface() -> None:
         money_surface,
         strict_cost_inputs_from_bytes,
     )
+    from proctor_eval.protocol20_power import money_surface_scenarios
     from proctor_eval.stakes import INPUTS
 
     data = INPUTS.read_bytes()
@@ -714,17 +741,27 @@ def test_strict_cost_inputs_hash_foreign_keys_and_money_surface() -> None:
     confused_source["hourly_usd"]["source"] = 1
     with pytest.raises(ValueError, match="provenance text"):
         strict_cost_inputs_from_bytes((json.dumps(confused_source) + "\n").encode())
-    costs = strict_cost_inputs_from_bytes(data)
+    import hashlib
+
+    frozen_sha256 = hashlib.sha256(data).hexdigest()
+    costs = strict_cost_inputs_from_bytes(data, expected_sha256=frozen_sha256)
     rows = _eval_fixture_rows()
     predictions = floor_predictions(rows, rows)
     surface = money_surface(rows, predictions, costs)
     assert set(surface["arms"]) == set(F_NAMES)
     assert all(block["rows"] == len(rows) for block in surface["arms"].values())
     assert all(block["mean"] >= 0.0 for block in surface["arms"].values())
-    import hashlib
-
-    loaded = load_frozen_cost_inputs(hashlib.sha256(data).hexdigest())
+    loaded = load_frozen_cost_inputs(frozen_sha256)
     assert loaded == costs
+    with pytest.raises(ValueError, match="freeze-copied cost-input SHA-256"):
+        money_surface_scenarios(rows, predictions, data)
+    with pytest.raises(ValueError, match="frozen SHA-256"):
+        money_surface_scenarios(rows, predictions, data, expected_sha256="0" * 64)
+    scenario_surface = money_surface_scenarios(
+        rows, predictions, data, expected_sha256=frozen_sha256
+    )
+    assert set(scenario_surface["scenarios"]) == {"low", "central", "high"}
+    assert scenario_surface["cost_inputs_sha256"] == frozen_sha256
 
 
 def _fixture_seed_bundles(rows):
@@ -741,53 +778,118 @@ def _fixture_seed_bundles(rows):
     }
 
 
-def test_final_card_assembly_is_pure_fixture_algebra_and_writes_no_artifact(tmp_path) -> None:
+def _valid_two_reader_analysis():
+    return {
+        "agreement": {
+            "agree": 1,
+            "bootstrap95": {"hi": 1.0, "lo": 0.0, "resamples": 10, "seed": 1},
+            "cases": 2,
+            "rate": 0.5,
+        },
+        "confusion_left_then_right": {"correct": {"correct": 1, "incorrect": 1}},
+        "disagreement": {"case_ids": ["p20audit-fixture"], "cases": 1, "rate": 0.5},
+        "kappa": {
+            "bootstrap95": {
+                "degenerate_resamples": 0,
+                "hi": 0.0,
+                "lo": 0.0,
+                "resamples": 10,
+                "seed": 1,
+            },
+            "value": 0.0,
+        },
+        "readers": ["reader-a", "reader-b"],
+    }
+
+
+def test_final_card_assembly_refuses_unregistered_seed_aggregation_and_writes_nothing(
+    tmp_path,
+) -> None:
+    import hashlib
+
     from proctor_eval.protocol20 import assemble_final_card
     from proctor_eval.stakes import INPUTS
 
     rows = _eval_fixture_rows()
-    card = assemble_final_card(
-        rows,
-        rows,
-        _fixture_seed_bundles(rows),
-        freeze_commit="f" * 40,
-        power={"n_required": 1, "status": "computed_from_fixture_inputs"},
-        cost_input_bytes=INPUTS.read_bytes(),
-        external_block={"evidence_status": "admitted", "hypotheses": {"fixture": True}},
-        audit_block={
-            "agreement": {"cases": 1},
-            "disagreement": {"cases": 0},
-            "kappa": {"value": None},
-            "readers": ["reader-a", "reader-b"],
-        },
-    )
-    assert card["protocol"] == "2.0"
-    assert card["freeze_commit"] == "f" * 40
-    assert set(card["floors"]) == set(F_NAMES)
-    assert set(card["trained"]["seeds"]) == {"11", "22", "33", "44"}
-    assert card["cost_inputs"]["sha256"]
-    assert set(card["money"]["scenarios"]) == {"low", "central", "high"}
-    assert "trained_seed_mean" in card["money"]["scenarios"]["central"]["arms"]
-    assert "h20" in card["hypotheses"]
+    cost_bytes = INPUTS.read_bytes()
+    kwargs = {
+        "freeze_commit": "f" * 40,
+        "power": {"n_required": 1, "status": "computed_from_fixture_inputs"},
+        "cost_input_bytes": cost_bytes,
+        "cost_input_frozen_sha256": hashlib.sha256(cost_bytes).hexdigest(),
+        "external_block": {"evidence_status": "admitted", "hypotheses": {"fixture": True}},
+        "audit_block": _valid_two_reader_analysis(),
+    }
+    with pytest.raises(ValueError, match="no registered trained-seed aggregation rule"):
+        assemble_final_card(rows, rows, _fixture_seed_bundles(rows), **kwargs)
+    with pytest.raises(ValueError, match="no registered trained-seed aggregation rule"):
+        assemble_final_card(
+            rows,
+            rows,
+            _fixture_seed_bundles(rows),
+            **dict(kwargs, trained_seed_aggregation_rule="rowwise_mean"),
+        )
     assert list(tmp_path.iterdir()) == []
 
 
-def test_final_card_assembly_refuses_missing_audit_external_power_and_bad_freeze() -> None:
+def test_final_card_input_gates_run_before_the_seed_aggregation_refusal() -> None:
+    import hashlib
+    import json
+
     from proctor_eval.protocol20 import assemble_final_card
     from proctor_eval.stakes import INPUTS
 
     rows = _eval_fixture_rows()
     seeds = _fixture_seed_bundles(rows)
-    audit = {
-        "agreement": {"cases": 1},
-        "disagreement": {"cases": 0},
-        "kappa": {"value": None},
-        "readers": ["reader-a", "reader-b"],
+    cost_bytes = INPUTS.read_bytes()
+    cost_digest = hashlib.sha256(cost_bytes).hexdigest()
+    kwargs = {
+        "freeze_commit": "f" * 40,
+        "power": {"n_required": 1, "status": "computed_from_fixture_inputs"},
+        "cost_input_bytes": cost_bytes,
+        "cost_input_frozen_sha256": cost_digest,
+        "external_block": {"evidence_status": "admitted", "hypotheses": {}},
+        "audit_block": _valid_two_reader_analysis(),
     }
+    shallow_audit = {
+        "agreement": {"cases": 1},
+        "disagreement": {},
+        "kappa": {},
+        "readers": ["not-a-role", "also-not-a-role"],
+    }
+    with pytest.raises(ValueError, match="exactly the registered keys"):
+        assemble_final_card(rows, rows, seeds, **dict(kwargs, audit_block=shallow_audit))
+    with pytest.raises(ValueError, match="freeze-copied cost-input SHA-256"):
+        assemble_final_card(rows, rows, seeds, **dict(kwargs, cost_input_frozen_sha256=None))
+
+    substituted = json.loads(cost_bytes)
+    substituted["review_minutes"]["central"] += 1.0
+    substituted_bytes = (json.dumps(substituted, sort_keys=True) + "\n").encode()
+    assert hashlib.sha256(substituted_bytes).hexdigest() != cost_digest
+    with pytest.raises(ValueError, match="frozen SHA-256"):
+        assemble_final_card(rows, rows, seeds, **dict(kwargs, cost_input_bytes=substituted_bytes))
+    with pytest.raises(ValueError, match="four registered model seeds"):
+        missing = dict(seeds)
+        del missing[44]
+        assemble_final_card(rows, rows, missing, **kwargs)
+    with pytest.raises(ValueError, match="no registered trained-seed aggregation rule"):
+        assemble_final_card(rows, rows, seeds, **kwargs)
+
+
+def test_final_card_assembly_refuses_missing_audit_external_power_and_bad_freeze() -> None:
+    import hashlib
+
+    from proctor_eval.protocol20 import assemble_final_card
+    from proctor_eval.stakes import INPUTS
+
+    rows = _eval_fixture_rows()
+    seeds = _fixture_seed_bundles(rows)
+    audit = _valid_two_reader_analysis()
     kwargs = {
         "freeze_commit": "f" * 40,
         "power": {"n_required": 1, "status": "computed_from_fixture_inputs"},
         "cost_input_bytes": INPUTS.read_bytes(),
+        "cost_input_frozen_sha256": hashlib.sha256(INPUTS.read_bytes()).hexdigest(),
         "external_block": {"evidence_status": "admitted", "hypotheses": {}},
         "audit_block": audit,
     }
